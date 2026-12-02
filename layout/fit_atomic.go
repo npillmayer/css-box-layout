@@ -3,7 +3,6 @@ package layout
 import (
 	"fmt"
 	"maps"
-	"math"
 	"slices"
 )
 
@@ -172,7 +171,7 @@ func (c *fitAtomicInline) LayoutInline(req InlineRequest) (InlineResult, error) 
 	for _, id := range r.fitter.program.atomics[req.Group.BoxID] {
 		items = append(items, r.snapshotAtomic(id, c.used, c.geometry, c.paragraphs))
 	}
-	choices := r.enumerateParagraph(ParagraphFitRequest{Root: r.fitter.program.root, Group: req.Group.BoxID, Owner: req.OwnerID, Width: req.ContentWidth, Height: math.MaxFloat32, Used: req.Used, Atomics: atomicFitInputs(items, nil)}, items, nil, true)
+	choices := r.enumerateParagraph(ParagraphFitRequest{Root: r.fitter.program.root, Group: req.Group.BoxID, Owner: req.OwnerID, Width: req.ContentWidth, Complete: true, Used: req.Used, Atomics: atomicFitInputs(items, nil)}, items, nil)
 	if r.status != FitExhausted {
 		// The run already records Stopped or Failed. This internal error only
 		// unwinds FlowLayout; it must not turn voluntary interruption into failure.

@@ -37,13 +37,18 @@ func (p ParagraphPosition) Compare(q ParagraphPosition) int {
 	return cmp.Compare(p.Step, q.Step)
 }
 
+// ParagraphFitRequest asks for finite prefixes or completion of an exact suffix.
 type ParagraphFitRequest struct {
 	Root, Group, Owner BoxID
 	// Width is the resolved owner content width. Height is a conservative
 	// ceiling; core accounts for adjoining margins and fragment edges later.
 	Width, Height float32
-	From          ParagraphPosition
-	Checkpoint    FitPayload
+	// Complete removes the height ceiling and physical width rejection. The
+	// provider must include a complete suffix; partial choices may also be
+	// yielded but are ignored. Height is zero in this mode.
+	Complete   bool
+	From       ParagraphPosition
+	Checkpoint FitPayload
 	// Used and Atomics are read-only, invocation-local inputs. Do not retain
 	// either view in a checkpoint or output; copy required value data instead.
 	Used UsedValuesView
@@ -276,11 +281,17 @@ func (p FitPosition) Compare(q FitPosition) (int, bool) {
 	return p.paragraph.Compare(q.paragraph), true
 }
 
+// FitRequest resolves source sizing against Width, the containing width in CSS
+// pixels. Ordinary requests enumerate prefixes fitting a finite receiver.
 type FitRequest struct {
 	Width, Height float32
-	Continuation  FitContinuation
-	Stop          FitBoundary
-	IncludeEmpty  bool
+	// Complete lays out the entire available scope without a height cut or
+	// physical bounds rejection. It requires zero Height, Stop, IncludeEmpty
+	// and DeferVerticalBounds. Numeric validation and MaxSteps still apply.
+	Complete     bool
+	Continuation FitContinuation
+	Stop         FitBoundary
+	IncludeEmpty bool
 	// Zero means no local cap. Each structural/atomic step and paragraph alternative
 	// counts; caller cancellation is checked between steps and after callbacks.
 	MaxSteps uint64

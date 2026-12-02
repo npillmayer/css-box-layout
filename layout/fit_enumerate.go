@@ -11,7 +11,8 @@ import (
 // explores complete choices before partial choices, then descending End (stable
 // for ties); extensions precede their shorter block prefix. IncludeEmpty adds
 // the unchanged cursor last. A request
-// already at its stop/end yields that fact even without IncludeEmpty.
+// already at its stop/end yields that fact even without IncludeEmpty. Complete
+// requests publish only whole-scope completions, retaining finite overflow.
 //
 // Exhausted certifies that all alternatives were visited. Stopped denotes a
 // caller or paragraph-service interruption. Errors, cancellation and MaxSteps
@@ -22,6 +23,9 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 		return FitFailed, fitError(0, ErrInvalidFit, "fitter, context and visitor required")
 	}
 	p := f.program
+	if req.Complete && (req.Height != 0 || req.Stop.program != nil || req.IncludeEmpty || req.DeferVerticalBounds) {
+		return FitFailed, fitError(p.root, ErrInvalidFit, "completion requires no finite height, stop or fitting options")
+	}
 	if !finite(req.Width) || !finite(req.Height) || req.Width < 0 || req.Height < 0 {
 		return FitFailed, fitError(p.root, ErrInvalidFit, "finite nonnegative receiving dimensions required")
 	}
@@ -114,12 +118,15 @@ func (r *fitRun) publish(s fitState) {
 	if !r.check(r.fitter.program.root, false) {
 		return
 	}
+	if r.req.Complete && s.cursor.index != len(r.fitter.program.ops) {
+		return
+	}
 	result, fits, err := r.fragmentGeometry(s)
 	if err != nil {
 		r.fail(r.fitter.program.root, err)
 		return
 	}
-	if !fits {
+	if !fits && !r.req.Complete {
 		return
 	}
 	// All slices and backend payloads in s are private snapshots. Neither later
@@ -229,14 +236,14 @@ func (r *fitRun) paragraphs(s fitState, op fitOp) []fitChoice {
 		return nil
 	}
 	req := ParagraphFitRequest{Root: r.fitter.program.root, Group: op.box, Owner: op.owner,
-		Width: used[op.owner].ContentWidth, Height: r.req.Height, From: s.cursor.point, Checkpoint: checkpoint,
+		Width: used[op.owner].ContentWidth, Height: r.req.Height, Complete: r.req.Complete, From: s.cursor.point, Checkpoint: checkpoint,
 		Used: usedValuesView{used}, Atomics: atomicFitInputs(items, s.cursor.locked)}
-	return r.enumerateParagraph(req, items, s.cursor.locked, false)
+	return r.enumerateParagraph(req, items, s.cursor.locked)
 }
 
 // Collect all choices before traversal so provider order cannot truncate shorter
 // alternatives. Atomics are realized once for this call and shared immutably.
-func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic, locked []*fitAtomic, interior bool) []fitChoice {
+func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic, locked []*fitAtomic) []fitChoice {
 	var choices []fitChoice
 	refused := false
 	status, err := r.fitter.paragraphs.EnumerateParagraph(r.ctx, req, func(a ParagraphAlternative) bool {
@@ -260,9 +267,9 @@ func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic,
 				r.fail(req.Group, err)
 				return false
 			}
-			// Atomic interiors need a complete layout even when that layout
-			// overflows. Physical bounds are checked on the outer fragment.
-			if !interior && (a.Extent.W > req.Width || a.Extent.H > req.Height) {
+			// Completion retains overflow, including in atomic interiors.
+			// Finite requests still check physical bounds on the outer fragment.
+			if req.Complete && !a.Complete || !req.Complete && (a.Extent.W > req.Width || a.Extent.H > req.Height) {
 				return true
 			}
 			choices = append(choices, choice)
@@ -286,6 +293,10 @@ func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic,
 		return nil
 	default:
 		r.fail(req.Group, fmt.Errorf("%w: invalid paragraph enumeration status without error", ErrFitProtocol))
+		return nil
+	}
+	if req.Complete && len(choices) == 0 {
+		r.fail(req.Group, fmt.Errorf("%w: completion requires a complete paragraph", ErrFitProtocol))
 		return nil
 	}
 	slices.SortStableFunc(choices, func(a, b fitChoice) int {

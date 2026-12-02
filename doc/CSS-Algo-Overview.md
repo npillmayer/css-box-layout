@@ -23,6 +23,16 @@ rectangle, with no collapse across frame boundaries. Extent includes box and
 paragraph occupied bounds and root margin advances; overflowing physical bounds
 produce non-fit, while invalid/nonfinite geometry produces an error.
 
+`FitRequest.Complete` completes the exact available block or paragraph scope
+without a height cut. Width remains containing space; source widths and margins
+resolve normally. Height and finite fitting options must be zero. Traversal
+publishes only complete alternatives and retains finite overflowing geometry,
+including negative positions. Numerical validation and work limits still apply;
+completion does not establish receiver fit. Paragraph requests use an explicit
+`Complete` flag, also for atomic interiors, and require a complete suffix choice.
+Partial paragraph choices are ignored in this mode. Missing completion is a
+protocol error; no large numeric ceiling stands for unbounded layout.
+
 `FitContinuation.BlockChild` projects an available immediate normal-flow block
 into a child-only immutable program, preserving its exact paragraph checkpoint,
 open descendants, pending edges, accepted atomics and inherited source-font

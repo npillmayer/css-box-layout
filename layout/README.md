@@ -493,6 +493,19 @@ next := layout.FitRequest{
 _ = next // pass to the same fitter; the accepted prefix remains unchanged
 ```
 
+Set `FitRequest.Complete: true` to lay out an entire whole or continued scope
+without a height cut. Leave `Height`, `Stop`, `IncludeEmpty` and
+`DeferVerticalBounds` zero. `Width` is containing space, with ordinary source
+width and margin resolution. Only complete alternatives are published; finite
+overflow is retained for inspection rather than rejected. Numerical errors,
+work limits and interruptions retain their ordinary meaning. Completion does
+not certify physical receiver fit.
+
+In this mode, and for indivisible atomic interiors, the paragraph request has
+`Complete: true` and zero `Height`. The provider must offer at least one complete
+suffix, including overfull lines, or return an error. Partial choices may also
+be yielded, but are ignored. Missing completion is `ErrFitProtocol`.
+
 `ParagraphFitter.EnumerateParagraph` receives copied group/owner/root identities,
 resolved owner content width, a conservative receiving-height ceiling, a logical
 `From` and the selected opaque checkpoint. Core checks exact fragment geometry
