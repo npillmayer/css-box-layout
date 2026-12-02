@@ -18,6 +18,7 @@ type ParagraphAtomic struct {
 
 // AtomicFragment owns a frozen interior. Geometry is local to the atomic border
 // origin; Placement is relative to the enclosing paragraph owner's content.
+// For a detached paragraph, that content origin is the receiving rectangle.
 // Inspection returns copies and never requires the fitting service to be live.
 type AtomicFragment struct {
 	interior  *fitAtomic

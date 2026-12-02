@@ -527,6 +527,45 @@ Signed and empty-block margins collapse within a fragment, never across frames.
 `Extent()` includes physical box/paragraph bounds and root margin advances.
 Continuation inspection lists open ancestors, next children and pending edges.
 
+`selected.Continuation().BlockChild(childBoxID)` derives the exact available part
+of an immediate block child as a new immutable program and continuation. A
+continued child keeps its open descendants, paragraph carry and accepted atomics;
+a later untouched sibling starts at its own beginning. Consumed children and
+nonchildren fail; use `ParagraphChild` for a paragraph group.
+
+Bind the returned checkpoint with
+`NewStructuralFitterFrom(childFrom, paragraphFitter, intrinsicMeasurer)` and pass
+`childFrom` in the subsequent `FitRequest`. Passing zero instead starts that
+program at its beginning. Binding retains the program's source-font context and
+calls no services. Independently constructed fitters still reject foreign
+continuations; this constructor explicitly binds the retained exact program.
+
+The child program ends at its own closing operation, excluding ancestor exits
+that ordinary after-stops may include. Its geometry is receiver-relative and
+contains no enclosing ancestor or sibling decoration. Source styles and the
+parent checkpoint remain unchanged; root margins follow standalone fitting rules.
+Projection shares only immutable structure/checkpoint data, and new receiving
+widths resolve remaining used values normally. See the
+[child-scope regressions](fit_child_test.go).
+
+`NewParagraphContinuation(owner)` snapshots the whole group of a normalized
+normal-flow owner with exactly one anonymous inline group.
+`selected.Continuation().ParagraphChild(groupID)` extracts that group's exact
+available suffix from a block program. Both bind through
+`NewStructuralFitterFrom`. The new program root is the original group; its source
+owner identity, typography, checkpoint and accepted atomics remain intact.
+
+The offered width is the line measure. A private undecorated owner enables the
+ordinary used-value/atomic/flow machinery, but its width and edges are excluded.
+It is absent from published geometry, used values and containers. Top-level
+paragraph coordinates and selected atomic roots are relative to the receiver;
+atomic interiors retain their own source geometry and decoration. The fitted
+allocation includes the line width and all selected physical bounds. Group
+before/after boundaries belong to the paragraph program; the private owner's
+boundaries are unavailable. Extraction performs no service work. The
+[paragraph-scope regressions](fit_paragraph_test.go) cover whole and continued
+groups, source identities, bounds, exact remainders and consumed atomic interiors.
+
 For intermediate composition of independently rooted fragments, set
 `FitRequest.DeferVerticalBounds: true`. This retains finite negative/oversized
 vertical margins that can change when adjoining sibling margins collapse.

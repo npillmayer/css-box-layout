@@ -26,6 +26,20 @@ percent/font bases, signed/empty margin collapse, shrink-to-fit, nested/replaced
 atomics, oversized retry, invalid placements, interruption and retained output.
 Registers, spans, paragraph shaping and page loss do not enter this core API.
 
+Block-scope fitting is available through `FitContinuation.BlockChild` and explicit
+`NewStructuralFitterFrom` binding. Projection retains exact carry, open child
+containers, accepted atomics and source-font context in a child-only program.
+Completion and geometry exclude adjoining ancestors and later siblings. Tests
+cover nested changed-width resumption, foreign program rejection, untouched
+openings/later children, inherited em context and accepted atomic preservation.
+Paragraph scopes use `NewParagraphContinuation` for whole groups and
+`FitContinuation.ParagraphChild` for exact available groups. They retain source
+group/owner identity, carry and accepted atomics while excluding the owner's
+layout decoration. A private envelope reuses ordinary geometry replay and is
+removed from output. Tests cover new line measures, leaf scopes, group boundaries
+and receiver-relative atomic geometry. Joining child checkpoints into parents
+remains separate.
+
 SHIP-06 composition support (2026-11-26): the opt-in `DeferVerticalBounds` request
 keeps intermediate finite geometry for independently rooted siblings whose
 vertical margins may collapse together. Horizontal bounds and paragraph ceilings

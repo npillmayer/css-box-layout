@@ -23,6 +23,26 @@ rectangle, with no collapse across frame boundaries. Extent includes box and
 paragraph occupied bounds and root margin advances; overflowing physical bounds
 produce non-fit, while invalid/nonfinite geometry produces an error.
 
+`FitContinuation.BlockChild` projects an available immediate normal-flow block
+into a child-only immutable program, preserving its exact paragraph checkpoint,
+open descendants, pending edges, accepted atomics and inherited source-font
+context. The end is the child's own exit, excluding adjoining ancestor exits.
+Untouched children start at their beginning; consumed children/nonchildren are
+invalid. `NewStructuralFitterFrom`
+explicitly binds that retained program to services without reconstructing a
+checkpoint or executing layout. Parent and child inputs remain reusable. This
+supplies no operation for joining child results back into the parent.
+
+`NewParagraphContinuation` snapshots the whole group of a normalized single-group
+normal-flow owner; `FitContinuation.ParagraphChild` projects an available immediate
+group from an exact block checkpoint. Both bind through `NewStructuralFitterFrom`.
+The group is the scope root. Original group/owner identity, source typography,
+exact carry and locked atomic interiors survive. Receiving width is the line
+measure; a private undecorated owner supplies used-value/flow replay and is removed
+from published geometry, used values and containers. Paragraph and selected atomic
+root coordinates use the receiver origin. Group cuts and completion stop at the
+group end; the private envelope supplies no public boundary or source box.
+
 An explicit `FitRequest.DeferVerticalBounds` supports intermediate same-receiver
 composition of independent roots. It defers negative-Y and height-bound rejection
 so external sibling margins may collapse before final acceptance. Finite geometry,

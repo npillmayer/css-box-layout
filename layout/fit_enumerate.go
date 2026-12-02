@@ -25,7 +25,7 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 	if !finite(req.Width) || !finite(req.Height) || req.Width < 0 || req.Height < 0 {
 		return FitFailed, fitError(p.root, ErrInvalidFit, "finite nonnegative receiving dimensions required")
 	}
-	c := fitCursor{}
+	c := p.start()
 	if req.Continuation.Valid() {
 		if req.Continuation.program != p {
 			return FitFailed, fitError(p.root, ErrInvalidFit, "foreign continuation")

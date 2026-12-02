@@ -157,6 +157,20 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 		return nil, false, fmt.Errorf("%w: fragment extent overflow", ErrInvalidFit)
 	}
 	result.extent = InlineExtent{w, h}
+	if owner := r.fitter.program.paragraphOwner; owner != 0 {
+		// The envelope exists only for ordinary used-value/flow replay. Source
+		// paragraph ownership is retained, but its coordinate origin is now the
+		// receiver. Atomic roots must not refer to an unpublished geometry entry.
+		delete(result.geometry, owner)
+		delete(result.used, owner)
+		result.containers = nil
+		for id, geometry := range result.geometry {
+			if geometry.RelativeTo == owner {
+				geometry.RelativeTo = 0
+				result.geometry[id] = geometry
+			}
+		}
+	}
 	return result, fits && w <= r.req.Width && (r.req.DeferVerticalBounds || h <= r.req.Height), nil
 }
 

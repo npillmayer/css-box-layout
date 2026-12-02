@@ -5,7 +5,7 @@ import "fmt"
 // Own the structure as well as the styles: continuations must survive edits to
 // the caller's input. Atomic interiors get provenance, but no resumable cuts.
 func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, error) {
-	p := &fitProgram{root: root.BoxID, cuts: map[fitEdge]fitCut{}, all: map[fitEdge]StructuralBoundary{}, nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{}}
+	p := &fitProgram{root: root.BoxID, fontSizePx: fallbackFont, cuts: map[fitEdge]fitCut{}, all: map[fitEdge]StructuralBoundary{}, nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{}}
 	var order uint64
 	var walk func(*LayoutNode, BoxID, BoxID, bool, float32) (*LayoutNode, error)
 	walk = func(src *LayoutNode, owner, group BoxID, interior bool, font float32) (*LayoutNode, error) {

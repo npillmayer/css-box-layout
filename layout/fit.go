@@ -118,13 +118,25 @@ type fitCut struct {
 	boundary StructuralBoundary
 }
 type fitProgram struct {
-	root    BoxID
-	ops     []fitOp
-	cuts    map[fitEdge]fitCut
-	all     map[fitEdge]StructuralBoundary
-	tree    *LayoutNode
-	nodes   map[BoxID]*LayoutNode
-	atomics map[BoxID][]BoxID
+	root BoxID
+	// Nonzero for a detached paragraph. Its undecorated owner is private scratch
+	// structure, excluded from published geometry and container occurrences.
+	paragraphOwner BoxID
+	// Source-font context survives projection into a child subtree.
+	fontSizePx float32
+	ops        []fitOp
+	cuts       map[fitEdge]fitCut
+	all        map[fitEdge]StructuralBoundary
+	tree       *LayoutNode
+	nodes      map[BoxID]*LayoutNode
+	atomics    map[BoxID][]BoxID
+}
+
+func (p *fitProgram) start() fitCursor {
+	if p.paragraphOwner != 0 {
+		return fitCursor{index: 1, open: []OpenContainer{{Box: p.paragraphOwner, OpeningPending: true, ClosingPending: true}}}
+	}
+	return fitCursor{}
 }
 
 // StructuralFitter binds one immutable structural snapshot to one paragraph
@@ -166,7 +178,7 @@ func NewStructuralFitterWithOptions(root *LayoutNode, paragraphs ParagraphFitter
 	return &StructuralFitter{program: p, paragraphs: paragraphs, options: options}, nil
 }
 
-// FitBoundary is qualified by this fitter, not just a numeric BoxID. The zero
+// FitBoundary is qualified by its immutable program, not just a numeric BoxID. The zero
 // value means no explicit stop. After-cuts include any closing ancestors whose
 // last child was consumed; they cannot defer an edge-only closing fragment.
 type FitBoundary struct {
@@ -204,7 +216,7 @@ type fitCursor struct {
 	locked     []*fitAtomic
 }
 
-// FitContinuation is opaque resumption authority for exactly one fitter. Zero
+// FitContinuation is opaque resumption authority for one immutable program. Zero
 // starts at the beginning. It retains a private structural snapshot, never caller nodes or the paragraph
 // service; its checkpoint payload obeys FitPayload's snapshot contract. It keeps
 // only consumed atomic realizations needed to validate this group's prefix.
@@ -231,7 +243,7 @@ func (c FitContinuation) Info() FitCursorInfo {
 	return out
 }
 
-// FitPosition compares material progression within one fitter, independently of
+// FitPosition compares material progression within one program, independently of
 // receiving width, line count or occupied extent. It cannot resume a fit.
 type FitPosition struct {
 	program   *fitProgram
