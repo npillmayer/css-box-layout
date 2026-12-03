@@ -449,6 +449,20 @@ All returned records and slices are independent value copies without mutable
 node pointers. Qualify identities by your build/tree snapshot. Errors return no
 trees or provenance and retain `BuildError` source locations and original causes.
 
+## Measure a structural remainder
+
+Use `fitter.MeasureIntrinsic(ctx, layout.IntrinsicRequest{Width: width,
+Continuation: cursor}, measurer)` for exact whole/continued block or paragraph
+scopes. Zero cursor selects the whole program. Blocks retain source widths and
+horizontal decoration, excluding root margins. Detached paragraphs use their
+undecorated envelope. The intrinsic pass skips consumed children and atomics and
+forwards cloned paragraph checkpoint evidence through `InlineMeasureRequest`.
+`ConsumedAtomics` identifies the accepted source-order prefix absent from the
+views. No layout is performed; no input is consumed. Width is a definite
+containing context, not a line measure. Unknown-auto percentage dependencies
+remain errors. Invalid/foreign inputs, cancellation and callback/numeric errors
+return zero widths. The request has no work-budget field.
+
 ## Fit a structural fragment and resume
 
 Create a `StructuralFitter` from a normalized block root and a `ParagraphFitter`.

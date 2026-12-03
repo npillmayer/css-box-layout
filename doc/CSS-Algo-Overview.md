@@ -53,6 +53,16 @@ from published geometry, used values and containers. Paragraph and selected atom
 root coordinates use the receiver origin. Group cuts and completion stop at the
 group end; the private envelope supplies no public boundary or source box.
 
+`StructuralFitter.MeasureIntrinsic` measures that same exact scope without
+geometry or consumption. It projects available structure, keeps side/closing
+edges and removes consumed opening edges, children and atomic interiors. The
+existing intrinsic pass resolves source width contributions; the active group
+receives cloned checkpoint evidence and consumed-atomic IDs. Paragraph suffix
+measurement belongs to the backend. Requests supply a definite containing width,
+with no line measure or work-budget field. Unresolved percentage dependencies
+remain errors; cancellation and errors return zero widths. Per-call scratch and
+borrowed callbacks never enter retained continuations or results.
+
 An explicit `FitRequest.DeferVerticalBounds` supports intermediate same-receiver
 composition of independent roots. It defers negative-Y and height-bound rejection
 so external sibling margins may collapse before final acceptance. Finite geometry,

@@ -103,6 +103,12 @@ type InlineMeasureRequest struct {
 	OwnerID BoxID
 	Edges   ResolvedEdgesView
 	Atomics IntrinsicAtomicsView
+	// From is inspection data; Checkpoint carries the exact paragraph suffix.
+	// ConsumedAtomics identifies the accepted source-order atomic prefix. These
+	// occurrences are absent from Atomics and must not be remeasured.
+	From            ParagraphPosition
+	Checkpoint      FitPayload
+	ConsumedAtomics []BoxID
 }
 
 // IntrinsicMeasurer measures one group without publishing paragraph results or

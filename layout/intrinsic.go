@@ -1,6 +1,9 @@
 package layout
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 // MeasureIntrinsic returns a normalized block container's intrinsic border-box
 // widths in CSS pixels, excluding its own margins. A definite width contributes
@@ -13,6 +16,13 @@ import "fmt"
 // borrowed for the callback only. Failure returns zero widths and preserves
 // callback causes. Nil input is empty. The normal-flow atomic profile applies.
 func MeasureIntrinsic(root *LayoutNode, ctx ResolveContext, measure IntrinsicMeasurer) (IntrinsicWidths, error) {
+	return measureIntrinsic(context.Background(), root, ctx, measure)
+}
+
+func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext, measure IntrinsicMeasurer) (IntrinsicWidths, error) {
+	if err := call.Err(); err != nil {
+		return IntrinsicWidths{}, err
+	}
 	if root == nil {
 		return IntrinsicWidths{}, nil
 	}
@@ -25,7 +35,7 @@ func MeasureIntrinsic(root *LayoutNode, ctx ResolveContext, measure IntrinsicMea
 	if err := validateAtomicWidths(root); err != nil {
 		return IntrinsicWidths{}, err
 	}
-	pass := intrinsicPass{measure: measure, bounds: make(map[BoxID]IntrinsicWidths)}
+	pass := intrinsicPass{call: call, measure: measure, bounds: make(map[BoxID]IntrinsicWidths)}
 	w, _, err := pass.border(root, ctx)
 	if err != nil {
 		return IntrinsicWidths{}, err
@@ -88,8 +98,16 @@ func addIntrinsic(w IntrinsicWidths, extra float32) (IntrinsicWidths, error) {
 }
 
 type intrinsicPass struct {
+	call    context.Context
 	measure IntrinsicMeasurer
 	bounds  map[BoxID]IntrinsicWidths // Content bounds only; no retained layout payload.
+}
+
+func (p *intrinsicPass) canceled() error {
+	if p.call != nil {
+		return p.call.Err()
+	}
+	return nil
 }
 
 func measureEdges(n *LayoutNode, ctx ResolveContext) (BoxEdges, ResolveContext, error) {
@@ -125,6 +143,9 @@ func resolveStyleEdges(s ComputedStyle, ctx ResolveContext) (BoxEdges, ResolveCo
 }
 
 func (p *intrinsicPass) border(n *LayoutNode, ctx ResolveContext) (IntrinsicWidths, BoxEdges, error) {
+	if err := p.canceled(); err != nil {
+		return IntrinsicWidths{}, BoxEdges{}, err
+	}
 	e, ctx, err := measureEdges(n, ctx)
 	if err != nil {
 		return IntrinsicWidths{}, e, err
@@ -165,6 +186,9 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 		edges := intrinsicEdges{n.BoxID: own}
 		var walk func(*LayoutNode, ResolveContext) error
 		walk = func(c *LayoutNode, context ResolveContext) error {
+			if err := p.canceled(); err != nil {
+				return err
+			}
 			if c == nil {
 				return nil
 			}
@@ -216,6 +240,9 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 			w.MinContent = max(w.MinContent, b.MinContent)
 			w.MaxContent = max(w.MaxContent, b.MaxContent)
 		}
+	}
+	if err := p.canceled(); err != nil {
+		return IntrinsicWidths{}, err
 	}
 	if !validIntrinsic(w) {
 		return w, fmt.Errorf("box %d: invalid intrinsic bounds %+v", n.BoxID, w)
