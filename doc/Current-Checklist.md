@@ -14,7 +14,8 @@ This is a planning artifact, not the algorithm contract.
 - [x] BOX-LIST-00: accepted typed/geometry contract and numeric fixture data (2026-12-07).
 - [x] BOX-LIST-01: markerless static block-flow items, validation and snapshot/control regressions.
 - [x] BOX-LIST-02: outside marker identities, metrics and whole-tree geometry.
-- [ ] BOX-LIST-03 through BOX-LIST-05: inside markers, fitting and final audit; see
+- [x] BOX-LIST-03: inside generated leaves, paragraph metrics/placements and intrinsics.
+- [ ] BOX-LIST-04/05: visible-marker fitting and final audit; see
   [the implementation gates](#unordered-list-checklist).
 
 ## Established requirements
@@ -425,7 +426,7 @@ Scope and accepted policies live in the
 [roadmap](Exec-Roadmap.md#unordered-list-plan). Initial profile: static block-flow
 items, LTR, `none`/`disc`/`circle`/`square`, outside/inside. BOX-LIST-00 is
 complete as a contract/fixture stage; BOX-LIST-01 implements markerless items.
-BOX-LIST-02 implements outside-marker layout; BOX-LIST-03..05 are open. CSS
+BOX-LIST-02/03 implement outside/inside whole-tree layout; BOX-LIST-04/05 are open. CSS
 parsing/cascade/defaults, sibling adapters and actual painting are not deliverables here.
 
 ### BOX-LIST-00 — contract and numeric fixtures — complete 2026-12-07
@@ -489,22 +490,34 @@ oracles. `marker_test.go` and `marker_lifecycle_test.go` additionally cover
 source/provenance isolation, shared identity validation, nested targets, signed
 collapsed offsets, zero/fallback collapse, width controls, resize/source fonts,
 auto atomic interiors in flow/fixed forests, callback/protocol/arithmetic errors,
-immutable earlier results and fitting rejection. Inside APIs and fitting marker
-services are deferred; outside-only width measurement needs no new dependency.
+immutable earlier results and fitting rejection. BOX-LIST-02 deferred inside APIs
+to BOX-LIST-03 and fitting to BOX-LIST-04; outside-only measurement needs no service.
 Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
 `go build ./...` and `go vet ./...` pass.
 
-### BOX-LIST-03 — inside markers
+### BOX-LIST-03 — inside markers — implemented 2026-12-07
 
-- [ ] Insert the generated inline leaf before normalization; preserve it through
+- [x] Insert the generated inline leaf before normalization; preserve it through
   whitespace suppression, anonymous wrappers, empty items and block-first items.
-- [ ] Extend group enumeration and measurement/final requests with markers
+- [x] Extend group enumeration and measurement/final requests with markers
   distinct from atomics. Account for marker width/gap/height exactly once.
-- [ ] Validate missing/duplicate/foreign placements and unexpected markers on
+- [x] Validate missing/duplicate/foreign placements and unexpected markers on
   `none`. A visible marker line cannot certify margin collapse merely at zero
   height. Cover narrow/zero widths and the agreed overflow/break policy.
-- [ ] Prove intrinsic and final agreement for auto inline-block ancestors and
+- [x] Prove intrinsic and final agreement for auto inline-block ancestors and
   nested list interiors without source-range changes or extra text reads.
+
+Evidence: `TestInsideMarkerContractFixtures` executes all four stored inside
+cases; `TestInsideMarkerBeforeBlockFixture` executes the block-first oracle.
+`marker_inside_validation_test.go` covers generated identity, suppression/split
+normalization, source/provenance isolation, malformed trees and placement errors.
+`marker_inside_lifecycle_test.go` covers shared metric caches through auto atomics
+and fixed roots, nested/mixed positions, source fonts, width-only shortcuts,
+transactional failures and continued rejection of visible-marker fitting.
+`MeasureIntrinsic` now takes an explicit fourth MarkerMeasurer argument; all
+in-module callers are migrated. Fitting service/consumption APIs await BOX-LIST-04.
+Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
+`go build ./...` and `go vet ./...` pass.
 
 ### BOX-LIST-04 — fitting, continuation and replay
 

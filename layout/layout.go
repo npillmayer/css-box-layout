@@ -60,7 +60,9 @@ func FlowLayout(
 		return nil, err
 	}
 	markers := newMarkerPass(root)
-	resolved, err := finalizeAutoWidths(root, used, intrinsic)
+	markers.metrics = newMarkerMetrics(opts.Markers)
+	markers.metrics.usedFonts(used)
+	resolved, err := finalizeAutoWidths(root, used, intrinsic, markers.metrics)
 	if err != nil {
 		return nil, err
 	}
@@ -171,6 +173,10 @@ func layoutBlockContent(
 			return blockContentResult{}, fmt.Errorf("box %d: inline layouter required", node.BoxID)
 		}
 		inlineRoot := node.Children[0]
+		inside, err := markers.inline(inlineRoot)
+		if err != nil {
+			return blockContentResult{}, err
+		}
 		items, err := layoutAtomicInteriors(inlineRoot, used, geom, inline, intrinsic, markers)
 		if err != nil {
 			return blockContentResult{}, err
@@ -180,6 +186,7 @@ func layoutBlockContent(
 			Used:      usedValuesView{table: used},
 			Atomics:   realizedAtomicsView{items: items},
 			FirstLine: markers.minimum(node.BoxID),
+			Markers:   append([]InlineMarker(nil), inside...),
 		})
 		if err != nil {
 			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
@@ -189,6 +196,9 @@ func layoutBlockContent(
 			return blockContentResult{}, fmt.Errorf("inline group %d: invalid layout extent %+v", inlineRoot.BoxID, extent)
 		}
 		if err := markers.acceptAnchor(node.BoxID, result); err != nil {
+			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
+		}
+		if err := markers.acceptInside(node.BoxID, inside, result); err != nil {
 			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
 		}
 		if result.AllowsMarginCollapse && (extent.H != 0 || len(items) != 0 || len(result.Atomics) != 0) {

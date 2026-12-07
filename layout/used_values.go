@@ -162,7 +162,7 @@ func childResolveContext(node *LayoutNode, parent ResolveContext, used UsedValue
 }
 
 func resolveUsedValues(node *LayoutNode, ctx ResolveContext, table UsedValuesTable) {
-	if node == nil {
+	if node == nil || node.Box == BoxMarker {
 		return
 	}
 	style := styleOrDefault(node.Style)

@@ -20,7 +20,8 @@ type MarkerMeasureRequest struct {
 }
 
 // MarkerMetrics are CSS-pixel layout dimensions, not ink bounds. Baseline is
-// measured from the top; Gap separates an outside marker from the item border.
+// measured from the top; Gap follows an inside marker's advance or separates
+// an outside marker from the item border.
 type MarkerMetrics struct{ Width, Height, Baseline, Gap float32 }
 
 // MarkerMeasurer is pure and width independent. Requests and results are values;
@@ -45,7 +46,8 @@ type FirstLineAnchor struct {
 }
 
 // MarkerGeometry has a single authority, separate from ordinary box geometry.
-// RelativeTo names a content origin; outside markers use their owning item.
+// RelativeTo names a content origin: the item for outside markers, the normalized
+// paragraph owner (possibly anonymous) for inside markers.
 type MarkerGeometry struct {
 	Item, RelativeTo BoxID
 	Rect             Rect
@@ -61,9 +63,11 @@ var (
 // identity validation remains with each pass; a visible list requires unique,
 // nonzero identities throughout its input forest.
 func validateMarkerTrees(roots ...*LayoutNode) error {
-	seen := map[BoxID]bool{}
+	seen := map[BoxID]*LayoutNode{}
 	nodes := map[*LayoutNode]bool{}
-	visible, invalidID := false, false
+	principals := map[BoxID]*LayoutNode{}
+	var leaves []*LayoutNode
+	invalidID := false
 	var walk func(*LayoutNode) error
 	walk = func(n *LayoutNode) error {
 		if n == nil {
@@ -76,12 +80,15 @@ func validateMarkerTrees(roots ...*LayoutNode) error {
 		if err := validateListNode(n); err != nil {
 			return fmt.Errorf("box %d: %w", n.BoxID, err)
 		}
-		invalidID = invalidID || n.BoxID == 0 || seen[n.BoxID]
-		seen[n.BoxID] = true
-		if m := n.Marker; m != nil {
-			visible = true
-			invalidID = invalidID || seen[m.ID]
-			seen[m.ID] = true
+		invalidID = invalidID || n.BoxID == 0 || seen[n.BoxID] != nil
+		seen[n.BoxID] = n
+		if n.Box == BoxMarker {
+			leaves = append(leaves, n)
+		} else if m := n.Marker; m != nil {
+			if principals[m.ID] != nil {
+				return fmt.Errorf("%w: repeated marker %d", ErrInvalidList, m.ID)
+			}
+			principals[m.ID] = n
 		}
 		for _, c := range n.Children {
 			if err := walk(c); err != nil {
@@ -95,13 +102,45 @@ func validateMarkerTrees(roots ...*LayoutNode) error {
 			return err
 		}
 	}
-	if visible && invalidID {
+	if len(principals) != 0 && invalidID {
 		return fmt.Errorf("%w: zero or duplicate box/marker identity", ErrInvalidList)
+	}
+	for id, item := range principals {
+		leaf := seen[id]
+		if item.Marker.Position == ListPositionOutside {
+			if leaf != nil {
+				return fmt.Errorf("%w: outside marker %d collides with a box", ErrInvalidList, id)
+			}
+		} else if leaf == nil || leaf.Box != BoxMarker || leaf.Marker != item.Marker || firstInsideLeaf(item) != leaf {
+			return fmt.Errorf("%w: item %d marker %d must be the first generated inline leaf", ErrInvalidList, item.BoxID, id)
+		}
+	}
+	for _, leaf := range leaves {
+		item := principals[leaf.BoxID]
+		if item == nil || item.Marker != leaf.Marker {
+			return fmt.Errorf("%w: orphan marker leaf %d", ErrInvalidList, leaf.BoxID)
+		}
 	}
 	return nil
 }
 
-type outsideMarker struct {
+// Inside generation precedes normalization: either the principal owns the group,
+// or its first anonymous block does. No source inline can precede the leaf.
+func firstInsideLeaf(item *LayoutNode) *LayoutNode {
+	owner := item
+	if !isInlineOnlyBlockContainer(owner) {
+		if len(owner.Children) == 0 || owner.Children[0] == nil || owner.Children[0].Box != BoxAnonymousBlock {
+			return nil
+		}
+		owner = owner.Children[0]
+	}
+	if !isInlineOnlyBlockContainer(owner) || len(owner.Children[0].Children) == 0 {
+		return nil
+	}
+	return owner.Children[0].Children[0]
+}
+
+type layoutMarker struct {
 	occurrence MarkerOccurrence
 	target     BoxID // paragraph owner; zero means item-content-start fallback
 	metrics    MarkerMetrics
@@ -110,21 +149,27 @@ type outsideMarker struct {
 // One scratch object spans the complete layout invocation, including fixed
 // forests and atomic interiors. Selection precedes all external callbacks.
 type markerPass struct {
-	items     []outsideMarker
+	items     []layoutMarker
 	targets   map[BoxID]FirstLineMinimum
 	fallbacks map[BoxID]float32
 	anchors   map[BoxID]FirstLineAnchor
+	metrics   *markerMetrics
+	inside    MarkerGeometryTable
 }
 
 func newMarkerPass(roots ...*LayoutNode) *markerPass {
-	p := &markerPass{targets: map[BoxID]FirstLineMinimum{}, fallbacks: map[BoxID]float32{}, anchors: map[BoxID]FirstLineAnchor{}}
+	p := &markerPass{targets: map[BoxID]FirstLineMinimum{}, fallbacks: map[BoxID]float32{}, anchors: map[BoxID]FirstLineAnchor{}, inside: MarkerGeometryTable{}}
 	var walk func(*LayoutNode)
 	walk = func(n *LayoutNode) {
 		if n == nil {
 			return
 		}
-		if n.Marker != nil {
-			p.items = append(p.items, outsideMarker{occurrence: *n.Marker, target: outsideTarget(n)})
+		if n.Marker != nil && n.Box != BoxMarker {
+			target := BoxID(0)
+			if n.Marker.Position == ListPositionOutside {
+				target = outsideTarget(n)
+			}
+			p.items = append(p.items, layoutMarker{occurrence: *n.Marker, target: target})
 		}
 		for _, c := range n.Children {
 			walk(c)
@@ -154,27 +199,27 @@ func outsideTarget(item *LayoutNode) BoxID {
 }
 
 func (p *markerPass) measure(used UsedValuesTable, service MarkerMeasurer) error {
-	// Check all source contexts before invoking any service.
+	if p.metrics == nil {
+		p.metrics = newMarkerMetrics(service)
+	}
+	p.metrics.usedFonts(used)
+	// Check all source contexts before invoking any final-layout services.
 	for _, item := range p.items {
-		font := used[item.occurrence.Item].fontSizePx
-		if !finite(font) || font <= 0 {
-			return fmt.Errorf("item %d marker %d: %w: positive source font required", item.occurrence.Item, item.occurrence.ID, ErrInvalidList)
+		if err := p.metrics.validateFont(item.occurrence); err != nil {
+			return err
 		}
 	}
 	for i := range p.items {
 		item := &p.items[i]
 		m := item.occurrence
-		if service == nil {
-			return fmt.Errorf("item %d marker %d: %w", m.Item, m.ID, ErrMarkerServiceRequired)
-		}
-		metrics, err := service.MeasureMarker(MarkerMeasureRequest{m, used[m.Item].fontSizePx})
+		metrics, err := p.metrics.get(m)
 		if err != nil {
-			return fmt.Errorf("item %d marker %d: %w", m.Item, m.ID, err)
-		}
-		if !validMarkerMetrics(metrics) {
-			return fmt.Errorf("item %d marker %d: %w: metrics %+v", m.Item, m.ID, ErrMarkerProtocol, metrics)
+			return err
 		}
 		item.metrics = metrics
+		if m.Position == ListPositionInside {
+			continue
+		}
 		if item.target == 0 {
 			p.fallbacks[m.Item] = metrics.Height
 		} else {
@@ -251,6 +296,17 @@ func (p *markerPass) geometry(used UsedValuesTable, geom LayoutGeometryTable) (M
 	out := make(MarkerGeometryTable, len(p.items))
 	for _, item := range p.items {
 		m, metrics := item.occurrence, item.metrics
+		if m.Position == ListPositionInside {
+			g, ok := p.inside[m.ID]
+			if !ok {
+				return nil, fmt.Errorf("item %d marker %d: %w: missing inside placement", m.Item, m.ID, ErrMarkerProtocol)
+			}
+			if err := validateMarkerGeometry(g, geom); err != nil {
+				return nil, fmt.Errorf("item %d marker %d: %w", m.Item, m.ID, err)
+			}
+			out[m.ID] = g
+			continue
+		}
 		u := used[m.Item]
 		x := -(float64(u.Border.Left) + float64(u.Padding.Left) + float64(metrics.Gap) + float64(metrics.Width))
 		var y float64

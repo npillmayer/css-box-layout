@@ -11,7 +11,7 @@ import "iter"
 //
 // All node pointers borrow the input tree. Nodes, styles and their child slices
 // must remain read-only while any descriptor is used; Go does not enforce this.
-// Atomics itself is a fresh caller-owned slice and can be retained or changed
+// Atomics and Markers are fresh caller-owned slices and can be retained or changed
 // without affecting the tree, later descriptors or another enumeration.
 // BoxIDs retain their tree-local scope; descriptors do not establish a global
 // identity across independent trees.
@@ -19,6 +19,7 @@ type InlineGroup struct {
 	Group, Owner *LayoutNode
 	Atomics      []*LayoutNode
 	ParentAtomic *LayoutNode
+	Markers      []MarkerOccurrence // copied immediate inside occurrences, in source order
 }
 
 // InlineGroups enumerates actual BoxAnonymousInline groups in structural
@@ -51,6 +52,7 @@ func InlineGroups(root *LayoutNode) iter.Seq[InlineGroup] {
 			if n.Box == BoxAnonymousInline {
 				g := InlineGroup{Group: n, Owner: owner, ParentAtomic: atomic}
 				collectGroupAtomics(n, &g.Atomics)
+				collectGroupMarkers(n, &g.Markers)
 				if !yield(g) {
 					return false
 				}
@@ -63,6 +65,19 @@ func InlineGroups(root *LayoutNode) iter.Seq[InlineGroup] {
 			return true
 		}
 		walk(root, nil, nil)
+	}
+}
+
+func collectGroupMarkers(n *LayoutNode, markers *[]MarkerOccurrence) {
+	if n == nil || n.Box == BoxInlineBlock {
+		return
+	}
+	if n.Box == BoxMarker {
+		*markers = append(*markers, *n.Marker)
+		return
+	}
+	for _, c := range n.Children {
+		collectGroupMarkers(c, markers)
 	}
 }
 

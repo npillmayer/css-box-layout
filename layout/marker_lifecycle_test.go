@@ -24,7 +24,7 @@ func TestOutsideMarkerWidthsResizeAndFailures(t *testing.T) {
 	// Outside width measurement has no font/service dependency and is identical
 	// to None. It does not impose a line minimum or read bullet glyphs.
 	for _, r := range []*LayoutNode{root, plain} {
-		w, err := MeasureIntrinsic(r, ResolveContext{ContainingBlock: Rect{W: 100}}, measure)
+		w, err := MeasureIntrinsic(r, ResolveContext{ContainingBlock: Rect{W: 100}}, measure, nil)
 		if err != nil || w != (IntrinsicWidths{48, 76}) {
 			t.Fatal("outside widths", w, err)
 		}

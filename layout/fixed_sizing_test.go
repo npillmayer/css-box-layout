@@ -67,7 +67,7 @@ func TestFixedSizingAxisConstraints(t *testing.T) {
 			before.Style.Fixed = &fixedCopy
 			calls := 0
 			measure := measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{30, 60}, nil })
-			sizing, err := resolveFixedSizing(root, Rect{W: 200, H: 200}, 16, measure)
+			sizing, err := resolveFixedSizing(root, Rect{W: 200, H: 200}, 16, measure, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,14 +106,14 @@ func TestFixedSizingPercentageAndFontBases(t *testing.T) {
 	s.Fixed.Insets = EdgeLengths{lenAuto(), lenAuto(), lenPct(.1), lenPct(.1)}
 	s.Margin, s.Padding, s.Border = edges(lenPct(.02)), edges(lenPct(.01)), edges(lenPx(1))
 	root := fixedSizingRoot(t, s)
-	got, err := resolveFixedSizing(root, Rect{X: 75, Y: -20, W: 300, H: 200}, 16, nil)
+	got, err := resolveFixedSizing(root, Rect{X: 75, Y: -20, W: 300, H: 200}, 16, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Horizontal != (fixedAxisResult{30, 100, 150, 6, 6}) || got.Vertical != (fixedAxisResult{110, 20, 50, 6, 6}) || got.Used.Padding != (Edges{3, 3, 3, 3}) {
 		t.Fatalf("wrong percentage bases: %+v", got)
 	}
-	local, err := resolveFixedSizing(root, Rect{W: 300, H: 200}, 16, nil)
+	local, err := resolveFixedSizing(root, Rect{W: 300, H: 200}, 16, nil, nil)
 	if err != nil || !reflect.DeepEqual(got, local) {
 		t.Fatal("viewport origin affected local sizing")
 	}
@@ -121,7 +121,7 @@ func TestFixedSizingPercentageAndFontBases(t *testing.T) {
 		s = anchoredFixedStyle()
 		s.FontSizePx, s.Width, s.Fixed.Height = computed, lenEm(3), lenEm(2)
 		s.Fixed.Insets.Left, s.Fixed.Insets.Top = lenEm(2), lenEm(1)
-		r, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 300, H: 200}, 10, nil)
+		r, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 300, H: 200}, 10, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +135,7 @@ func TestFixedSizingPercentageAndFontBases(t *testing.T) {
 	}
 	s = anchoredFixedStyle()
 	s.Width, s.Fixed.Height = lenPct(.5), lenPct(.5)
-	zero, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{}, 0, nil)
+	zero, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{}, 0, nil, nil)
 	if err != nil || zero.HeightPending || zero.Horizontal != (fixedAxisResult{}) || zero.Vertical != (fixedAxisResult{}) {
 		t.Fatalf("zero viewport: %+v %v", zero, err)
 	}
@@ -166,7 +166,7 @@ func TestFixedSizingShrinkToFit(t *testing.T) {
 				}
 				return IntrinsicWidths{30, 90}, nil
 			})
-			got, err := resolveFixedSizing(root, Rect{W: tc.viewport, H: 200}, 16, measure)
+			got, err := resolveFixedSizing(root, Rect{W: tc.viewport, H: 200}, 16, measure, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -187,7 +187,7 @@ func TestFixedSizingHeightCompletion(t *testing.T) {
 	s.Margin.Top, s.Margin.Bottom = lenAuto(), lenPx(5)
 	s.Padding.Top, s.Border.Bottom = lenPx(2), lenPx(3)
 	root := fixedSizingRoot(t, s)
-	pending, err := resolveFixedSizing(root, Rect{W: 100, H: 200}, 16, nil)
+	pending, err := resolveFixedSizing(root, Rect{W: 100, H: 200}, 16, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestFixedSizingHeightCompletion(t *testing.T) {
 		s.Width = lenPx(40)
 		s.Fixed.Height = height
 		s.Fixed.Insets.Bottom = lenPx(10)
-		prepared, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 100, H: 200}, 16, nil)
+		prepared, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 100, H: 200}, 16, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -227,12 +227,12 @@ func TestFixedSizingFailureAndReplay(t *testing.T) {
 	s := anchoredFixedStyle()
 	root := fixedSizingRoot(t, s, newRenderText(2, "text"))
 	failure := errors.New("measurement failure")
-	if got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { return IntrinsicWidths{}, failure })); got != nil || !errors.Is(err, failure) {
+	if got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { return IntrinsicWidths{}, failure }), nil); got != nil || !errors.Is(err, failure) {
 		t.Fatalf("failure not preserved: %v", err)
 	}
 	measure := measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { return IntrinsicWidths{20, 80}, nil })
 	before := copyTestTree(root)
-	want, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measure)
+	want, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measure, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,14 +241,14 @@ func TestFixedSizingFailureAndReplay(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measure)
+			got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measure, nil)
 			if err != nil || !reflect.DeepEqual(want, got) {
 				t.Errorf("concurrent replay: %v", err)
 			}
 		}()
 	}
 	wg.Wait()
-	resized, err := resolveFixedSizing(root, Rect{W: 30, H: 50}, 16, measure)
+	resized, err := resolveFixedSizing(root, Rect{W: 30, H: 50}, 16, measure, nil)
 	if err != nil || resized.Used.ContentWidth != 30 || want.Used.ContentWidth != 80 || !reflect.DeepEqual(root, before) {
 		t.Fatal("resize mutated state")
 	}

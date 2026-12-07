@@ -23,7 +23,8 @@ type LayoutNode struct {
 	EstablishesBFC bool
 	Style          *ComputedStyle
 	// Marker is an owned generated occurrence on a visible list principal.
-	// Outside markers are metadata, never children or source text.
+	// An inside BoxMarker leaf shares that immutable descriptor; outside markers
+	// are metadata only. Neither form introduces source text.
 	Marker   *MarkerOccurrence
 	Children []*LayoutNode
 	Text     text.TextRef // For BoxText only (range in base rope)
@@ -38,6 +39,7 @@ const (
 	BoxAnonymousBlock
 	BoxAnonymousInline
 	BoxInlineBlock // atomic inline, lays out children with block rules
+	BoxMarker      // generated inside-marker leaf; metrics replace ordinary box sizing
 )
 
 // IsBlockContainer describes internal layout, independent of outer participation.

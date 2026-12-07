@@ -94,7 +94,7 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 	if p.ops[c.index].kind == fitGroup {
 		scoped.group = p.ops[c.index].box
 	}
-	return measureIntrinsic(ctx, root, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: p.fontSizePx}, scoped)
+	return measureIntrinsic(ctx, root, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: p.fontSizePx}, scoped, nil)
 }
 
 type scopeIntrinsicMeasurer struct {

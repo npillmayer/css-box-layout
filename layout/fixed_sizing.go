@@ -36,14 +36,16 @@ type fixedAxisResult struct {
 // profile. It measures only when auto width has one definite inset. It does not
 // lay out interiors, resolve descendants, produce geometry, or call FlowLayout.
 // Both-auto inset axes require static-position support and are rejected here.
-func resolveFixedSizing(root *LayoutNode, viewport Rect, fontSizePx float32, measure IntrinsicMeasurer) (*fixedSizing, error) {
+func resolveFixedSizing(root *LayoutNode, viewport Rect, fontSizePx float32, measure IntrinsicMeasurer, markers MarkerMeasurer) (*fixedSizing, error) {
 	if err := validateFixedContext(viewport, fontSizePx); err != nil {
 		return nil, err
 	}
 	if err := validateFixedSizingTree(root, fontSizePx); err != nil {
 		return nil, err
 	}
-	pass := intrinsicPass{measure: measure, bounds: map[BoxID]IntrinsicWidths{}}
+	metrics := newMarkerMetrics(markers)
+	metrics.resolveFonts(root, fontSizePx)
+	pass := intrinsicPass{measure: measure, markers: metrics, bounds: map[BoxID]IntrinsicWidths{}}
 	return pass.resolveFixedSizing(root, viewport, fontSizePx)
 }
 

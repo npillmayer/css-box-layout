@@ -148,6 +148,9 @@ func (t *normalizationTrace) finish(trees *LayoutTrees) *NormalizationProvenance
 		var order uint64
 		var walk func(*LayoutNode, BoxID)
 		walk = func(n *LayoutNode, group BoxID) {
+			if n.Box == BoxMarker {
+				return
+			} // no source occurrence or structural cut
 			if n.Box == BoxAnonymousInline {
 				group = n.BoxID
 			}

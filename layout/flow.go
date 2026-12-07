@@ -47,6 +47,9 @@ func buildBlockContainerWithStyle(gen *treeBuilder, r *RenderNode, box BoxKind, 
 		marker = &MarkerOccurrence{ID: gen.newChild(boxID), Item: boxID, Source: r.ID, Type: style.List.Type, Position: style.List.Position}
 	}
 	flow := make([]FlowItem, 0, len(r.Children()))
+	if marker != nil && marker.Position == ListPositionInside {
+		flow = append(flow, InlineItem(&LayoutNode{BoxID: marker.ID, Box: BoxMarker, FC: FCInline, Marker: marker}))
+	}
 	for _, child := range r.Children() {
 		items, err := buildInlineFlowWithFont(gen, child, boxID, style.FontSizePx, style.WhiteSpace)
 		if err != nil {

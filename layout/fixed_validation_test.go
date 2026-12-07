@@ -52,7 +52,7 @@ func TestFixedSizingRejectsInvalidInputsBeforeMeasurement(t *testing.T) {
 			viewport, font := Rect{W: 200, H: 100}, float32(16)
 			tc.edit(&root, &viewport, &font)
 			calls := 0
-			got, err := resolveFixedSizing(root, viewport, font, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{10, 20}, nil }))
+			got, err := resolveFixedSizing(root, viewport, font, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{10, 20}, nil }), nil)
 			if err == nil || got != nil || calls != 0 {
 				t.Fatalf("got %+v, %v, calls=%d", got, err, calls)
 			}
@@ -70,7 +70,7 @@ func TestFixedSizingRejectsInvalidInputsBeforeMeasurement(t *testing.T) {
 		if axis == "nil constraints" {
 			s.Fixed = nil
 		}
-		got, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 100, H: 100}, 16, nil)
+		got, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 100, H: 100}, 16, nil, nil)
 		if got != nil || !errors.Is(err, ErrUnsupportedPosition) {
 			t.Fatalf("static fallback was accepted: %v", err)
 		}
@@ -101,7 +101,7 @@ func TestFixedSizingNumericLimits(t *testing.T) {
 			s.Width = lenPx(10)
 			s.Fixed.Height = lenPx(10)
 			tc.edit(&s)
-			if got, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 200, H: 100}, 16, nil); got != nil || err == nil {
+			if got, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 200, H: 100}, 16, nil, nil); got != nil || err == nil {
 				t.Fatalf("overflow accepted: %+v %v", got, err)
 			}
 		})
@@ -109,7 +109,7 @@ func TestFixedSizingNumericLimits(t *testing.T) {
 	s := anchoredFixedStyle()
 	s.Width = lenPx(10)
 	s.Padding.Bottom = lenPx(math.MaxFloat32)
-	pending, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 200, H: 100}, 16, nil)
+	pending, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 200, H: 100}, 16, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestFixedSizingNumericLimits(t *testing.T) {
 	s.Fixed.Height = lenPx(0)
 	s.Fixed.Insets.Left = lenPx(-1e38)
 	s.Margin.Left = lenPx(1e38)
-	got, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 3e38, H: 0}, 0, nil)
+	got, err := resolveFixedSizing(fixedSizingRoot(t, s), Rect{W: 3e38, H: 0}, 0, nil, nil)
 	if err != nil || math.Abs(float64(got.Horizontal.End)/2e38-1) > 1e-6 {
 		t.Fatalf("finite signed calculation failed: %+v %v", got, err)
 	}
@@ -131,24 +131,24 @@ func TestFixedSizingNumericLimits(t *testing.T) {
 func TestFixedSizingIntrinsicContracts(t *testing.T) {
 	for _, bounds := range []IntrinsicWidths{{-1, 2}, {3, 2}, {0, float32(math.Inf(1))}, {float32(math.NaN()), 2}} {
 		root := fixedSizingRoot(t, anchoredFixedStyle(), newRenderText(2, "x"))
-		got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { return bounds, nil }))
+		got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { return bounds, nil }), nil)
 		if got != nil || err == nil {
 			t.Fatal("invalid intrinsic bounds accepted")
 		}
 	}
 	root := fixedSizingRoot(t, anchoredFixedStyle(), newRenderText(2, "x"))
-	if got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, nil); got != nil || err == nil {
+	if got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, nil, nil); got != nil || err == nil {
 		t.Fatal("missing intrinsic service accepted")
 	}
 	// Unknown-width percentage dependencies retain the existing explicit rejection.
 	child := newRenderElement(2, blockDisplay, newRenderText(3, "x"))
 	child.Style = &ComputedStyle{Width: lenPct(.5)}
-	if got, err := resolveFixedSizing(fixedSizingRoot(t, anchoredFixedStyle(), child), Rect{W: 200, H: 100}, 16, nil); got != nil || err == nil {
+	if got, err := resolveFixedSizing(fixedSizingRoot(t, anchoredFixedStyle(), child), Rect{W: 200, H: 100}, 16, nil, nil); got != nil || err == nil {
 		t.Fatal("unknown percentage basis accepted")
 	}
 	// A definite child can supply intrinsic bounds without a text callback.
 	child.Style.Width = lenPx(35)
-	got, err := resolveFixedSizing(fixedSizingRoot(t, anchoredFixedStyle(), child), Rect{W: 200, H: 100}, 16, nil)
+	got, err := resolveFixedSizing(fixedSizingRoot(t, anchoredFixedStyle(), child), Rect{W: 200, H: 100}, 16, nil, nil)
 	if err != nil || got.Used.ContentWidth != 35 {
 		t.Fatalf("definite child bounds: %+v %v", got, err)
 	}
@@ -171,7 +171,7 @@ func TestFixedSizingNestedIntrinsicMeasurement(t *testing.T) {
 		}
 		return IntrinsicWidths{34, 74}, nil
 	})
-	got, err := resolveFixedSizing(root, Rect{W: 50, H: 100}, 16, measure)
+	got, err := resolveFixedSizing(root, Rect{W: 50, H: 100}, 16, measure, nil)
 	if err != nil || got.Used.ContentWidth != 50 || !reflect.DeepEqual(calls, []BoxID{inner.BoxID, root.BoxID}) {
 		t.Fatalf("nested sizing: %+v %v %v", got, err, calls)
 	}
@@ -179,12 +179,12 @@ func TestFixedSizingNestedIntrinsicMeasurement(t *testing.T) {
 	inner.Style.Width = lenPct(.5)
 	root.Style.Width = lenPx(100)
 	calls = nil
-	if got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measure); err != nil || got.Used.ContentWidth != 100 || len(calls) != 0 {
+	if got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measure, nil); err != nil || got.Used.ContentWidth != 100 || len(calls) != 0 {
 		t.Fatal("definite root unexpectedly needed measurement", got, err)
 	}
 	// Under auto sizing the same percentage is unresolved, never zero.
 	root.Style.Width = lenAuto()
-	if got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measure); got != nil || err == nil || len(calls) != 0 {
+	if got, err := resolveFixedSizing(root, Rect{W: 200, H: 100}, 16, measure, nil); got != nil || err == nil || len(calls) != 0 {
 		t.Fatal("unknown atomic percentage basis reached measurement")
 	}
 }

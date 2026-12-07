@@ -52,9 +52,6 @@ func TestListBuildErrors(t *testing.T) {
 		{"unknown-type", func(n *RenderNode) { n.Style.List.Type = 99 }, ErrInvalidList},
 		{"zero-position", func(n *RenderNode) { n.Style.List.Position = ListPositionInvalid }, ErrInvalidList},
 		{"unknown-position", func(n *RenderNode) { n.Style.List.Position = 99 }, ErrInvalidList},
-		{"disc", func(n *RenderNode) { n.Style.List.Type = ListMarkerDisc; n.Style.List.Position = ListPositionInside }, ErrUnsupportedList},
-		{"circle", func(n *RenderNode) { n.Style.List.Type = ListMarkerCircle; n.Style.List.Position = ListPositionInside }, ErrUnsupportedList},
-		{"square", func(n *RenderNode) { n.Style.List.Type = ListMarkerSquare; n.Style.List.Position = ListPositionInside }, ErrUnsupportedList},
 		{"inline", func(n *RenderNode) { n.Display.Outer = OuterInline }, ErrUnsupportedList},
 		{"flow-root", func(n *RenderNode) { n.Display.Inner = InnerFlowRoot }, ErrUnsupportedList},
 		{"replaced", func(n *RenderNode) { n.Replaced = &ReplacedContent{} }, ErrUnsupportedList},
@@ -213,7 +210,7 @@ func TestMarkerlessListBlockControls(t *testing.T) {
 							return IntrinsicWidths{}, nil
 						}
 						return IntrinsicWidths{5, 12}, nil
-					}))
+					}), nil)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -268,7 +265,7 @@ func TestMarkerlessListContractFixture(t *testing.T) {
 	}
 	got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}}, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) {
 		return IntrinsicWidths{want.ContentIntrinsic[0], want.ContentIntrinsic[1]}, nil
-	}))
+	}), nil)
 	if err != nil || got != (IntrinsicWidths{want.BorderIntrinsic[0], want.BorderIntrinsic[1]}) {
 		t.Fatal("content vs border bounds", got, err)
 	}

@@ -144,7 +144,7 @@ func (r *fitRun) groupAtomics(group BoxID, locked []*fitAtomic, base UsedValuesT
 
 func (r *fitRun) realizeAtomic(id BoxID, base UsedValuesTable) (*fitAtomic, error) {
 	node := r.fitter.program.nodes[id]
-	used, err := finalizeAutoWidths(node, base, r.fitter.options.Intrinsic)
+	used, err := finalizeAutoWidths(node, base, r.fitter.options.Intrinsic, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: atomic %d: %w", ErrInvalidFit, id, err)
 	}

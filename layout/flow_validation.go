@@ -8,6 +8,12 @@ func validateUsedValues(node *LayoutNode, used UsedValuesTable) error {
 	if node == nil {
 		return nil
 	}
+	if node.Box == BoxMarker {
+		if _, ok := used[node.BoxID]; ok {
+			return fmt.Errorf("%w: marker %d has ordinary used values", ErrInvalidList, node.BoxID)
+		}
+		return nil
+	}
 	u, ok := used[node.BoxID]
 	if !ok {
 		return fmt.Errorf("box %d: missing used values", node.BoxID)

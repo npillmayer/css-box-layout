@@ -29,6 +29,7 @@ type InlineRequest struct {
 	Used         UsedValuesView
 	Atomics      RealizedAtomicsView
 	FirstLine    FirstLineMinimum
+	Markers      []InlineMarker // generated inside items in source order; read-only
 }
 
 // InlineLayouter returns extent and placements of core-owned atomic boxes.
@@ -77,6 +78,7 @@ type InlineResult struct {
 	Extent    InlineExtent
 	Atomics   []AtomicPlacement
 	FirstLine FirstLineAnchor
+	Markers   []MarkerPlacement // exactly one per requested inside occurrence
 	// AllowsMarginCollapse certifies that this group has no line boxes that
 	// separate adjoining margins. Empty lines may be ignored only under the
 	// CSS empty-line rules; zero height by itself does not establish this.
@@ -106,6 +108,7 @@ type InlineMeasureRequest struct {
 	OwnerID BoxID
 	Edges   ResolvedEdgesView
 	Atomics IntrinsicAtomicsView
+	Markers []InlineMarker // same advance/break policy as final inline layout
 	// From is inspection data; Checkpoint carries the exact paragraph suffix.
 	// ConsumedAtomics identifies the accepted source-order atomic prefix. These
 	// occurrences are absent from Atomics and must not be remeasured.

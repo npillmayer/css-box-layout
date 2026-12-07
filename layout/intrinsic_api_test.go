@@ -30,16 +30,16 @@ func TestMeasureIntrinsicStandalone(t *testing.T) {
 		return IntrinsicWidths{a.BorderWidths.MinContent + e.Margin.Left + e.Margin.Right, a.BorderWidths.MaxContent + e.Margin.Left + e.Margin.Right}, nil
 	})
 	ctx := ResolveContext{ContainingBlock: Rect{W: 100}, FontSizePx: 16}
-	first, err := MeasureIntrinsic(root, ctx, measure)
+	first, err := MeasureIntrinsic(root, ctx, measure, nil)
 	if err != nil || first != (IntrinsicWidths{23, 43}) || !reflect.DeepEqual(order, []BoxID{atom.BoxID, root.BoxID}) {
 		t.Fatal(first, order, err)
 	}
 	fail = true
-	if got, err := MeasureIntrinsic(root, ctx, measure); got != (IntrinsicWidths{}) || !errors.Is(err, failure) {
+	if got, err := MeasureIntrinsic(root, ctx, measure, nil); got != (IntrinsicWidths{}) || !errors.Is(err, failure) {
 		t.Fatal("partial result or lost cause", got, err)
 	}
 	fail, bounds = false, IntrinsicWidths{20, 50}
-	got, err := MeasureIntrinsic(root, ctx, measure)
+	got, err := MeasureIntrinsic(root, ctx, measure, nil)
 	if err != nil || got != (IntrinsicWidths{33, 63}) || first != (IntrinsicWidths{23, 43}) || !reflect.DeepEqual(root, original) {
 		t.Fatal("cached answer, poisoned retry or input mutation", got, err)
 	}
@@ -51,12 +51,12 @@ func TestMeasureIntrinsicDefiniteRootAndFailures(t *testing.T) {
 	root.Style.Padding.Left = lenPct(.1)
 	root.Style.Margin.Right = lenPx(99)
 	for _, width := range []float32{100, 200, 0} {
-		got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: width}}, nil)
+		got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: width}}, nil, nil)
 		if err != nil || got != (IntrinsicWidths{width/2 + width/10, width/2 + width/10}) {
 			t.Fatal("percentage basis or root margin", got, err)
 		}
 	}
-	if got, err := MeasureIntrinsic(nil, ResolveContext{}, nil); err != nil || got != (IntrinsicWidths{}) {
+	if got, err := MeasureIntrinsic(nil, ResolveContext{}, nil, nil); err != nil || got != (IntrinsicWidths{}) {
 		t.Fatal(got, err)
 	}
 	for _, mutate := range []func(*LayoutNode, *ResolveContext){
@@ -73,7 +73,7 @@ func TestMeasureIntrinsicDefiniteRootAndFailures(t *testing.T) {
 		ctx := ResolveContext{}
 		mutate(n, &ctx)
 		calls := 0
-		got, err := MeasureIntrinsic(n, ctx, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{}, nil }))
+		got, err := MeasureIntrinsic(n, ctx, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{}, nil }), nil)
 		if got != (IntrinsicWidths{}) || err == nil || calls != 0 {
 			t.Fatal("invalid input reached measurement", got, calls, err)
 		}
@@ -84,7 +84,7 @@ func TestMeasureIntrinsicAutoPercentageCycle(t *testing.T) {
 	root, atom := autoFixture(t, newRenderText(3, "text"))
 	atom.Style.Padding.Left = lenPct(.1)
 	calls := 0
-	got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}}, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{}, nil }))
+	got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}}, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{}, nil }), nil)
 	if got != (IntrinsicWidths{}) || err == nil || calls != 0 {
 		t.Fatal("auto descendant borrowed external percentage basis", got, calls, err)
 	}

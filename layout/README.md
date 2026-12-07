@@ -76,7 +76,7 @@ _ = res
 
 ## Supplying styles and text sources
 
-`MeasureIntrinsic(tree, resolveContext, intrinsicMeasurer)` exposes the same
+`MeasureIntrinsic(tree, resolveContext, intrinsicMeasurer, markerMeasurer)` exposes the same
 recursive intrinsic pass used by auto sizing. It returns CSS-pixel border-box
 bounds excluding the supplied root's margins. Definite widths contribute their
 prescribed width plus padding/borders; auto widths recurse. The context supplies
@@ -84,6 +84,8 @@ a definite percentage basis for the root and a fallback font size. No final
 heights, used-value table or geometry are produced. Each call owns fresh scratch;
 callbacks borrow read-only views and errors return zero widths with causes intact.
 The tree must be normalized and obey the existing normal-flow atomic profile.
+Pass nil for the marker service when no inside-marker content is measured;
+outside markers and definite-width shortcuts do not call it.
 
 The builder reads typed display from `RenderNode.Display` and box values from
 `RenderNode.Style`. It does not parse CSS syntax or apply cascade/defaults.
@@ -129,8 +131,7 @@ snapshot the List value independently of caller-owned pointers.
 
 Non-items must leave List nil; item styles are not inherited by core or anonymous
 wrappers. Zero ListStyle enums are invalid. `DefaultListStyle()` returns the CSS
-disc/outside selection explicitly. Visible inside markers fail with
-`ErrUnsupportedList`. Positioned, replaced, inline and flow-root items are also
+disc/outside selection explicitly. Positioned, replaced, inline and flow-root items are
 unsupported. Missing/mismatched typed style and legacy list-style strings fail
 with `ErrInvalidList`; construction retains `BuildError` source locations.
 Hand-built layout trees receive equivalent role/profile checks before callbacks.
@@ -148,7 +149,8 @@ Provide `LayoutOptions.Markers` or `FixedLayoutOptions.Markers`, implementing
 font size; it returns finite width/height/baseline/gap metrics. The font must be
 positive. Metrics are measured once per marker per layout invocation, including
 atomic interiors. Outside-only `MeasureIntrinsic` needs neither this service nor
-a marker font and retains its current signature and ordinary content widths.
+a marker font: pass nil as its fourth argument. Outside content widths remain
+ordinary block widths.
 
 The first eligible paragraph receives `InlineRequest.FirstLine`: an active
 minimum ascent/descent, including for empty or zero-size lines. The provider must
@@ -165,9 +167,37 @@ disable ordinary parent/child margin collapse, or enter Geometry/UsedValues.
 Finite overflow is retained for the consumer. Errors publish no partial result;
 missing services and malformed provider results have dedicated error sentinels.
 
-Visible markers remain rejected by structural fitting, including paragraph scopes
-and atomic interiors, until BOX-LIST-04. Inside markers are BOX-LIST-03. Painting
-and HTML/CSS adaptation remain external.
+### Inside list markers (BOX-LIST-03)
+
+Select Disc, Circle or Square with `ListPositionInside`. Construction inserts a
+generated `BoxMarker` leaf before normalization. It shares the principal's marker
+descriptor and ID, has no source text or ordinary style, and survives whitespace
+suppression even at zero size. Before a block child it creates its own anonymous
+paragraph. Provenance exposes neither a source occurrence nor a cut for the leaf.
+
+`InlineGroups` exposes copied `Markers` separately from Atomics. Paragraph layout
+and measurement receive `Markers []InlineMarker` with copied occurrences and
+metrics. Treat each as an indivisible Width+Gap advance, with a soft break after
+it and no preceding empty line; retain the gap at line ends. Include its ascent
+and descent in line height. A marker wider than an empty line overflows, and
+following text may start on a new line. Apply the same rules to intrinsic widths.
+
+Return exactly one `MarkerPlacement` per requested marker in `InlineResult.Markers`,
+including zero-size markers. Placements use the normalized paragraph owner's
+content coordinates; the declared extent must contain their advance and height.
+It may exceed the requested line width. Marker lines cannot certify margin
+collapse. Missing, duplicate, foreign, nonfinite or out-of-extent placements fail.
+
+Inside markers use the same result table as outside markers, with RelativeTo set
+to the paragraph owner, which may be anonymous. Auto inline-blocks and fixed
+containers share a metric cache between intrinsic and final layout: one marker
+measurement per invocation, using the source item's effective font. A later
+invocation has a fresh cache. `MeasureIntrinsic` now requires the fourth marker
+service argument; no compatibility overload is retained.
+
+Visible markers remain rejected by structural fitting, including independent
+paragraph scopes and atomic interiors, until BOX-LIST-04. Painting and HTML/CSS
+adaptation remain external.
 
 `BuildLayoutTree` requires a non-replaced element root with block flow or block
 flow-root display. Nil input or an element with `DisplayNone` returns `(nil, nil)`. Inline,

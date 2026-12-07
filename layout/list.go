@@ -3,6 +3,8 @@ package layout
 import (
 	"errors"
 	"fmt"
+
+	"github.com/npillmayer/css-box-layout/text"
 )
 
 // ListMarkerType is a resolved marker selection, not CSS syntax.
@@ -59,9 +61,6 @@ func validateListStyle(s ComputedStyle) error {
 	if s.Position != PositionStatic {
 		return fmt.Errorf("%w: positioned list item", ErrUnsupportedList)
 	}
-	if l.Type != ListMarkerNone && l.Position != ListPositionOutside {
-		return fmt.Errorf("%w: inside markers", ErrUnsupportedList)
-	}
 	return nil
 }
 
@@ -78,6 +77,13 @@ func validateRenderList(r *RenderNode, s ComputedStyle) error {
 // In normalized input, List on the principal style is the item-role signal.
 // Check every entry path, including trees supplied without the render builder.
 func validateListNode(n *LayoutNode) error {
+	if n.Box == BoxMarker {
+		m := n.Marker
+		if m == nil || m.ID == 0 || m.ID != n.BoxID || m.Item == m.ID || m.Position != ListPositionInside || m.Type < ListMarkerDisc || m.Type > ListMarkerSquare || n.Style != nil || len(n.Children) != 0 || n.Replaced != nil || n.EstablishesBFC || n.NodeID != 0 || n.Text != (text.TextRef{}) || n.collapsibleText || n.FC != FCInline {
+			return fmt.Errorf("%w: malformed marker leaf %d", ErrInvalidList, n.BoxID)
+		}
+		return nil
+	}
 	s := styleOrDefault(n.Style)
 	if err := validateListStyle(s); err != nil {
 		return err
@@ -105,6 +111,9 @@ func validateListNode(n *LayoutNode) error {
 // Fitting must not strip or silently omit visible decoration before its
 // consumption protocol is implemented (BOX-LIST-04).
 func validateFitListNode(n *LayoutNode) error {
+	if n.Box == BoxMarker {
+		return fmt.Errorf("%w: marker leaf in fitting", ErrUnsupportedList)
+	}
 	if s := styleOrDefault(n.Style); s.List != nil && s.List.Type >= ListMarkerDisc && s.List.Type <= ListMarkerSquare {
 		return fmt.Errorf("%w: visible markers in fitting", ErrUnsupportedList)
 	}

@@ -71,7 +71,7 @@ func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, er
 			}
 		case n.Box == BoxInline || n.Box == BoxAnonymousInline:
 			for _, c := range src.Children {
-				if c == nil || c.Box != BoxInline && c.Box != BoxText && c.Box != BoxInlineBlock {
+				if c == nil || c.Box != BoxInline && c.Box != BoxText && c.Box != BoxInlineBlock && c.Box != BoxMarker {
 					return nil, fitError(n.BoxID, ErrInvalidFit, "unnormalized inline children")
 				}
 			}

@@ -45,7 +45,7 @@ func layoutAtomicInteriors(group *LayoutNode, used UsedValuesTable, geom LayoutG
 			}
 			items[n.BoxID] = RealizedAtomic{BoxID: n.BoxID, BorderWidth: summary.BorderWidth, BorderHeight: summary.BorderHeight}
 			return nil // Its interior belongs to independent groups.
-		case BoxInline, BoxAnonymousInline, BoxText:
+		case BoxInline, BoxAnonymousInline, BoxText, BoxMarker:
 		default:
 			return fmt.Errorf("inline group %d contains block-flow box %d", group.BoxID, n.BoxID)
 		}

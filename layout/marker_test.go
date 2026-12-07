@@ -297,7 +297,7 @@ func TestOutsideMarkerValidationBeforeCallbacks(t *testing.T) {
 			if got, err := FlowLayout(root, u, inline, measure, LayoutContext{}, LayoutOptions{service}); got != nil || !errors.Is(err, ErrInvalidList) {
 				t.Fatal("flow", got, err)
 			}
-			if got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}}, measure); got != (IntrinsicWidths{}) || !errors.Is(err, ErrInvalidList) {
+			if got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}}, measure, nil); got != (IntrinsicWidths{}) || !errors.Is(err, ErrInvalidList) {
 				t.Fatal("intrinsics", got, err)
 			}
 			fixed := buildGroupFixture(t, newRenderElement(10, blockDisplay))

@@ -1,17 +1,17 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02. Except for the explicitly labelled
-future inside-marker/fitting contracts, signatures below describe the current Go API;
+future fitting contracts, signatures below describe the current Go API;
 they are not a claim that implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="list-contract-signatures"></a>
-## List contracts — BOX-LIST-01/02 implemented
+## List contracts — BOX-LIST-01/02/03 implemented
 
 Static non-replaced block-flow items support None (both positions) and
-Disc/Circle/Square (Outside). Inside markers and all visible-marker fitting remain
-future work. The [list contract](CSS-Algo-Overview.md#unordered-list-contract)
+Disc/Circle/Square (Inside or Outside). Visible-marker fitting remains future
+work. The [list contract](CSS-Algo-Overview.md#unordered-list-contract)
 defines the bounded policy; parsing, inheritance and painting remain external.
 
 Implemented input and metric types:
@@ -71,7 +71,9 @@ Zero enums are invalid. `DefaultComputedStyle` keeps List nil. Build and fitter
 snapshots copy ListStyle. Anonymous wrappers do not inherit item semantics.
 `LayoutNode.Marker *MarkerOccurrence` is build-owned metadata on a visible item;
 None has nil. Box and marker IDs share a build-local namespace. Outside markers
-have no generated child leaf or source/provenance occurrence.
+have no generated child leaf. Inside markers have one leading BoxMarker leaf
+sharing the principal's descriptor and ID; neither form adds source occurrences
+or marker-specific provenance cuts.
 
 `Display.Validate` checks flag structure; unsupported pairs fail construction
 with `ErrUnsupportedList`. Bad enums, missing/mismatched List/flag and inconsistent
@@ -85,8 +87,10 @@ Implemented additions:
 | Type | Fields | Meaning |
 | --- | --- | --- |
 | `LayoutOptions`, `FixedLayoutOptions` | `Markers MarkerMeasurer` | Invocation-local metric service |
-| `InlineRequest` | `FirstLine FirstLineMinimum` | Outside target's first-line constraint |
-| `InlineResult` | `FirstLine FirstLineAnchor` | Requested first-line geometry |
+| `InlineGroup` | `Markers []MarkerOccurrence` | Copied immediate inside occurrences in source order |
+| `InlineRequest` | `FirstLine FirstLineMinimum`, `Markers []InlineMarker` | Outside constraint and inside metrics |
+| `InlineResult` | `FirstLine FirstLineAnchor`, `Markers []MarkerPlacement` | Requested first-line facts and exactly one inside placement per occurrence |
+| `InlineMeasureRequest` | `Markers []InlineMarker` | Inside metrics for intrinsic contributions |
 | `LayoutResult`, `FixedLayoutResult` | `Markers MarkerGeometryTable` | Separate authoritative marker rectangles |
 
 Inactive requests require a zero anchor. Active requests require a present,
@@ -99,13 +103,14 @@ service uses `ErrMarkerServiceRequired`. Missing/nonpositive effective marker
 font context uses `ErrInvalidList`. Callback causes retain item/marker context.
 
 Outside-only width measurement never invokes a marker service or requires a
-marker font. `MeasureIntrinsic(root, ctx, measure)` therefore retains its current
-signature in BOX-LIST-02. Fixed sizing and auto atomic sizing retain ordinary
-intrinsic behavior. ResolveFixedGeometry rejects list style on its positioned
-input. Structural fitting rejects visible markers before snapshots/callbacks,
-including paragraph-owner decoration and descendants inside atomics.
+marker font. BOX-LIST-03 adds a fourth service argument to MeasureIntrinsic for
+inside measurement (pass nil when unused). The same invocation-local metric
+cache serves auto atomic sizing, fixed sizing and final paragraph layout.
+ResolveFixedGeometry rejects list style on its positioned input. Structural
+fitting still rejects visible markers before callbacks, including anonymous
+paragraph scopes and descendants inside atomics.
 
-### Future inside-marker and fitting additions (BOX-LIST-03/04)
+Implemented inside-marker types and measurement signature:
 
 ```go
 type InlineMarker struct {
@@ -120,26 +125,32 @@ func MeasureIntrinsic(root *LayoutNode, ctx ResolveContext,
     measure IntrinsicMeasurer, markers MarkerMeasurer) (IntrinsicWidths, error)
 ```
 
-Add `BoxMarker` as the inside leaf before normalization. Its BoxID equals the
+`BoxMarker` is inserted as the inside leaf before normalization. Its BoxID equals the
 occurrence ID; its Marker references the principal's immutable descriptor.
-Its Style is nil, Text zero and Children empty; NodeID is not a source occurrence.
+Its Style is nil, Text zero, Children empty and NodeID zero; it is not a source
+occurrence. Its FC is FCInline and its descriptor is the same immutable pointer
+as the principal's. It must remain first in the principal's initial normalized
+paragraph, directly owned or inside the first anonymous block.
 The metadata/leaf pair is one identity. Metric resolution replaces ordinary
-used-width/edge resolution for this leaf.
+used-width/edge resolution for this leaf. It is absent from UsedValues and
+ordinary Geometry. Its separate marker rectangle uses the normalized paragraph
+owner as RelativeTo. The paragraph extent must contain its Width+Gap advance and
+height, including zero-size lines; it can exceed the requested line width.
+Missing, duplicate, foreign, nonfinite or out-of-extent placements fail with
+ErrMarkerProtocol, as does a marker line certifying margin collapse.
+
+### Future fitting additions (BOX-LIST-04)
 
 | Type | Planned fields | Meaning |
 | --- | --- | --- |
-| `InlineGroup` | `Markers []MarkerOccurrence` | Immediate inside occurrences in source order; copied slice, distinct from Atomics |
-| `InlineRequest` | `Markers []InlineMarker` | Whole-group inside metrics |
-| `InlineResult` | `Markers []MarkerPlacement` | All inside placements |
-| `InlineMeasureRequest` | `Markers []InlineMarker`, `ConsumedMarkers []BoxID` | Pending metrics and separately identified consumed leaves |
+| `InlineMeasureRequest` | `ConsumedMarkers []BoxID` | Separately identified consumed leaves; Markers contains only pending metrics |
 | `ParagraphFitRequest` | `Markers []InlineMarker`, `ConsumedMarkers []BoxID`, `FirstLine FirstLineMinimum` | Pending metrics, consumed IDs and active outside constraint |
 | `ParagraphAlternative` | `Markers []MarkerPlacement`, `FirstLine FirstLineAnchor` | Newly consumed inside prefix and first-line facts |
 
 Add `Markers MarkerMeasurer` to StructuralFitOptions; suffix measurement uses
-that bound service. Thread inside metric dependencies through fixed/auto sizing
-as well as standalone measurement. Rebinding continuations supplies services
-afresh. All slices/views are call-local read-only inputs; providers copy retained
-values. Zero progress neither consumes a marker nor satisfies an active request.
+that bound service. Rebinding continuations supplies services afresh. All
+slices/views are call-local read-only inputs; providers copy retained values.
+Zero progress neither consumes a marker nor satisfies an active request.
 
 Inside metrics are indivisible and source ordered; placements can be in physical
 order. Whole-group calls place every requested marker once; partial choices
@@ -214,7 +225,7 @@ type LayoutResult struct {
 `text.TextRef` contains `Source text.TextSourceID` and `Range text.TextRange`;
 Start and End are `uint64` byte offsets. It is a value field used for BoxText.
 Box kinds are BoxBlock, BoxInline, BoxText, BoxAnonymousBlock,
-BoxAnonymousInline, and BoxInlineBlock.
+BoxAnonymousInline, BoxInlineBlock, and BoxMarker.
 
 IsBlockLevel classifies outer block flow and excludes inline-blocks.
 IsBlockContainer includes inline-blocks for internal layout and width resolution.
@@ -305,6 +316,7 @@ type InlineRequest struct {
     ContentWidth float32
     Used UsedValuesView
     Atomics RealizedAtomicsView
+    Markers []InlineMarker
     FirstLine FirstLineMinimum
 }
 type AtomicPlacement struct {
@@ -314,6 +326,7 @@ type AtomicPlacement struct {
 type InlineResult struct {
     Extent InlineExtent
     Atomics []AtomicPlacement
+    Markers []MarkerPlacement
     FirstLine FirstLineAnchor
     AllowsMarginCollapse bool
 }
@@ -363,11 +376,11 @@ Implemented under tasks 2B/3B. MaxContentWidth and InlineIntrinsic are removed;
 external providers implement the measurement-only operation below. Fixed-width
 flow does not require a measurer.
 
-PREP-03 standalone entry point (2026-11-23):
+PREP-03 standalone entry point, extended by BOX-LIST-03 (2026-12-07):
 
 ```go
 func MeasureIntrinsic(root *LayoutNode, ctx ResolveContext,
-    measure IntrinsicMeasurer) (IntrinsicWidths, error)
+    measure IntrinsicMeasurer, markers MarkerMeasurer) (IntrinsicWidths, error)
 ```
 
 This runs the same recursive pass without final layout or a used-value table.
@@ -377,7 +390,9 @@ The context supplies the root's definite containing-width percentage basis and
 fallback font size. Unknown-auto descendant percentage dependencies remain
 unsupported. Each call owns fresh scratch and returns zero bounds on error,
 preserving callback causes; input trees and earlier outputs are unchanged.
-No heights, paragraph layout, final geometry or cross-call cache are introduced.
+Inside markers contribute measured advances; outside markers do not contribute
+to widths. Definite widths can bypass marker measurement. No final heights,
+paragraph layout, geometry or cross-call cache are introduced.
 
 ```go
 type IntrinsicWidths struct {
@@ -404,6 +419,7 @@ type InlineMeasureRequest struct {
     OwnerID BoxID
     Edges   ResolvedEdgesView
     Atomics IntrinsicAtomicsView
+    Markers []InlineMarker
 }
 type IntrinsicMeasurer interface {
     MeasureInline(InlineMeasureRequest) (IntrinsicWidths, error)

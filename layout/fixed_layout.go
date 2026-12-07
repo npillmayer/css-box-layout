@@ -51,15 +51,17 @@ func FixedLayout(
 		return nil, err
 	}
 	markers := newMarkerPass(roots...)
+	markers.metrics = newMarkerMetrics(opts.Markers)
 	seen := map[BoxID]bool{}
 	for _, root := range roots {
 		if err := validateFixedTree(root, opts.FontSizePx, seen); err != nil {
 			return nil, err
 		}
+		markers.metrics.resolveFonts(root, opts.FontSizePx)
 	}
 	// Size every root before final callbacks. The cache belongs to this call;
 	// forest validation ensures that identities cannot alias its entries.
-	pass := intrinsicPass{measure: intrinsic, bounds: map[BoxID]IntrinsicWidths{}}
+	pass := intrinsicPass{measure: intrinsic, markers: markers.metrics, bounds: map[BoxID]IntrinsicWidths{}}
 	type preparedRoot struct {
 		sizing *fixedSizing
 		used   UsedValuesTable

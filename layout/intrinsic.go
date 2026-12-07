@@ -15,11 +15,13 @@ import (
 // or geometry is produced. Input and callback views are read-only; views are
 // borrowed for the callback only. Failure returns zero widths and preserves
 // callback causes. Nil input is empty. The normal-flow atomic profile applies.
-func MeasureIntrinsic(root *LayoutNode, ctx ResolveContext, measure IntrinsicMeasurer) (IntrinsicWidths, error) {
-	return measureIntrinsic(context.Background(), root, ctx, measure)
+// markers is required only when inside-marker content is measured; outside
+// markers and definite-width shortcuts do not invoke it. Pass nil otherwise.
+func MeasureIntrinsic(root *LayoutNode, ctx ResolveContext, measure IntrinsicMeasurer, markers MarkerMeasurer) (IntrinsicWidths, error) {
+	return measureIntrinsic(context.Background(), root, ctx, measure, markers)
 }
 
-func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext, measure IntrinsicMeasurer) (IntrinsicWidths, error) {
+func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext, measure IntrinsicMeasurer, markers MarkerMeasurer) (IntrinsicWidths, error) {
 	if err := call.Err(); err != nil {
 		return IntrinsicWidths{}, err
 	}
@@ -38,7 +40,9 @@ func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext
 	if err := validateAtomicWidths(root); err != nil {
 		return IntrinsicWidths{}, err
 	}
-	pass := intrinsicPass{call: call, measure: measure, bounds: make(map[BoxID]IntrinsicWidths)}
+	metrics := newMarkerMetrics(markers)
+	metrics.resolveFonts(root, ctx.FontSizePx)
+	pass := intrinsicPass{call: call, measure: measure, markers: metrics, bounds: make(map[BoxID]IntrinsicWidths)}
 	w, _, err := pass.border(root, ctx)
 	if err != nil {
 		return IntrinsicWidths{}, err
@@ -106,6 +110,7 @@ func addIntrinsic(w IntrinsicWidths, extra float32) (IntrinsicWidths, error) {
 type intrinsicPass struct {
 	call    context.Context
 	measure IntrinsicMeasurer
+	markers *markerMetrics
 	bounds  map[BoxID]IntrinsicWidths // Content bounds only; no retained layout payload.
 }
 
@@ -198,6 +203,9 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 			if c == nil {
 				return nil
 			}
+			if c.Box == BoxMarker {
+				return nil
+			} // generated metrics have no box edges
 			if c.Box == BoxInlineBlock {
 				b, e, err := p.border(c, context)
 				if err != nil {
@@ -226,7 +234,11 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 			return w, err
 		}
 		var err error
-		w, err = p.measure.MeasureInline(InlineMeasureRequest{Group: group, OwnerID: n.BoxID, Edges: edges, Atomics: atoms})
+		markers, err := p.markers.inline(group)
+		if err != nil {
+			return w, err
+		}
+		w, err = p.measure.MeasureInline(InlineMeasureRequest{Group: group, OwnerID: n.BoxID, Edges: edges, Atomics: atoms, Markers: markers})
 		if err != nil {
 			return w, fmt.Errorf("measure inline group %d (owner %d): %w", group.BoxID, n.BoxID, err)
 		}
@@ -259,8 +271,8 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 
 // Work only on a private copy. Complete late resolution before any final layout
 // call, so callbacks cannot observe a partially updated used-values view.
-func finalizeAutoWidths(root *LayoutNode, input UsedValuesTable, measure IntrinsicMeasurer) (UsedValuesTable, error) {
-	pass := intrinsicPass{measure: measure, bounds: map[BoxID]IntrinsicWidths{}}
+func finalizeAutoWidths(root *LayoutNode, input UsedValuesTable, measure IntrinsicMeasurer, markers *markerMetrics) (UsedValuesTable, error) {
+	pass := intrinsicPass{measure: measure, markers: markers, bounds: map[BoxID]IntrinsicWidths{}}
 	return pass.finalizeAutoWidths(root, input)
 }
 
@@ -271,7 +283,7 @@ func (pass *intrinsicPass) finalizeAutoWidths(root *LayoutNode, input UsedValues
 	}
 	var visit func(*LayoutNode, ResolveContext, bool) error
 	visit = func(n *LayoutNode, ctx ResolveContext, refresh bool) error {
-		if n == nil {
+		if n == nil || n.Box == BoxMarker {
 			return nil
 		}
 		if refresh {

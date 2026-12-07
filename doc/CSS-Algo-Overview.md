@@ -1,13 +1,15 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-LIST-01/02 are implemented (2026-12-07): explicit markerless items retain
+BOX-LIST-01/02/03 are implemented (2026-12-07): explicit markerless items retain
 ordinary geometry, intrinsics and fitting; outside Disc/Circle/Square markers
 have generated identity, external metrics, first-line/fallback placement and
 separate geometry in flow/fixed layout, including atomic interiors. Inside
-markers and visible-marker fitting remain unsupported. The
+markers have generated leaves, paragraph metrics/placements and intrinsic
+contributions with shared measurement caches. Visible-marker fitting remains
+unsupported. The
 [full list contract](#unordered-list-contract) and
 [typed API status](Pass-Signatures.md#list-contract-signatures) distinguish these
-subsets from BOX-LIST-03..05. See [the roadmap](Exec-Roadmap.md#unordered-list-plan)
+subsets from BOX-LIST-04/05. See [the roadmap](Exec-Roadmap.md#unordered-list-plan)
 and [checklist](Current-Checklist.md#unordered-list-checklist).
 
 Finite-height structural fitting is available through `NewStructuralFitter`
@@ -137,12 +139,13 @@ Inputs and environment:
   Tytui retains decoded DOM byte provenance outside the core.
 
 <a id="unordered-list-contract"></a>
-### Accepted unordered-list contract — markerless and outside subsets implemented
+### Accepted unordered-list contract — whole-tree subsets implemented
 
 BOX-LIST-00 defines the full bounded target below. BOX-LIST-01 implements its
 input validation/snapshots and None path. BOX-LIST-02 implements outside-marker
 identity, measurement, first-line/fallback geometry and whole-tree validation.
-Inside layout and fitting consumption protocols remain future work.
+BOX-LIST-03 implements inside normalization, paragraph metrics/placements and
+intrinsic contributions. Fitting consumption protocols remain future work.
 
 This is the bounded core policy, not full CSS Lists support or browser pixel
 parity. Only static, non-replaced block-flow list items are accepted. Marker
@@ -235,6 +238,9 @@ the line baseline and include marker ascent/descent in line height. It is not
 an exclusion/indent applied to subsequent lines. Exactly one placement is required
 in whole-group layout, including zero-sized occurrences. Empty inside items still
 have a line; `AllowsMarginCollapse` must be false.
+Inside placements must fit the declared nonnegative paragraph extent, including
+the following gap and marker height. That extent may exceed the line measure;
+it must remain finite. Comparisons use the public float32 coordinate domain.
 
 Use the same break/advance rules for intrinsics. With one marker and breakable
 words of widths 24 and 24, a word-space of 4 and marker advance 10, min-content
@@ -283,8 +289,8 @@ pending markers; locked accepted interiors retain their earlier geometry.
 
 Until BOX-LIST-04, visible markers must fail explicitly in fitting. The fixtures
 in `layout/testdata/lists/box-list-00.json` pin numeric policy and protocol cases;
-outside and markerless cases execute in runtime tests; inside and fitting cases
-remain acceptance data for later stages.
+outside, markerless, inside and block-first cases execute in runtime tests;
+fitting cases remain acceptance data for later stages.
 
 ---
 

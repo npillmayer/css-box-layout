@@ -254,7 +254,7 @@ func TestFixedTreePreparationStillRejectsVerticalOverflowBeforeMeasurement(t *te
 	root := fixedSizingRoot(t, s, newRenderText(2, "x"))
 	before := copyTestTree(root)
 	calls := 0
-	got, err := resolveFixedSizing(root, Rect{W: 300, H: 200}, 0, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{10, 20}, nil }))
+	got, err := resolveFixedSizing(root, Rect{W: 300, H: 200}, 0, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{10, 20}, nil }), nil)
 	if got != nil || err == nil || calls != 0 || !reflect.DeepEqual(root, before) {
 		t.Fatalf("validation moved after measurement: %+v %v calls=%d", got, err, calls)
 	}

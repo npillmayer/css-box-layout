@@ -68,10 +68,11 @@ func validateFixedTree(root *LayoutNode, fallbackFont float32, seen map[BoxID]bo
 			}
 		case BoxInline, BoxAnonymousInline:
 			for _, c := range n.Children {
-				if c == nil || (c.Box != BoxInline && c.Box != BoxText && c.Box != BoxInlineBlock) {
+				if c == nil || (c.Box != BoxInline && c.Box != BoxText && c.Box != BoxInlineBlock && c.Box != BoxMarker) {
 					return fmt.Errorf("box %d: invalid inline children", n.BoxID)
 				}
 			}
+		case BoxMarker: // role, descriptor and leaf shape validated above
 		case BoxText:
 			if len(n.Children) != 0 || n.Text.Range.End <= n.Text.Range.Start {
 				return fmt.Errorf("box %d: invalid text leaf", n.BoxID)

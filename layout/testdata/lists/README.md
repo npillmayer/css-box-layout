@@ -4,8 +4,11 @@ Status: BOX-LIST-00 design data accepted 2026-12-07. BOX-LIST-01 executes the
 `none-block-control` case through `TestMarkerlessListContractFixture`.
 BOX-LIST-02 executes all eight `outside` cases through
 `TestOutsideMarkerContractFixtures`; wider integration and failure regressions
-live in marker_test.go/marker_lifecycle_test.go. Inside and fitting fixture
-consumers remain pending; do not report those cases as passing layout tests.
+live in marker_test.go/marker_lifecycle_test.go. BOX-LIST-03 executes the four
+inside cases and block-first normalization case through
+`TestInsideMarkerContractFixtures`/`TestInsideMarkerBeforeBlockFixture`, with
+validation and lifecycle tests alongside. Fitting fixture consumers remain
+pending; do not report those cases as passing layout tests.
 Expected results must remain independent of the code under test.
 
 The authoritative rules are in [the core contract](../../../doc/CSS-Algo-Overview.md#unordered-list-contract),
