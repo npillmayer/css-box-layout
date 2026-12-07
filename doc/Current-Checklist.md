@@ -11,6 +11,9 @@ This is a planning artifact, not the algorithm contract.
 - [x] BOX-SHIP-01: detached normalization boundaries and explicit omission dispositions; split/hoist, empty, suppressed, text and lifetime tests.
 - [x] BOX-SHIP-02: structural finite-height alternatives and exact open-container/paragraph continuation; synthetic conservation, changed-width, zero-height, stop/limit/failure and payload-lifetime tests.
 - [x] BOX-SHIP-03: used geometry, signed margin/edge handling, inline atomics and fragment paint in finite-height fitting.
+- [x] BOX-LIST-00: accepted typed/geometry contract and numeric fixture data (2026-12-07).
+- [ ] BOX-LIST-01 through BOX-LIST-05: runtime unordered-list support; see
+  [the implementation gates](#unordered-list-checklist). No runtime support is claimed.
 
 ## Established requirements
 
@@ -412,6 +415,102 @@ Public API: [Pass-Signatures](Pass-Signatures.md#fixed-layout-api).
   immutable input/result snapshots, resize/replay and concurrent independent calls.
 - [x] Run ordinary/race suites, build and vet with local dependency wiring.
   Completion stops at the client API; no page-layout or paint behavior is required.
+
+<a id="unordered-list-checklist"></a>
+## Unordered-list implementation — planned, core only
+
+Scope and accepted policies live in the
+[roadmap](Exec-Roadmap.md#unordered-list-plan). Initial profile: static block-flow
+items, LTR, `none`/`disc`/`circle`/`square`, outside/inside. BOX-LIST-00 is
+complete as a contract/fixture stage; BOX-LIST-01..05 are open. CSS
+parsing/cascade/defaults, sibling adapters and actual painting are not deliverables here.
+
+### BOX-LIST-00 — contract and numeric fixtures — complete 2026-12-07
+
+- [x] Pin typed item/style input, generated occurrence identity, separate marker
+  geometry, measurement dependency and first-line geometry exchange. Document
+  defaults, missing-value errors, service lifetime and supported display pairs.
+- [x] Specify outside left-border gap, structural target selection and fallback
+  with numeric empty, paragraph-first, nested-list-first and BFC cases. Include
+  tall markers and nested-anchor isolation. The originally proposed shared-anchor
+  case is unreachable under the accepted nested-item barrier policy.
+- [x] Specify inside-marker break/height/intrinsic behavior, block-first
+  normalization, and pending/consumed marker facts for paragraph alternatives.
+- [x] Pin paragraph-scope exclusion of outside owner decoration and receiver
+  overflow rules in the [contract](CSS-Algo-Overview.md#unordered-list-contract)
+  and [future signatures](Pass-Signatures.md#list-contract-signatures).
+
+Evidence: [fixture data and fake-service rules](../layout/testdata/lists/README.md).
+Numeric fixtures are acceptance oracles for subsequent implementation, not
+production tests or proof of rendering. No new public runtime API is exported.
+Validation: 50 unique fixture cases; geometry/wrapping/intrinsic/bounds arithmetic,
+local links and type-block syntax checked. Existing `go test ./... -count=1`,
+`go test -race ./... -count=1`, `go build ./...` and `go vet ./...` pass.
+
+### BOX-LIST-01 — markerless items
+
+- [ ] Extend display/style construction and snapshots; preserve `BoxBlock`
+  participation and normal BFC rules. Reject missing/unsupported item values and
+  legacy list-style strings with source-aware `BuildError` causes.
+- [ ] Prove `none` equals an ordinary block through build, used values, flow,
+  intrinsic measurement, fitting/completion and child/paragraph scopes. Preserve
+  edges/indentation supplied by the caller; make no marker-service calls.
+- [ ] Cover root items, nested items with independently resolved styles,
+  hidden subtrees, immutable input copies and handwritten-tree validation.
+
+### BOX-LIST-02 — outside markers
+
+- [ ] Add owned generated occurrences and metric validation; publish separate
+  marker geometry only on success. Never allocate source text or recursive
+  atomic interiors for bullets. `none` has no generated occurrence.
+- [ ] Propagate first eligible line anchors through ordinary block wrappers and
+  collapsed offsets; stop at atomic/BFC/nested-item boundaries. Implement the
+  agreed empty and no-eligible-line policies before claiming outside support.
+- [ ] Verify numeric position with borders/padding, margins, wrapped paragraphs,
+  large/zero markers and source-font changes. Content width/intrinsic width must
+  match markerless controls; physical overflow remains observable.
+- [ ] Verify missing service, nonfinite/invalid metrics, late errors, resize and
+  unchanged old results. Reject visible-marker fitting until BOX-LIST-04.
+
+### BOX-LIST-03 — inside markers
+
+- [ ] Insert the generated inline leaf before normalization; preserve it through
+  whitespace suppression, anonymous wrappers, empty items and block-first items.
+- [ ] Extend group enumeration and measurement/final requests with markers
+  distinct from atomics. Account for marker width/gap/height exactly once.
+- [ ] Validate missing/duplicate/foreign placements and unexpected markers on
+  `none`. A visible marker line cannot certify margin collapse merely at zero
+  height. Cover narrow/zero widths and the agreed overflow/break policy.
+- [ ] Prove intrinsic and final agreement for auto inline-block ancestors and
+  nested list interiors without source-range changes or extra text reads.
+
+### BOX-LIST-04 — fitting, continuation and replay
+
+- [ ] Snapshot marker metadata and exact pending/consumed state; freeze copied
+  anchors/placements on receipt. Replay without additional external callbacks.
+- [ ] Across every supported cut, conserve each marker exactly once. Cover cuts
+  before/after the anchor, multiline/empty/block-first items, nested lists,
+  changed-width retries, complete mode, zero-height progress and shorter choices.
+- [ ] Preserve marker geometry in consumed atomic interiors; remeasure pending
+  occurrences only. Exact suffix measurement excludes consumed inside markers.
+- [ ] Test `BlockChild`, `ParagraphChild` and `NewParagraphContinuation` ownership,
+  including exclusion of outside decoration from an independent paragraph scope.
+- [ ] Include marker rectangles in receiver fit checks; verify left overflow,
+  vertical overhang, `DeferVerticalBounds`, `Complete`, and late fit failures.
+  Rejected/aborted choices must not consume markers or mutate retained results.
+
+### BOX-LIST-05 — consistency and release gate
+
+- [ ] Audit validators, provenance, source occurrences, ID collisions, group
+  enumeration, fixed-container interiors and independent/concurrent invocations.
+  Generated markers expose no fake source byte range or resumable source cut.
+- [ ] Add external-package examples using deterministic fake marker/paragraph
+  services. Distinguish proven core geometry from downstream rendering work.
+- [ ] Update existing contract, signatures, tree types, layout README and these
+  status entries together; remove only deferrals actually completed.
+- [ ] Run `go test ./... -count=1`, `go test -race ./... -count=1`,
+  `go build ./...` and `go vet ./...` with local dependency wiring. Existing
+  non-list, margin-collapse, atomic, fixed and fragment controls must still pass.
 
 ## Validation checklist
 

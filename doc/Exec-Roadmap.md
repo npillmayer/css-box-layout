@@ -1,5 +1,11 @@
 # Execution Roadmap
 
+BOX-LIST-00 (2026-12-07) is complete: the accepted unordered-list contract,
+future typed signatures and numeric acceptance fixtures are linked from
+[the list plan](#unordered-list-plan). BOX-LIST-01..05 remain open in
+[the checklist](Current-Checklist.md#unordered-list-checklist). Runtime list
+support is not implemented.
+
 BOX-SHIP-02 (2026-11-25) is implemented: pure finite-height traversal over a
 detached structural snapshot, qualified opaque continuations/stops, logical
 positions, occupied extents and first/last container facts. `ParagraphFitter`
@@ -346,6 +352,128 @@ paragraph callbacks with fixed content omitted, including margins, whitespace an
 auto inline-blocks. They cover branch order, shared identity, source style copying,
 root/default/error contracts and concurrent deterministic builds. Acceptance cases
 are in the [checklist](Current-Checklist.md#fixed-layout-checklist).
+
+<a id="unordered-list-plan"></a>
+## 2.3) Unordered-list core plan (2026-12-07; contract accepted)
+
+This plan changes only `css-box-layout`. The upstream `w3c-dom` now expands
+list-style declarations and resolves inheritance and HTML marker defaults.
+Core receives those resolved values through typed input; it does not import
+`w3c-dom`, inspect tag names to choose markers, implement cascade, or supply HTML
+indentation. Lists remain ordinary block containers. Their item principal boxes
+use the existing width, edge, normalization and margin-collapse machinery.
+
+### Supported profile and ownership
+
+- Start with static, non-replaced `block flow list-item`, including a supplied
+  item root, nested lists, empty items, block children and inline-block contents.
+  Ordinary list items inside atomic/fixed interiors must eventually work through
+  the shared content path. Positioned list items themselves and other list-item
+  display combinations are explicitly unsupported in this initial profile.
+- Marker types: `none`, `disc`, `circle`, `square`; positions: `outside`, `inside`.
+  Image markers, numbered/custom/string markers, counters, `::marker` styling,
+  outer RTL and vertical writing are follow-ups. Upstream syntax acceptance is
+  not a promise of core support; adapters must reject unsupported projections.
+- `none` produces no marker, preserving the principal box, source identity,
+  edges, children and normal-flow behavior. It is not `display:none`. A nested
+  item's resolved marker style is independent of its parent's marker selection.
+- External code owns marker appearance, font/color lookup, glyphs and painting.
+  Core owns generated occurrence identity, placement, occupied bounds and exact
+  consumption. Resource/render payloads do not enter structural input.
+- Existing block/inline behavior and immutable result lifetimes are controls.
+  The feature adds neither float exclusion nor absolute-position layout.
+
+CSS basis: [CSS2 lists](https://www.w3.org/TR/CSS2/generate.html#lists) and
+[marker placement](https://www.w3.org/TR/CSS2/generate.html#propdef-list-style-position).
+Outside-marker precise alignment has implementation latitude; the numeric
+policies below must be documented as this module's policy, not a browser-parity
+claim. [HTML defaults](https://www.w3.org/TR/CSS2/sample.html) remain external.
+
+### BOX-LIST-00 decisions — accepted, runtime work pending
+
+The [authoritative contract](CSS-Algo-Overview.md#unordered-list-contract),
+[exact future types/signature additions](Pass-Signatures.md#list-contract-signatures)
+and [numeric acceptance fixtures](../layout/testdata/lists/README.md) complete
+BOX-LIST-00. These do not export new Go APIs or execute marker layout yet.
+
+- Use `Display.ListItem` and explicit `ComputedStyle.List`; zero enum values are
+  invalid. `DefaultListStyle` explicitly selects disc/outside. None has no marker
+  occurrence. Preserve the existing principal `BoxBlock` and BFC rules.
+- Visible marker IDs share the build allocator. Attach one descriptor to the
+  item; an inside `BoxMarker` leaf references the same occurrence. No fake text
+  range, replaced leaf or recursive atomic is introduced. Source provenance
+  skips generated leaves; enclosing source/group boundaries remain available.
+- A pure `MarkerMeasurer` returns width/height/baseline/gap. Paragraph APIs carry
+  copied inside occurrences/placements and a minimal first-line geometry exchange.
+  Marker rectangles have a separate authoritative result table with explicit
+  coordinate parent. Glyphs, colors and full lines stay external.
+- Select outside anchors by the first normalized-child path through ordinary
+  blocks, before callbacks. Stop at nested items, independent BFCs and atomic
+  boundaries. Do not search later paragraphs when an early one is empty: an
+  active minimum creates its fallback line. Structural barriers instead use an
+  item-content-start fallback without changing their descendant typography.
+- This resolves two ambiguities in the initial proposal: first-line ownership
+  cannot depend on a speculative backend result, and enclosing outside markers
+  cannot share a target because nested items are barriers. The earlier proposed
+  shared-line-minimum example is replaced by a nested-anchor-isolation fixture.
+- Outside x is `-(left border + left padding + gap + marker width)` relative to
+  item content. Align y using final collapsed content offsets and the returned
+  baseline. Inside advance is width+gap, with a soft break afterward, retained
+  gap at line end, and whole-item overflow on an empty narrow line.
+- Empty/zero-size marker lines still disallow a false margin-collapse certificate.
+  Outside item-start fallback height is max(natural content height,marker height).
+  Its physical bounds count in fitting without reserving horizontal line measure.
+- Marker consumption is explicit, frozen per alternative, independent of source
+  byte offsets. Paragraph-only scopes exclude outside owner decoration and retain
+  inside occurrences; discarded trials do not consume their parent's markers.
+- Images, numbered/custom/string markers and RTL remain out of scope. Integration
+  supplies resolved values; no sibling module is changed in this core sequence.
+
+### Delivery sequence and affected code
+
+| Task | Deliverable | Main implementation surface | Acceptance gate |
+| --- | --- | --- | --- |
+| BOX-LIST-00 (complete) | Accepted geometry/identity/service contract | Contract, future signatures and numeric acceptance data | Empty, block-first, nested, inside wrap and fragment policies specified; runtime tests pending |
+| BOX-LIST-01 | Markerless list items end to end within core | `display.go`, `render.go`, `box.go`, `build_style.go`, `build.go`, `flow.go`; snapshot/validation paths | `none` matches ordinary block layout, measurement and fitting without marker callbacks |
+| BOX-LIST-02 | Generated occurrences, metrics and outside markers | New marker types/measurement/placement helpers; `layout.go`, `interfaces.go`, `geometry.go`, `groups.go`, `intrinsic.go`, `margin_collapse.go` | Correct first-line/fallback placement, unchanged line measure and transactional geometry |
+| BOX-LIST-03 | Inside markers through normalization and paragraph contracts | `flow.go`, `groups.go`, `interfaces.go`, `intrinsic.go`, flow/fixed validators | Width/height/break contributions and generated identity survive all normalization cases |
+| BOX-LIST-04 | Exact marker consumption in finite-height fitting and scopes | `fit.go`, `fit_snapshot.go`, `fit_enumerate.go`, `fit_geometry.go`, `fit_intrinsic.go`, `fit_child.go`, `fit_paragraph.go`, `fit_atomic.go` | No lost/repeated markers across alternatives, completion and changed-width resumes |
+| BOX-LIST-05 | Cross-pass audit and public contract/examples | `provenance.go`, `fixed_layout.go`, tests and existing docs | Supported entry points agree; prior non-list controls pass |
+
+BOX-LIST-01 may ship independently. During BOX-LIST-02/03, fitting must reject
+visible markers explicitly until BOX-LIST-04 is complete; unsupported shared
+paths must likewise fail before callbacks, never degrade to markerless output.
+Each task updates its touched validators and unit tests rather than leaving all
+validation to BOX-LIST-05. No sibling-module edits are part of these tasks.
+
+### Fitting, scopes and completion requirements
+
+Marker emission follows consumption, not the mere appearance of a container in
+a candidate. An outside marker belongs to the fragment consuming its anchor or
+fallback event. A cut before that event leaves it pending; resumed content after
+it must not repeat it. Inside markers are explicit generated occurrences in the
+paragraph protocol, with consumption evidence even for zero dimensions and no
+source bytes. Do not infer this from glyph output, height or text offset alone.
+
+Snapshot marker descriptions and consumption state. Clone/freeze callback facts
+before trying another alternative. Preserve accepted marker geometry with locked
+atomic interiors; measure only still-pending occurrences when width changes.
+Replay selected line anchors/marker placements without measuring or shaping again.
+Include physical marker rectangles in final receiver bounds, independent of
+normal-flow advances; preserve `Complete` and `DeferVerticalBounds` semantics.
+
+`BlockChild` projections retain their owned pending/consumed markers. A paragraph
+scope retains inside markers in its group, but excludes outside markers owned by
+the discarded block envelope; extracting it does not consume the parent's marker.
+Document this alongside the existing removal of owner decoration. Exact suffix
+intrinsic measurement includes only remaining inside occurrences; outside markers
+never become content-width contributions. No marker-only cut is manufactured for
+an outside marker attached to an existing content line. Empty marker-only items
+still have defined logical progress and occupied height.
+
+Completion requires pure fake-service tests in this repository. Real glyph
+appearance, HTML/CSS projection, default spacing and renderer proofs remain
+separate integration work; passing core tests alone does not establish those.
 
 ## 3) Define pass boundaries and signatures
 

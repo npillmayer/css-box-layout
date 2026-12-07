@@ -1,5 +1,13 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
+BOX-LIST-00 is specified (2026-12-07); runtime list support is not implemented.
+The accepted future [list contract](#unordered-list-contract) below and
+[typed additions](Pass-Signatures.md#list-contract-signatures) are backed by
+[numeric fixtures](../layout/testdata/lists/README.md). Delivery sequencing is in the
+[roadmap](Exec-Roadmap.md#unordered-list-plan), with acceptance gates in the
+[checklist](Current-Checklist.md#unordered-list-checklist). Existing runtime APIs
+remain unchanged until BOX-LIST-01 and subsequent tasks land.
+
 Finite-height structural fitting is available through `NewStructuralFitter`
 and `Enumerate`, separately from whole-tree `FlowLayout`. The static profile
 includes resolved block widths/edges, signed within-frame margin collapse,
@@ -125,6 +133,150 @@ Inputs and environment:
 - Coordinates are relative to the parent content box; root origin is (0,0).
 - Adjacent text-node merging and core selection/caret mapping are deferred.
   Tytui retains decoded DOM byte provenance outside the core.
+
+<a id="unordered-list-contract"></a>
+### Accepted unordered-list contract — BOX-LIST-00, awaiting implementation
+
+This is the bounded core policy, not full CSS Lists support or browser pixel
+parity. Only static, non-replaced block-flow list items are accepted. Marker
+types are none/disc/circle/square; positions are outside/inside; outer flow is
+LTR. Source HTML defaults, indentation, inheritance and parsing are external.
+Markers are generated from each item's explicit resolved style, never its tag
+name or ancestor's marker choice. None preserves the principal block and edges.
+Images, counters, strings, RTL and positioned list items are unsupported.
+
+**Input, normalization and identity.** `Display.ListItem` is orthogonal to the
+normal outer/inner pair. Item style is required, including explicit none; a
+missing pointer or invalid enum is an error. Non-items carry no item style.
+The principal box remains `BoxBlock`, without an implicit BFC. Copy item style
+before normalization. Anonymous boxes have neither item style nor item markers.
+Suppressed subtrees allocate no markers and retain existing suppression rules.
+
+Each visible item owns exactly one marker ID allocated in the same build-local
+BoxID namespace. None owns none. Outside occurrences are metadata on the
+principal box; inside occurrences additionally have a `BoxMarker` leaf at the
+beginning of input flow, before mixed-child normalization. That leaf uses the
+same marker ID, not a second occurrence. It has no source text, children or
+ordinary box style; it is neither an atomic interior nor a replaced element.
+The descriptor's source identity names the item; the generated leaf's NodeID is
+not a source occurrence. ID validation recognizes the metadata/leaf pair once.
+Provenance excludes generated marker leaves from source occurrences and public
+structural boundaries/cuts. Their enclosing groups remain real boundaries.
+An explicit inside leaf is significant even at zero dimensions; it cannot be
+removed as collapsible source whitespace. An inside marker before a block child
+therefore occupies its own anonymous paragraph.
+
+**Metric boundary.** A pure external service supplies width W, height H,
+baseline-from-top B, and following gap G in CSS pixels. All are finite;
+W,H,G >= 0 and 0 <= B <= H; sums must remain finite. These are layout metrics,
+not an ink-bounds promise. Measuring a visible marker requires a finite positive effective
+source font size; core invents none. Service requests identify the item and
+marker, not a font object. Metric results are width-independent within the
+source style/context. Cache copied metrics only within an invocation, at most
+once per marker there. Intrinsic-only calls measure inside markers when needed,
+never outside markers. Definite widths can bypass intrinsic callbacks normally.
+None invokes no marker service. Services and render payloads never enter retained
+trees/results/checkpoints; accepted atomic geometry remains frozen across resumes.
+
+**Outside target selection.** Choose the target structurally before callbacks:
+starting at the item, follow its first normalized child through ordinary block
+or anonymous-block containers until reaching an anonymous inline group. Stop
+at a nested item, independent BFC, atomic/replaced boundary or absent eligible
+child; use the item-content-start fallback instead. Do not search later siblings
+or skip an empty first paragraph in response to a backend result. The supplied
+item root's containment does not itself block this descent. This policy makes
+ownership independent of width, fit trials and line existence. Nested items have
+separate targets; two enclosing outside markers cannot share one target.
+
+Give the target paragraph an active first-line minimum A=B, D=H-B before layout.
+For the numeric fake paragraph service, natural ascent a/descent d become
+max(a,A)/max(d,D). Real services may reserve more, never less. Return the first
+line's top, baseline and bottom relative to the paragraph owner's content origin;
+0 <= top <= baseline <= bottom <= paragraph extent H. An active request requires
+an anchor, sufficient ascent/descent, and `AllowsMarginCollapse=false`, even when
+every metric is zero. Empty target paragraphs emit a fallback line with at least
+the requested dimensions, rather than returning an absent anchor. This is a
+narrow geometry summary; full line records, shaping and font metrics stay external.
+
+Express outside marker geometry relative to the item's content origin. With L
+equal to its used left border plus padding, and target group baseline Y already
+translated through final child content origins (including collapsed margins):
+
+```text
+x = -(L + G + W)
+y = Y - B
+rect = (x, y, W, H)
+```
+
+The gap is measured from the item's left border edge. Width/intrinsic content
+contributions remain unchanged. Use final collapsed offsets for translation;
+do not disable ordinary parent/child margin collapse just because a marker exists.
+When structural descent stops, the fallback baseline is B at the item's content
+start, so y=0; natural content height becomes max(natural height,H). It creates no
+new paragraph inside the barrier and does not change descendant line metrics.
+A positive fallback minimum prevents through-collapse; a zero minimum by itself
+does not. An empty item with its normal empty group instead uses the active-line
+path and cannot certify through-collapse, including zero-sized marker metrics.
+
+**Inside line policy.** Supply the marker leaf and metrics as a generated inline
+item with indivisible advance W+G. It has a soft break opportunity after it; it
+cannot split internally and cannot create an empty line before itself. The gap
+is retained even if the line ends there; it is not source whitespace. If the
+advance exceeds an empty line's measure, it overflows that line. Following text
+can start on a subsequent line; marker-only first lines are legal. Align B to
+the line baseline and include marker ascent/descent in line height. It is not
+an exclusion/indent applied to subsequent lines. Exactly one placement is required
+in whole-group layout, including zero-sized occurrences. Empty inside items still
+have a line; `AllowsMarginCollapse` must be false.
+
+Use the same break/advance rules for intrinsics. With one marker and breakable
+words of widths 24 and 24, a word-space of 4 and marker advance 10, min-content
+is 24 and max-content is 62. Outside/none controls yield 24 and 52. After the
+inside occurrence has been consumed, suffix measurement excludes its advance.
+
+**Results and physical fit.** Marker rectangles have one authority: a separate
+marker table, keyed by marker ID, with item ownership and an explicit content
+coordinate parent. They are not also entries in principal `Geometry`/`UsedValues`.
+Outside coordinates use the item; inside coordinates use the normalized group
+owner, which can be anonymous. Resolve parent origins exactly as for boxes.
+Copy marker inspection data and include markers from accepted atomic interiors.
+Validate finiteness of coordinates, translated bounds and arithmetic. Failed
+callbacks or protocol validation publish no partial tables.
+
+Finite fitting checks the physical rectangles, including outside left overflow,
+without changing line width or inventing indentation. `DeferVerticalBounds`
+continues to defer only vertical rejection. `Complete` retains finite overflow
+without certifying fit. Padding/borders stay on the principal box; drawing,
+clipping and paint order remain external.
+
+**Consumption and scopes.** An outside target marker is emitted with the choice
+consuming its first target line, including an empty fallback line. An item-start
+fallback is emitted with the first progressing choice for that item's content;
+there is no independently selectable outside-marker-only cut. A cut before that
+choice leaves it pending. Record core-owned pending/consumed IDs explicitly;
+neither item container presence nor a source byte offset proves consumption.
+First-line constraints are inactive once that outside marker has been consumed.
+
+Inside placements identify exactly the newly consumed source-order prefix of
+pending generated occurrences, independent of physical placement order. A
+complete paragraph choice must consume every remaining inside occurrence. A
+marker-only partial paragraph must advance its logical position (Step can advance
+with Offset unchanged); a completed empty group can advance structurally. Frozen
+checkpoint, placements and core-owned consumed IDs must agree on every resume.
+Reject missing, duplicate, foreign or already-consumed placements. Replay retained
+facts without callbacks; aborted alternatives consume nothing in another branch.
+
+Block scopes retain their pending/consumed markers. Independent paragraph scopes
+retain inside leaves but exclude outside markers and constraints belonging to the
+removed owner/ancestor decoration. Extracting a scope never consumes its parent.
+Use source-item identity for typography even after an anonymous owner or private
+paragraph envelope is introduced. Descendant item markers in indivisible atomic
+interiors remain part of those interiors. Changed-width resumes remeasure only
+pending markers; locked accepted interiors retain their earlier geometry.
+
+Until BOX-LIST-04, visible markers must fail explicitly in fitting. The fixtures
+in `layout/testdata/lists/box-list-00.json` pin numeric policy and protocol cases;
+they are acceptance data, not evidence that these future APIs execute today.
 
 ---
 
