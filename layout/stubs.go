@@ -17,4 +17,6 @@ type BuildOptions struct {
 	ReadText func(ref text.TextRef) (string, error)
 }
 
-type LayoutOptions struct{}
+type LayoutOptions struct {
+	Markers MarkerMeasurer
+}

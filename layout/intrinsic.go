@@ -29,6 +29,9 @@ func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext
 	if !IsBlockContainer(root.Box) || !finite(ctx.ContainingBlock.W) || ctx.ContainingBlock.W < 0 || !finite(ctx.FontSizePx) || ctx.FontSizePx < 0 {
 		return IntrinsicWidths{}, fmt.Errorf("invalid intrinsic root or context")
 	}
+	if err := validateMarkerTrees(root); err != nil {
+		return IntrinsicWidths{}, err
+	}
 	if err := validateMeasureTree(root, make(map[BoxID]bool)); err != nil {
 		return IntrinsicWidths{}, err
 	}

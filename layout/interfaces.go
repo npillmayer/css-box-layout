@@ -28,12 +28,14 @@ type InlineRequest struct {
 	ContentWidth float32
 	Used         UsedValuesView
 	Atomics      RealizedAtomicsView
+	FirstLine    FirstLineMinimum
 }
 
 // InlineLayouter returns extent and placements of core-owned atomic boxes.
 // The adapter retains typed paragraph results
 // by group BoxID with OwnerID in invocation-local storage, published with document
-// geometry only after successful layout. Lines, glyphs and baselines stay there.
+// geometry only after successful layout. Full lines and glyphs stay there; the
+// requested first-line anchor is the only baseline summary returned to core.
 // Repeated/speculative requests need an acceptance policy before being supported.
 type InlineLayouter interface {
 	LayoutInline(InlineRequest) (InlineResult, error)
@@ -72,8 +74,9 @@ type AtomicPlacement struct {
 // InlineResult contains no paragraph payload. Every realized item must be placed
 // exactly once, including zero-sized items. The adapter retains typography data.
 type InlineResult struct {
-	Extent  InlineExtent
-	Atomics []AtomicPlacement
+	Extent    InlineExtent
+	Atomics   []AtomicPlacement
+	FirstLine FirstLineAnchor
 	// AllowsMarginCollapse certifies that this group has no line boxes that
 	// separate adjoining margins. Empty lines may be ignored only under the
 	// CSS empty-line rules; zero height by itself does not establish this.

@@ -149,7 +149,7 @@ func (r *fitRun) realizeAtomic(id BoxID, base UsedValuesTable) (*fitAtomic, erro
 		return nil, fmt.Errorf("%w: atomic %d: %w", ErrInvalidFit, id, err)
 	}
 	collector := fitAtomicInline{run: r, used: used, geometry: LayoutGeometryTable{}}
-	_, err = layoutBlockContainer(node, used, collector.geometry, &collector, r.fitter.options.Intrinsic, false)
+	_, err = layoutBlockContainer(node, used, collector.geometry, &collector, r.fitter.options.Intrinsic, false, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: atomic %d: %w", ErrInvalidFit, id, err)
 	}

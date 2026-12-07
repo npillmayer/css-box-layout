@@ -47,6 +47,7 @@ func FlowLayout(
 		return &LayoutResult{
 			Root:     nil,
 			Geometry: make(LayoutGeometryTable),
+			Markers:  make(MarkerGeometryTable),
 		}, nil
 	}
 	if err := validateNormalFlowParticipants(root); err != nil {
@@ -58,19 +59,28 @@ func FlowLayout(
 	if err := validateAtomicWidths(root); err != nil {
 		return nil, err
 	}
+	markers := newMarkerPass(root)
 	resolved, err := finalizeAutoWidths(root, used, intrinsic)
 	if err != nil {
 		return nil, err
 	}
 	used = resolved
+	if err := markers.measure(used, opts.Markers); err != nil {
+		return nil, err
+	}
 	geom := make(LayoutGeometryTable)
-	_, err = layoutBlockContainer(root, used, geom, inline, intrinsic, true)
+	_, err = layoutBlockContainer(root, used, geom, inline, intrinsic, true, markers)
+	if err != nil {
+		return nil, err
+	}
+	markerGeometry, err := markers.geometry(used, geom)
 	if err != nil {
 		return nil, err
 	}
 	return &LayoutResult{
 		Root:     root,
 		Geometry: geom,
+		Markers:  markerGeometry,
 	}, nil
 }
 
@@ -86,12 +96,13 @@ func ComputeLayoutWithConstraints(
 	return FlowLayout(root, used, inline, intrinsic, ctx, opts)
 }
 
-// LayoutResult owns a fresh geometry table and shares the immutable structural
+// LayoutResult owns fresh box/marker geometry tables and shares the immutable structural
 // root. Treat results as read-only; use a new tree for changed styles/structure.
 // FlowLayout does not retain or mutate the caller's used-values table.
 type LayoutResult struct {
 	Root     *LayoutNode
 	Geometry LayoutGeometryTable
+	Markers  MarkerGeometryTable
 }
 
 func layoutBlockContainer(
@@ -101,6 +112,7 @@ func layoutBlockContainer(
 	inline InlineLayouter,
 	intrinsic IntrinsicMeasurer,
 	isRoot bool,
+	markers *markerPass,
 ) (blockMarginSummary, error) {
 	if node == nil {
 		return blockMarginSummary{}, nil
@@ -117,10 +129,11 @@ func layoutBlockContainer(
 		W: u.ContentWidth + u.Padding.Left + u.Padding.Right + u.Border.Left + u.Border.Right,
 	}
 
-	interior, err := layoutBlockContent(node, used, geom, inline, intrinsic, isRoot)
+	interior, err := layoutBlockContent(node, used, geom, inline, intrinsic, isRoot, markers)
 	if err != nil {
 		return blockMarginSummary{}, err
 	}
+	interior = markers.fallback(node.BoxID, interior)
 	content.H = interior.Height
 	frame.H = content.H + u.Padding.Top + u.Padding.Bottom + u.Border.Top + u.Border.Bottom
 
@@ -148,6 +161,7 @@ func layoutBlockContent(
 	inline InlineLayouter,
 	intrinsic IntrinsicMeasurer,
 	isRoot bool,
+	markers *markerPass,
 ) (blockContentResult, error) {
 	if node.Replaced != nil {
 		return blockContentResult{Height: node.Replaced.Height}, nil
@@ -157,14 +171,15 @@ func layoutBlockContent(
 			return blockContentResult{}, fmt.Errorf("box %d: inline layouter required", node.BoxID)
 		}
 		inlineRoot := node.Children[0]
-		items, err := layoutAtomicInteriors(inlineRoot, used, geom, inline, intrinsic)
+		items, err := layoutAtomicInteriors(inlineRoot, used, geom, inline, intrinsic, markers)
 		if err != nil {
 			return blockContentResult{}, err
 		}
 		result, err := inline.LayoutInline(InlineRequest{
 			Group: inlineRoot, OwnerID: node.BoxID, ContentWidth: used[node.BoxID].ContentWidth,
-			Used:    usedValuesView{table: used},
-			Atomics: realizedAtomicsView{items: items},
+			Used:      usedValuesView{table: used},
+			Atomics:   realizedAtomicsView{items: items},
+			FirstLine: markers.minimum(node.BoxID),
 		})
 		if err != nil {
 			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
@@ -172,6 +187,9 @@ func layoutBlockContent(
 		extent := result.Extent
 		if !finite(extent.W) || !finite(extent.H) || extent.W < 0 || extent.H < 0 {
 			return blockContentResult{}, fmt.Errorf("inline group %d: invalid layout extent %+v", inlineRoot.BoxID, extent)
+		}
+		if err := markers.acceptAnchor(node.BoxID, result); err != nil {
+			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
 		}
 		if result.AllowsMarginCollapse && (extent.H != 0 || len(items) != 0 || len(result.Atomics) != 0) {
 			return blockContentResult{}, fmt.Errorf("inline group %d: margin collapse requires zero height and no atomics", inlineRoot.BoxID)
@@ -181,7 +199,7 @@ func layoutBlockContent(
 		}
 		return blockContentResult{Height: extent.H, Through: result.AllowsMarginCollapse}, nil
 	}
-	h, margins, err := layoutBlockChildrenVertical(node, used, geom, inline, intrinsic, isRoot)
+	h, margins, err := layoutBlockChildrenVertical(node, used, geom, inline, intrinsic, isRoot, markers)
 	if err != nil {
 		return blockContentResult{}, err
 	}
@@ -198,6 +216,7 @@ func layoutBlockChildrenVertical(
 	inline InlineLayouter,
 	intrinsic IntrinsicMeasurer,
 	isRoot bool,
+	markers *markerPass,
 ) (contentHeight float32, margins childMarginSummary, err error) {
 	edges := blockCollapseEligibility(owner, used[owner.BoxID], isRoot, false)
 	var y float64
@@ -208,7 +227,7 @@ func layoutBlockChildrenVertical(
 		if child == nil {
 			continue
 		}
-		summary, err := layoutBlockContainer(child, used, geom, inline, intrinsic, false)
+		summary, err := layoutBlockContainer(child, used, geom, inline, intrinsic, false, markers)
 		if err != nil {
 			return 0, childMarginSummary{}, err
 		}

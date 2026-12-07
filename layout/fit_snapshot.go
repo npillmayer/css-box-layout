@@ -13,7 +13,7 @@ func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, er
 			return nil, fitError(0, ErrInvalidFit, "nil, duplicate or zero box identity")
 		}
 		n := *src
-		if err := validateListNode(src); err != nil {
+		if err := validateFitListNode(src); err != nil {
 			return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
 		}
 		style := styleOrDefault(src.Style)

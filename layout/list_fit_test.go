@@ -143,7 +143,7 @@ func TestMarkerlessListHandwrittenValidation(t *testing.T) {
 		mutate func(*LayoutNode)
 		cause  error
 	}{
-		{"visible", func(n *LayoutNode) { n.Style.List.Type = ListMarkerDisc }, ErrUnsupportedList},
+		{"inside-visible", func(n *LayoutNode) { n.Style.List.Type = ListMarkerDisc; n.Style.List.Position = ListPositionInside }, ErrUnsupportedList},
 		{"bad-position", func(n *LayoutNode) { n.Style.List.Position = 0 }, ErrInvalidList},
 		{"anonymous", func(n *LayoutNode) { n.Box = BoxAnonymousBlock }, ErrInvalidList},
 		{"inline", func(n *LayoutNode) { n.Box = BoxInline }, ErrInvalidList},

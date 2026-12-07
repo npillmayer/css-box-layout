@@ -7,9 +7,10 @@ import "fmt"
 // effective font size. FixedLayout does not invent a default font size.
 type FixedLayoutOptions struct {
 	FontSizePx float32
+	Markers    MarkerMeasurer
 }
 
-// FixedLayoutResult owns a fresh root slice and geometry table, sharing the
+// FixedLayoutResult owns a fresh root slice and box/marker tables, sharing the
 // immutable structural nodes. Treat the result as read-only. Each root has
 // RelativeTo == 0 and viewport-local Frame/Content coordinates; add Viewport.X/Y
 // once when composing with an external coordinate space. Ordinary descendants
@@ -19,6 +20,7 @@ type FixedLayoutResult struct {
 	Roots    []*LayoutNode
 	Viewport Rect
 	Geometry LayoutGeometryTable
+	Markers  MarkerGeometryTable
 }
 
 // FixedLayout lays out the diverted fixed roots from BuildLayoutTrees against
@@ -45,6 +47,10 @@ func FixedLayout(
 	if err := validateFixedContext(viewport, opts.FontSizePx); err != nil {
 		return nil, err
 	}
+	if err := validateMarkerTrees(roots...); err != nil {
+		return nil, err
+	}
+	markers := newMarkerPass(roots...)
 	seen := map[BoxID]bool{}
 	for _, root := range roots {
 		if err := validateFixedTree(root, opts.FontSizePx, seen); err != nil {
@@ -79,10 +85,19 @@ func FixedLayout(
 		}
 		prepared[i] = preparedRoot{sizing, used}
 	}
+	markerUsed := make(UsedValuesTable)
+	for _, p := range prepared {
+		for id, u := range p.used {
+			markerUsed[id] = u
+		}
+	}
+	if err := markers.measure(markerUsed, opts.Markers); err != nil {
+		return nil, err
+	}
 	geom := make(LayoutGeometryTable)
 	for i, root := range roots {
 		p := prepared[i]
-		interior, err := layoutBlockContent(root, p.used, geom, inline, intrinsic, true)
+		interior, err := layoutBlockContent(root, p.used, geom, inline, intrinsic, true, markers)
 		if err != nil {
 			return nil, err
 		}
@@ -98,7 +113,11 @@ func FixedLayout(
 		// parent-content coordinates, including any overflow of a fixed height.
 		geom[root.BoxID] = g
 	}
+	markerGeometry, err := markers.geometry(markerUsed, geom)
+	if err != nil {
+		return nil, err
+	}
 	return &FixedLayoutResult{
-		Roots: append([]*LayoutNode(nil), roots...), Viewport: viewport, Geometry: geom,
+		Roots: append([]*LayoutNode(nil), roots...), Viewport: viewport, Geometry: geom, Markers: markerGeometry,
 	}, nil
 }

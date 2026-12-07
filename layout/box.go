@@ -6,7 +6,7 @@ import (
 
 type Edges struct{ Top, Right, Bottom, Left float32 }
 
-// LayoutNode is structural input. Geometry belongs only to LayoutResult.Geometry;
+// LayoutNode is structural input. Geometry belongs to result tables, not nodes;
 // callers and adapters must treat a published tree and its styles as immutable.
 type LayoutNode struct {
 	collapsibleText bool             // derived from source text and computed white-space during build
@@ -22,8 +22,11 @@ type LayoutNode struct {
 	// ordinary and anonymous block containers leave it false.
 	EstablishesBFC bool
 	Style          *ComputedStyle
-	Children       []*LayoutNode
-	Text           text.TextRef // For BoxText only (range in base rope)
+	// Marker is an owned generated occurrence on a visible list principal.
+	// Outside markers are metadata, never children or source text.
+	Marker   *MarkerOccurrence
+	Children []*LayoutNode
+	Text     text.TextRef // For BoxText only (range in base rope)
 }
 
 type BoxKind uint8

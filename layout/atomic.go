@@ -27,7 +27,7 @@ func validateAtomicWidths(n *LayoutNode) error {
 // layoutAtomicInteriors completes the group's atomic interiors before its outer
 // paragraph is laid out. Sizes and descendant geometry belong to this invocation;
 // placeAtomics applies the outer paragraph's border origins afterward.
-func layoutAtomicInteriors(group *LayoutNode, used UsedValuesTable, geom LayoutGeometryTable, inline InlineLayouter, intrinsic IntrinsicMeasurer) (map[BoxID]RealizedAtomic, error) {
+func layoutAtomicInteriors(group *LayoutNode, used UsedValuesTable, geom LayoutGeometryTable, inline InlineLayouter, intrinsic IntrinsicMeasurer, markers *markerPass) (map[BoxID]RealizedAtomic, error) {
 	items := make(map[BoxID]RealizedAtomic)
 	var walk func(*LayoutNode) error
 	walk = func(n *LayoutNode) error {
@@ -39,7 +39,7 @@ func layoutAtomicInteriors(group *LayoutNode, used UsedValuesTable, geom LayoutG
 			if _, exists := items[n.BoxID]; exists {
 				return fmt.Errorf("duplicate atomic box %d", n.BoxID)
 			}
-			summary, err := layoutBlockContainer(n, used, geom, inline, intrinsic, false)
+			summary, err := layoutBlockContainer(n, used, geom, inline, intrinsic, false, markers)
 			if err != nil {
 				return err
 			}

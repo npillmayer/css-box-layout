@@ -1,6 +1,6 @@
 {
   "stage": "BOX-LIST-00",
-  "status": "contract-only; production consumers pending",
+  "status": "outside and markerless runtime consumers implemented; inside and fitting pending",
   "font_size_px": 16,
   "outside": [
     {"id":"outside-plain","metrics":[6,6,5,4],"left_edge":0,"content_origin":[40,20],"path":["paragraph"],"group_origin":[0,0],"natural_line":[8,2],"expected":{"first_line":[0,8,10],"rect":[-10,3,6,6],"absolute_rect":[30,23,6,6],"allows_collapse":false}},

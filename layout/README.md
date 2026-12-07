@@ -98,7 +98,7 @@ Elements require an explicit display; text nodes leave it zero. Supported values
 | DisplayNone | OuterNone | InnerNone | Omit subtree |
 
 `Display.Validate()` checks structure. All four outer/inner pairs are supported
-for ordinary non-replaced elements. Markerless static block-flow list items are
+for ordinary non-replaced elements. Static block-flow list items are
 also supported as described below. Flex/grid/table/ruby/contents and other
 list-item profiles are outside this subset; adapters reject unsupported projections. `InnerFlow` does not choose
 between inline and block children; normalization still makes that decision.
@@ -129,12 +129,45 @@ snapshot the List value independently of caller-owned pointers.
 
 Non-items must leave List nil; item styles are not inherited by core or anonymous
 wrappers. Zero ListStyle enums are invalid. `DefaultListStyle()` returns the CSS
-disc/outside selection explicitly, but disc/circle/square currently fail with
+disc/outside selection explicitly. Visible inside markers fail with
 `ErrUnsupportedList`. Positioned, replaced, inline and flow-root items are also
 unsupported. Missing/mismatched typed style and legacy list-style strings fail
 with `ErrInvalidList`; construction retains `BuildError` source locations.
 Hand-built layout trees receive equivalent role/profile checks before callbacks.
 HTML/CSS parsing, cascade and default spacing remain the adapter's responsibility.
+
+### Outside list markers (BOX-LIST-02)
+
+Select Disc, Circle or Square with `ListPositionOutside` (or use
+`DefaultListStyle()`). Construction allocates one owned `LayoutNode.Marker`
+descriptor in the build's BoxID namespace, without a child, text range or
+provenance occurrence. None has no descriptor.
+
+Provide `LayoutOptions.Markers` or `FixedLayoutOptions.Markers`, implementing
+`MarkerMeasurer`. It receives a copied occurrence and the item's effective source
+font size; it returns finite width/height/baseline/gap metrics. The font must be
+positive. Metrics are measured once per marker per layout invocation, including
+atomic interiors. Outside-only `MeasureIntrinsic` needs neither this service nor
+a marker font and retains its current signature and ordinary content widths.
+
+The first eligible paragraph receives `InlineRequest.FirstLine`: an active
+minimum ascent/descent, including for empty or zero-size lines. The provider must
+return `InlineResult.FirstLine` with a valid first-line anchor and cannot certify
+margin collapse. Inactive requests require a zero anchor. Selection follows the
+first normalized child through ordinary blocks; nested items and independent
+formatting contexts stop it. That fallback starts at the item's content top and
+reserves at least the marker's height without changing descendant paragraphs.
+
+`LayoutResult.Markers` and `FixedLayoutResult.Markers` are separate value tables,
+keyed by marker ID. Outside rectangles use the item's content coordinate origin;
+their gap is measured from its left border. Markers do not reduce line width,
+disable ordinary parent/child margin collapse, or enter Geometry/UsedValues.
+Finite overflow is retained for the consumer. Errors publish no partial result;
+missing services and malformed provider results have dedicated error sentinels.
+
+Visible markers remain rejected by structural fitting, including paragraph scopes
+and atomic interiors, until BOX-LIST-04. Inside markers are BOX-LIST-03. Painting
+and HTML/CSS adaptation remain external.
 
 `BuildLayoutTree` requires a non-replaced element root with block flow or block
 flow-root display. Nil input or an element with `DisplayNone` returns `(nil, nil)`. Inline,

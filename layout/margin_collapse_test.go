@@ -61,12 +61,12 @@ func TestInlineCollapseEligibility(t *testing.T) {
 				return tc.result, nil
 			})
 			g := make(LayoutGeometryTable)
-			eligibility, err := layoutBlockContainer(n, u, g, adapter, nil, false)
+			eligibility, err := layoutBlockContainer(n, u, g, adapter, nil, false, nil)
 			if err != nil || eligibility.Through != tc.want || calls != 1 {
 				t.Fatalf("eligibility=%+v, calls=%d, error=%v", eligibility, calls, err)
 			}
 			// The same subtree passed as a layout root is a containment boundary.
-			rootEligibility, err := layoutBlockContainer(n, u, g, adapter, nil, true)
+			rootEligibility, err := layoutBlockContainer(n, u, g, adapter, nil, true, nil)
 			if err != nil || rootEligibility.collapseEligibility != (collapseEligibility{}) {
 				t.Fatalf("root eligibility=%+v, error=%v", rootEligibility, err)
 			}
@@ -96,7 +96,7 @@ func TestNestedCollapseEligibilityAndHeight(t *testing.T) {
 		u[leafID] = v
 		adapter := &emptyInlineRecorder{}
 		g := make(LayoutGeometryTable)
-		eligibility, err := layoutBlockContainer(n, u, g, adapter, nil, false)
+		eligibility, err := layoutBlockContainer(n, u, g, adapter, nil, false, nil)
 		if err != nil || eligibility.Through == barrier || adapter.calls != 1 {
 			t.Fatalf("barrier=%v: eligibility=%+v, calls=%d, error=%v", barrier, eligibility, adapter.calls, err)
 		}

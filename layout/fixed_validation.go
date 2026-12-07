@@ -16,6 +16,9 @@ func validateFixedContext(viewport Rect, fontSizePx float32) error {
 // would corrupt the per-BoxID intrinsic cache; nested fixed roots must have been
 // diverted by construction. This does not expand the descendant layout profile.
 func validateFixedSizingTree(root *LayoutNode, fallbackFont float32) error {
+	if err := validateMarkerTrees(root); err != nil {
+		return err
+	}
 	return validateFixedTree(root, fallbackFont, map[BoxID]bool{})
 }
 

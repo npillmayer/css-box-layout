@@ -1,14 +1,15 @@
 # BOX-LIST-00 acceptance fixtures
 
-Status: BOX-LIST-00 design data accepted 2026-12-07. BOX-LIST-01 now executes the
-`none-block-control` case through `TestMarkerlessListContractFixture`, with wider
-markerless regressions in list_test.go/list_fit_test.go. Visible-marker APIs and
-their production fixture consumers remain pending; do not report those cases as
-passing layout tests. BOX-LIST-02..04 will connect them to real entry points.
+Status: BOX-LIST-00 design data accepted 2026-12-07. BOX-LIST-01 executes the
+`none-block-control` case through `TestMarkerlessListContractFixture`.
+BOX-LIST-02 executes all eight `outside` cases through
+`TestOutsideMarkerContractFixtures`; wider integration and failure regressions
+live in marker_test.go/marker_lifecycle_test.go. Inside and fitting fixture
+consumers remain pending; do not report those cases as passing layout tests.
 Expected results must remain independent of the code under test.
 
 The authoritative rules are in [the core contract](../../../doc/CSS-Algo-Overview.md#unordered-list-contract),
-with [future typed APIs](../../../doc/Pass-Signatures.md#list-contract-signatures)
+with [typed API status](../../../doc/Pass-Signatures.md#list-contract-signatures)
 and [delivery gates](../../../doc/Current-Checklist.md#unordered-list-checklist).
 
 `box-list-00.json` uses CSS pixels and exact small integers. IDs are local to a
@@ -23,7 +24,7 @@ item and `block` an ordinary non-BFC block. `paragraph` includes anonymous group
 they do not independently test margin collapsing. Later integration tests must
 construct source styles that yield those offsets as well.
 
-Fake services for future tests:
+Fake-service rules:
 
 - Marker measurement returns the supplied metrics for the visible occurrence,
   asserts the source item and font size (16px unless a case says otherwise), and
@@ -45,7 +46,7 @@ Fake services for future tests:
 
 Fixture groups:
 
-| Group | Future test obligation |
+| Group | Test obligation |
 | --- | --- |
 | `outside` | Target selection, translated geometry, minima, fallback and zero-size lines |
 | `nested` | Parent fallback and child anchor remain separate |

@@ -5,8 +5,7 @@ import (
 	"fmt"
 )
 
-// ListMarkerType is a resolved marker selection, not CSS syntax. Only None
-// currently executes; the visible selections are reserved for later stages.
+// ListMarkerType is a resolved marker selection, not CSS syntax.
 type ListMarkerType uint8
 
 const (
@@ -33,8 +32,7 @@ type ListStyle struct {
 	Position ListMarkerPosition
 }
 
-// DefaultListStyle explicitly selects disc/outside. Visible markers are not
-// implemented yet; select ListMarkerNone for the current executable profile.
+// DefaultListStyle explicitly selects disc/outside.
 func DefaultListStyle() ListStyle {
 	return ListStyle{Type: ListMarkerDisc, Position: ListPositionOutside}
 }
@@ -50,6 +48,9 @@ func validateListStyle(s ComputedStyle) error {
 	if s.List == nil {
 		return nil
 	}
+	if !finite(s.FontSizePx) || s.FontSizePx < 0 {
+		return fmt.Errorf("%w: invalid source font size", ErrInvalidList)
+	}
 	l := *s.List
 	if l.Type < ListMarkerNone || l.Type > ListMarkerSquare ||
 		(l.Position != ListPositionOutside && l.Position != ListPositionInside) {
@@ -58,8 +59,8 @@ func validateListStyle(s ComputedStyle) error {
 	if s.Position != PositionStatic {
 		return fmt.Errorf("%w: positioned list item", ErrUnsupportedList)
 	}
-	if l.Type != ListMarkerNone {
-		return fmt.Errorf("%w: visible marker type=%d", ErrUnsupportedList, l.Type)
+	if l.Type != ListMarkerNone && l.Position != ListPositionOutside {
+		return fmt.Errorf("%w: inside markers", ErrUnsupportedList)
 	}
 	return nil
 }
@@ -89,5 +90,23 @@ func validateListNode(n *LayoutNode) error {
 			return fmt.Errorf("%w: replaced or independent-BFC list item", ErrUnsupportedList)
 		}
 	}
+	visible := s.List != nil && s.List.Type != ListMarkerNone
+	if visible != (n.Marker != nil) {
+		return fmt.Errorf("%w: visible item requires a marker; other nodes require none", ErrInvalidList)
+	}
+	if m := n.Marker; m != nil {
+		if m.ID == 0 || m.ID == n.BoxID || m.Item != n.BoxID || m.Source != n.NodeID || m.Type != s.List.Type || m.Position != s.List.Position {
+			return fmt.Errorf("%w: inconsistent marker %d on item %d", ErrInvalidList, m.ID, n.BoxID)
+		}
+	}
 	return nil
+}
+
+// Fitting must not strip or silently omit visible decoration before its
+// consumption protocol is implemented (BOX-LIST-04).
+func validateFitListNode(n *LayoutNode) error {
+	if s := styleOrDefault(n.Style); s.List != nil && s.List.Type >= ListMarkerDisc && s.List.Type <= ListMarkerSquare {
+		return fmt.Errorf("%w: visible markers in fitting", ErrUnsupportedList)
+	}
+	return validateListNode(n)
 }

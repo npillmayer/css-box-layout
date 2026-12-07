@@ -42,6 +42,10 @@ func buildBlockContainerWithFont(gen *treeBuilder, r *RenderNode, box BoxKind, b
 }
 
 func buildBlockContainerWithStyle(gen *treeBuilder, r *RenderNode, box BoxKind, boxID BoxID, style *ComputedStyle) (*LayoutNode, error) {
+	var marker *MarkerOccurrence
+	if style.List != nil && style.List.Type != ListMarkerNone {
+		marker = &MarkerOccurrence{ID: gen.newChild(boxID), Item: boxID, Source: r.ID, Type: style.List.Type, Position: style.List.Position}
+	}
 	flow := make([]FlowItem, 0, len(r.Children()))
 	for _, child := range r.Children() {
 		items, err := buildInlineFlowWithFont(gen, child, boxID, style.FontSizePx, style.WhiteSpace)
@@ -57,6 +61,7 @@ func buildBlockContainerWithStyle(gen *treeBuilder, r *RenderNode, box BoxKind, 
 	setAnonymousStyles(children, style.FontSizePx, style.WhiteSpace)
 	return &LayoutNode{
 		Style:          style,
+		Marker:         marker,
 		BoxID:          boxID,
 		NodeID:         r.ID,
 		Box:            box,

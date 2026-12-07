@@ -25,11 +25,14 @@ BuildLayoutTree still accepts the local RenderNode projection. It now carries:
   atomic inline-block. Block flow-root maps to `BoxBlock` with
   `LayoutNode.EstablishesBFC` set; it keeps normal block widths and outer margins.
 - `Display.ListItem` with `Style.List`: static non-replaced block-flow items
-  accept explicit `ListMarkerNone` with Inside or Outside position. Other nodes
+  accept explicit `ListMarkerNone` with Inside or Outside position, and
+  Disc/Circle/Square with Outside position. Other nodes
   leave List nil. Source styles are resolved by the adapter, never inferred
   from tags or inherited here. List is copied into the principal block style;
-  anonymous wrappers do not inherit item semantics. Visible markers and other
-  list-item display/position profiles fail explicitly with ErrUnsupportedList.
+  anonymous wrappers do not inherit item semantics. Visible items own one copied
+  generated `LayoutNode.Marker` descriptor, separate from children/source text.
+  Visible inside markers and other list-item display/position profiles fail
+  explicitly with ErrUnsupportedList; fitting rejects all visible markers for now.
 - `Style.WhiteSpace`: computed CSS whitespace mode (zero is normal). Nil styles
   inherit their parent's mode. Core derives suppression from source bytes and
   inline edges, with no adapter permission flags.

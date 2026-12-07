@@ -1,20 +1,20 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02. Except for the explicitly labelled
-future visible-marker contract, signatures below describe the current Go API;
+future inside-marker/fitting contracts, signatures below describe the current Go API;
 they are not a claim that implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="list-contract-signatures"></a>
-## List contracts — BOX-LIST-01 input implemented
+## List contracts — BOX-LIST-01/02 implemented
 
-The enums, ListStyle, DefaultListStyle, Display.ListItem and ComputedStyle.List
-are implemented. Only static non-replaced block-flow items with ListMarkerNone
-execute; both marker positions are accepted. Visible values fail explicitly.
-The remaining shapes are frozen for BOX-LIST-02..04 and are not exported yet. Behavior is defined by the
-[list contract](CSS-Algo-Overview.md#unordered-list-contract). Source parsing,
-inheritance and glyph/paint resources stay outside this package.
+Static non-replaced block-flow items support None (both positions) and
+Disc/Circle/Square (Outside). Inside markers and all visible-marker fitting remain
+future work. The [list contract](CSS-Algo-Overview.md#unordered-list-contract)
+defines the bounded policy; parsing, inheritance and painting remain external.
+
+Implemented input and metric types:
 
 ```go
 type ListMarkerType uint8
@@ -35,29 +35,21 @@ type ListStyle struct {
     Type ListMarkerType
     Position ListMarkerPosition
 }
-func DefaultListStyle() ListStyle // disc/outside; select None to execute today
-```
+func DefaultListStyle() ListStyle // disc/outside
 
-Future visible-marker additions (not yet exported):
-
-```go
 type MarkerOccurrence struct {
     ID, Item BoxID
-    Source NodeID // source item; zero is a valid source ID
+    Source NodeID // source item; zero is valid
     Type ListMarkerType
     Position ListMarkerPosition
 }
 type MarkerMeasureRequest struct {
     Marker MarkerOccurrence
-    FontSizePx float32 // resolved, finite, positive
+    FontSizePx float32 // effective source font; finite and positive
 }
 type MarkerMetrics struct { Width, Height, Baseline, Gap float32 }
 type MarkerMeasurer interface {
     MeasureMarker(MarkerMeasureRequest) (MarkerMetrics, error)
-}
-type InlineMarker struct {
-    Marker MarkerOccurrence
-    Metrics MarkerMetrics
 }
 type FirstLineMinimum struct {
     Active bool // distinguishes a required zero-sized line from no request
@@ -67,10 +59,6 @@ type FirstLineAnchor struct {
     Present bool
     Top, Baseline, Bottom float32 // paragraph-owner content coordinates
 }
-type MarkerPlacement struct {
-    Marker BoxID
-    X, Y float32 // normalized paragraph-owner content coordinates
-}
 type MarkerGeometry struct {
     Item, RelativeTo BoxID
     Rect Rect // layout rectangle, not glyph ink; gap excluded
@@ -78,84 +66,93 @@ type MarkerGeometry struct {
 type MarkerGeometryTable map[BoxID]MarkerGeometry
 ```
 
-Implemented input additions: `Display.ListItem bool` and
-`ComputedStyle.List *ListStyle`. The display flag requires a nonnil style;
-non-items require nil List. ListStyle's zero enums are invalid, not implicit
-none/outside. `DefaultComputedStyle` keeps List nil. Build and fitter snapshots
-copy the pointed-to ListStyle value.
-The principal's copied List is also the normalized item-role signal when Type is
-none. The future `LayoutNode.Marker *MarkerOccurrence` will be nil for None.
-No flag/style is inherited by anonymous wrappers.
+`Display.ListItem` requires explicit `ComputedStyle.List`; non-items require nil.
+Zero enums are invalid. `DefaultComputedStyle` keeps List nil. Build and fitter
+snapshots copy ListStyle. Anonymous wrappers do not inherit item semantics.
+`LayoutNode.Marker *MarkerOccurrence` is build-owned metadata on a visible item;
+None has nil. Box and marker IDs share a build-local namespace. Outside markers
+have no generated child leaf or source/provenance occurrence.
 
-Future work adds `BoxMarker` for the inside leaf only. Its BoxID equals the attached
-occurrence ID; its Marker points to the same immutable build-owned descriptor.
-Its Style is nil, Text is zero, Children empty; NodeID is not interpreted as a
-source occurrence. The outside occurrence has no child leaf. Markers use metric
-resolution, not ordinary used-width/edge resolution. Handwritten trees must obey
-the same descriptor/leaf, identity, style and geometry-parent invariants.
+`Display.Validate` checks flag structure; unsupported pairs fail construction
+with `ErrUnsupportedList`. Bad enums, missing/mismatched List/flag and inconsistent
+marker descriptors use `ErrInvalidList`. Positioned/replaced items are outside
+the profile. DisplayNone requires the flag false and suppresses style/descendant
+validation. Build failures retain source IDs and causes. Legacy `list-style` and
+its longhand strings fail explicitly; adapters must provide typed values.
 
-`Display.Validate` checks flag structure; unsupported syntactically valid
-list-item pairs fail the builder with `ErrUnsupportedList`. Bad enums and absent
-or mismatched List/flag use `ErrInvalidList`; future descriptor validation will
-use the same error. Positioned or
-replaced items are outside the profile. DisplayNone requires the flag false and
-preserves current suppression of style/descendant validation. Build failures keep
-RootID/NodeID and unwrapped causes. Reject `list-style` and its three longhand
-strings in legacy Styles even though image projection is not part of this subset.
+Implemented additions:
 
-Future work adds `Markers MarkerMeasurer` to `LayoutOptions`, `FixedLayoutOptions` and
-`StructuralFitOptions`. Standalone measurement changes directly, without a legacy
-alias, to:
+| Type | Fields | Meaning |
+| --- | --- | --- |
+| `LayoutOptions`, `FixedLayoutOptions` | `Markers MarkerMeasurer` | Invocation-local metric service |
+| `InlineRequest` | `FirstLine FirstLineMinimum` | Outside target's first-line constraint |
+| `InlineResult` | `FirstLine FirstLineAnchor` | Requested first-line geometry |
+| `LayoutResult`, `FixedLayoutResult` | `Markers MarkerGeometryTable` | Separate authoritative marker rectangles |
+
+Inactive requests require a zero anchor. Active requests require a present,
+finite anchor within Extent.H, sufficient ascent/descent and
+AllowsMarginCollapse=false, even for empty/zero-size lines. Outside geometry
+uses the owning item's content origin and final collapsed descendant offsets.
+Services and render payloads never enter retained trees/results. Invalid metrics,
+anchors or coordinate arithmetic fail with `ErrMarkerProtocol`; a missing
+service uses `ErrMarkerServiceRequired`. Missing/nonpositive effective marker
+font context uses `ErrInvalidList`. Callback causes retain item/marker context.
+
+Outside-only width measurement never invokes a marker service or requires a
+marker font. `MeasureIntrinsic(root, ctx, measure)` therefore retains its current
+signature in BOX-LIST-02. Fixed sizing and auto atomic sizing retain ordinary
+intrinsic behavior. ResolveFixedGeometry rejects list style on its positioned
+input. Structural fitting rejects visible markers before snapshots/callbacks,
+including paragraph-owner decoration and descendants inside atomics.
+
+### Future inside-marker and fitting additions (BOX-LIST-03/04)
 
 ```go
+type InlineMarker struct {
+    Marker MarkerOccurrence
+    Metrics MarkerMetrics
+}
+type MarkerPlacement struct {
+    Marker BoxID
+    X, Y float32 // normalized paragraph-owner content coordinates
+}
 func MeasureIntrinsic(root *LayoutNode, ctx ResolveContext,
     measure IntrinsicMeasurer, markers MarkerMeasurer) (IntrinsicWidths, error)
 ```
 
-`StructuralFitter.MeasureIntrinsic` uses its explicitly bound options.Markers;
-rebinding a continuation supplies services afresh. Internal fixed sizing and auto-width
-passes receive that same dependency from FixedLayoutOptions. The tree-free
-ResolveFixedGeometry does not measure markers and rejects item style on its
-positioned input. Services are needed only on paths that measure visible
-markers (outside-only intrinsic measurement needs none). `ErrMarkerServiceRequired`
-identifies absence, `ErrMarkerProtocol` invalid service metrics/placements/anchors.
-A missing/nonpositive effective font context on a path that needs marker
-measurement is `ErrInvalidList`; outside-only width measurement needs no marker font.
-Preserve callback causes and offending item/marker identity; fitter errors wrap
-the corresponding cause. No callback, function or service enters a snapshot.
+Add `BoxMarker` as the inside leaf before normalization. Its BoxID equals the
+occurrence ID; its Marker references the principal's immutable descriptor.
+Its Style is nil, Text zero and Children empty; NodeID is not a source occurrence.
+The metadata/leaf pair is one identity. Metric resolution replaces ordinary
+used-width/edge resolution for this leaf.
 
-Additions to existing paragraph contracts:
-
-| Existing type | New fields | Meaning |
+| Type | Planned fields | Meaning |
 | --- | --- | --- |
 | `InlineGroup` | `Markers []MarkerOccurrence` | Immediate inside occurrences in source order; copied slice, distinct from Atomics |
-| `InlineRequest` | `Markers []InlineMarker`, `FirstLine FirstLineMinimum` | Whole-group inside metrics and optional outside first-line constraint |
-| `InlineResult` | `Markers []MarkerPlacement`, `FirstLine FirstLineAnchor` | All inside placements and requested first-line facts |
-| `InlineMeasureRequest` | `Markers []InlineMarker`, `ConsumedMarkers []BoxID` | Only pending inside metrics; separately identified consumed leaves |
-| `ParagraphFitRequest` | `Markers []InlineMarker`, `ConsumedMarkers []BoxID`, `FirstLine FirstLineMinimum` | Pending inside occurrences, consumed IDs and active outside target constraint |
-| `ParagraphAlternative` | `Markers []MarkerPlacement`, `FirstLine FirstLineAnchor` | Newly consumed inside prefix plus first-line facts for this choice |
+| `InlineRequest` | `Markers []InlineMarker` | Whole-group inside metrics |
+| `InlineResult` | `Markers []MarkerPlacement` | All inside placements |
+| `InlineMeasureRequest` | `Markers []InlineMarker`, `ConsumedMarkers []BoxID` | Pending metrics and separately identified consumed leaves |
+| `ParagraphFitRequest` | `Markers []InlineMarker`, `ConsumedMarkers []BoxID`, `FirstLine FirstLineMinimum` | Pending metrics, consumed IDs and active outside constraint |
+| `ParagraphAlternative` | `Markers []MarkerPlacement`, `FirstLine FirstLineAnchor` | Newly consumed inside prefix and first-line facts |
 
-All slices/views are call-local read-only inputs; providers copy retained values.
-FirstLineMinimum is inactive with zero fields for normal paragraphs. Inactive
-results use an absent, zero anchor; active progressing choices require a valid
-anchor. Zero progress does not consume any marker or satisfy the active request.
-The anchor describes this choice's first target line, not a baseline of its last
-line. No first-line minimum is imposed during width-only measurement.
+Add `Markers MarkerMeasurer` to StructuralFitOptions; suffix measurement uses
+that bound service. Thread inside metric dependencies through fixed/auto sizing
+as well as standalone measurement. Rebinding continuations supplies services
+afresh. All slices/views are call-local read-only inputs; providers copy retained
+values. Zero progress neither consumes a marker nor satisfies an active request.
 
 Inside metrics are indivisible and source ordered; placements can be in physical
-order. Whole-group calls place every requested marker once. Partial choices
-place a prefix of pending markers; complete choices place all remaining markers.
-Consumed IDs are copied core facts, not an
-instruction to reconstruct the backend checkpoint. Outside IDs are tracked by
-core item-target state rather than included in the inside placement list.
+order. Whole-group calls place every requested marker once; partial choices
+place a prefix, and complete choices all remaining markers. Consumed IDs are
+copied core facts, not an instruction to reconstruct backend checkpoints.
+Outside consumption is tracked through item/target state, not inside placements.
 
-Add `Markers MarkerGeometryTable` to `LayoutResult` and `FixedLayoutResult`, and
-`Markers() MarkerGeometryTable` copy-returning inspection on `FitAlternative` and
-`AtomicFragment`. Copies contain only values. Frozen ParagraphFragments retain
-the additional anchor/placement facts privately for geometry replay. Add marker
-snapshots/consumption to private fitter state without exporting synthetic source
-boundaries. Paragraph-envelope removal rebases any marker RelativeTo that would
-otherwise refer to unpublished geometry to receiver origin (zero).
+Add copy-returning `Markers() MarkerGeometryTable` to FitAlternative and
+AtomicFragment. Freeze anchors/placements for geometry replay and preserve
+pending/consumed IDs without synthetic source boundaries. Paragraph-envelope
+removal rebases marker RelativeTo to receiver origin (zero) if its original
+coordinate parent is not published. Independent paragraph scopes exclude outside
+owner decoration; accepted atomic interiors retain their marker geometry.
 
 ## 1) Pass ownership
 
@@ -189,6 +186,7 @@ type LayoutNode struct {
     Box BoxKind
     FC FormattingContextKind
     Style *ComputedStyle
+    Marker *MarkerOccurrence
     Children []*LayoutNode
     Text text.TextRef
 }
@@ -209,6 +207,7 @@ type LayoutGeometryTable map[BoxID]LayoutGeometry
 type LayoutResult struct {
     Root *LayoutNode
     Geometry LayoutGeometryTable
+    Markers MarkerGeometryTable
 }
 ```
 
@@ -268,8 +267,8 @@ type LayoutContext struct {
 ```
 
 BuildOptions.ReadText supplies referenced source text during either builder.
-LayoutOptions, ResolvePolicy, and LayoutPolicy are currently empty; FlowLayout's
-context is unused by the current implementation. Do not infer supported behavior
+LayoutOptions carries the optional marker service. ResolvePolicy and LayoutPolicy
+are currently empty; FlowLayout's context is unused. Do not infer supported behavior
 from their presence. Future features may require interface changes,
 not just policy fields.
 
@@ -306,6 +305,7 @@ type InlineRequest struct {
     ContentWidth float32
     Used UsedValuesView
     Atomics RealizedAtomicsView
+    FirstLine FirstLineMinimum
 }
 type AtomicPlacement struct {
     BoxID BoxID
@@ -314,6 +314,7 @@ type AtomicPlacement struct {
 type InlineResult struct {
     Extent InlineExtent
     Atomics []AtomicPlacement
+    FirstLine FirstLineAnchor
     AllowsMarginCollapse bool
 }
 type InlineLayouter interface {
@@ -573,12 +574,14 @@ Public content sizing/placement API:
 ```go
 type FixedLayoutOptions struct {
     FontSizePx float32 // explicit fallback where computed font size is absent
+    Markers MarkerMeasurer
 }
 
 type FixedLayoutResult struct {
     Roots    []*LayoutNode
     Viewport Rect
     Geometry LayoutGeometryTable
+    Markers MarkerGeometryTable
 }
 
 func FixedLayout(

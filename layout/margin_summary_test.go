@@ -94,7 +94,7 @@ func TestRecursiveMarginSummaries(t *testing.T) {
 			}
 			g := make(LayoutGeometryTable)
 			adapter := newAtomicFake(t)
-			summary, err := layoutBlockContainer(n, u, g, adapter, nil, tc.root)
+			summary, err := layoutBlockContainer(n, u, g, adapter, nil, tc.root, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -117,7 +117,7 @@ func TestRecursiveMarginSummaries(t *testing.T) {
 				t.Fatal("summary changed callback count or inputs")
 			}
 			againGeometry := make(LayoutGeometryTable)
-			again, err := layoutBlockContainer(n, u, againGeometry, newAtomicFake(t), nil, tc.root)
+			again, err := layoutBlockContainer(n, u, againGeometry, newAtomicFake(t), nil, tc.root, nil)
 			if err != nil || again != summary || !reflect.DeepEqual(g, againGeometry) {
 				t.Fatalf("repeated layout changed summary or geometry: %+v, %v", again, err)
 			}
@@ -144,7 +144,7 @@ func TestThroughMarginSummaryAndZeroHeightBarrier(t *testing.T) {
 		adapter := resultFunc(func(InlineRequest) (InlineResult, error) {
 			return InlineResult{AllowsMarginCollapse: allow}, nil
 		})
-		s, err := layoutBlockContainer(n, u, make(LayoutGeometryTable), adapter, nil, false)
+		s, err := layoutBlockContainer(n, u, make(LayoutGeometryTable), adapter, nil, false, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -50,7 +50,7 @@ type Display struct {
 	Outer DisplayOuter
 	Inner DisplayInner
 	// ListItem adds item semantics to the pair. Construction currently accepts
-	// only block flow with explicit markerless Style.List.
+	// only block flow with explicit Style.List (None or a visible Outside marker).
 	ListItem bool
 }
 

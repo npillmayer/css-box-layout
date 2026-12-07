@@ -13,6 +13,10 @@ func copyTestTree(n *LayoutNode) *LayoutNode {
 		return nil
 	}
 	c := *n
+	if n.Marker != nil {
+		marker := *n.Marker
+		c.Marker = &marker
+	}
 	if n.Style != nil {
 		s := *n.Style
 		if s.Fixed != nil {

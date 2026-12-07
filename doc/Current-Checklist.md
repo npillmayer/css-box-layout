@@ -13,7 +13,8 @@ This is a planning artifact, not the algorithm contract.
 - [x] BOX-SHIP-03: used geometry, signed margin/edge handling, inline atomics and fragment paint in finite-height fitting.
 - [x] BOX-LIST-00: accepted typed/geometry contract and numeric fixture data (2026-12-07).
 - [x] BOX-LIST-01: markerless static block-flow items, validation and snapshot/control regressions.
-- [ ] BOX-LIST-02 through BOX-LIST-05: visible-marker runtime support; see
+- [x] BOX-LIST-02: outside marker identities, metrics and whole-tree geometry.
+- [ ] BOX-LIST-03 through BOX-LIST-05: inside markers, fitting and final audit; see
   [the implementation gates](#unordered-list-checklist).
 
 ## Established requirements
@@ -424,7 +425,7 @@ Scope and accepted policies live in the
 [roadmap](Exec-Roadmap.md#unordered-list-plan). Initial profile: static block-flow
 items, LTR, `none`/`disc`/`circle`/`square`, outside/inside. BOX-LIST-00 is
 complete as a contract/fixture stage; BOX-LIST-01 implements markerless items.
-BOX-LIST-02..05 are open. CSS
+BOX-LIST-02 implements outside-marker layout; BOX-LIST-03..05 are open. CSS
 parsing/cascade/defaults, sibling adapters and actual painting are not deliverables here.
 
 ### BOX-LIST-00 — contract and numeric fixtures — complete 2026-12-07
@@ -464,23 +465,34 @@ Evidence: `layout/list_test.go` and `layout/list_fit_test.go` compare ordinary
 block controls with None/inside and None/outside items, including fixed/auto-atomic
 interiors, source errors, hidden inputs, pointer isolation and exact continuations.
 The markerless JSON oracle distinguishes content and border intrinsic widths;
-`TestMarkerlessListContractFixture` executes it. No marker service API is added.
+`TestMarkerlessListContractFixture` executes it. BOX-LIST-01 added no marker
+service API; that boundary arrived with BOX-LIST-02.
 Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
 `go build ./...` and `go vet ./...` pass.
 
-### BOX-LIST-02 — outside markers
+### BOX-LIST-02 — outside markers — implemented 2026-12-07
 
-- [ ] Add owned generated occurrences and metric validation; publish separate
+- [x] Add owned generated occurrences and metric validation; publish separate
   marker geometry only on success. Never allocate source text or recursive
   atomic interiors for bullets. `none` has no generated occurrence.
-- [ ] Propagate first eligible line anchors through ordinary block wrappers and
+- [x] Propagate first eligible line anchors through ordinary block wrappers and
   collapsed offsets; stop at atomic/BFC/nested-item boundaries. Implement the
   agreed empty and no-eligible-line policies before claiming outside support.
-- [ ] Verify numeric position with borders/padding, margins, wrapped paragraphs,
+- [x] Verify numeric position with borders/padding, margins, wrapped paragraphs,
   large/zero markers and source-font changes. Content width/intrinsic width must
   match markerless controls; physical overflow remains observable.
-- [ ] Verify missing service, nonfinite/invalid metrics, late errors, resize and
+- [x] Verify missing service, nonfinite/invalid metrics, late errors, resize and
   unchanged old results. Reject visible-marker fitting until BOX-LIST-04.
+
+Evidence: `TestOutsideMarkerContractFixtures` executes all eight stored outside
+oracles. `marker_test.go` and `marker_lifecycle_test.go` additionally cover
+source/provenance isolation, shared identity validation, nested targets, signed
+collapsed offsets, zero/fallback collapse, width controls, resize/source fonts,
+auto atomic interiors in flow/fixed forests, callback/protocol/arithmetic errors,
+immutable earlier results and fitting rejection. Inside APIs and fitting marker
+services are deferred; outside-only width measurement needs no new dependency.
+Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
+`go build ./...` and `go vet ./...` pass.
 
 ### BOX-LIST-03 — inside markers
 
