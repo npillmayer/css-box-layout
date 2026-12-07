@@ -65,9 +65,12 @@ func validatePosition(style ComputedStyle) error {
 
 // Protect both public normal-flow entry points, including hand-built input.
 // Run this before resolution, intrinsic measurement or final callbacks.
-func validateNormalFlowPositions(n *LayoutNode) error {
+func validateNormalFlowParticipants(n *LayoutNode) error {
 	if n == nil {
 		return nil
+	}
+	if err := validateListNode(n); err != nil {
+		return fmt.Errorf("box %d: %w", n.BoxID, err)
 	}
 	s := styleOrDefault(n.Style)
 	if err := validatePosition(s); err != nil {
@@ -77,7 +80,7 @@ func validateNormalFlowPositions(n *LayoutNode) error {
 		return fmt.Errorf("box %d: %w", n.BoxID, ErrFixedLayoutRequired)
 	}
 	for _, child := range n.Children {
-		if err := validateNormalFlowPositions(child); err != nil {
+		if err := validateNormalFlowParticipants(child); err != nil {
 			return err
 		}
 	}

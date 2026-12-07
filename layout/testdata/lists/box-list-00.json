@@ -27,7 +27,7 @@
   ],
   "normalization": [
     {"id":"inside-before-block","input":{"item":1,"marker":2,"metrics":[6,6,5,4],"children":["block"],"block_width":24,"block_height":10},"expected":{"children":["anonymous-block(marker-group)","block"],"marker_leaf_id":2,"new_source_text_ranges":0,"content_height":16,"intrinsic":[24,24],"marker_rect":[0,0,6,6]}},
-    {"id":"none-block-control","input":{"type":"none","position":"outside","padding_left":24,"words":[24,24]},"expected":{"padding_left":24,"intrinsic":[24,52],"marker_ids":[],"marker_measure_calls":0,"generated_leaves":0}},
+    {"id":"none-block-control","input":{"type":"none","position":"outside","padding_left":24,"words":[24,24]},"expected":{"padding_left":24,"content_intrinsic":[24,52],"border_intrinsic":[48,76],"marker_ids":[],"marker_measure_calls":0,"generated_leaves":0}},
     {"id":"hidden-item","input":{"display":"none","descendant_item_style":"invalid"},"expected":{"marker_ids":[],"marker_measure_calls":0,"generated_leaves":0,"error":null}}
   ],
   "fit_traces": [

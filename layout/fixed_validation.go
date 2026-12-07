@@ -33,6 +33,9 @@ func validateFixedTree(root *LayoutNode, fallbackFont float32, seen map[BoxID]bo
 			return fmt.Errorf("box %d: zero or duplicate fixed subtree identity", n.BoxID)
 		}
 		seen[n.BoxID] = true
+		if err := validateListNode(n); err != nil {
+			return fmt.Errorf("box %d: %w", n.BoxID, err)
+		}
 		s := styleOrDefault(n.Style)
 		if err := validateComputedStyle(s); err != nil {
 			return fmt.Errorf("box %d: %w", n.BoxID, err)

@@ -39,7 +39,7 @@ const (
 // syntax, defaults and cascade before projecting into this subset. It has no
 // dependency on a DOM/CSS implementation and does not parse CSS strings.
 //
-// DisplayBox requires both axes; DisplayNone requires neither. The zero value
+// DisplayBox requires both axes; DisplayNone requires neither and no list flag. The zero value
 // is invalid for elements. Text nodes leave Display zero: they have no display
 // property and always contribute inline text to their containing flow.
 //
@@ -49,6 +49,9 @@ type Display struct {
 	Kind  DisplayKind
 	Outer DisplayOuter
 	Inner DisplayInner
+	// ListItem adds item semantics to the pair. Construction currently accepts
+	// only block flow with explicit markerless Style.List.
+	ListItem bool
 }
 
 var (
@@ -60,13 +63,13 @@ var (
 	ErrInvalidRoot = errors.New("invalid layout root")
 )
 
-// Validate checks the value's structure. All four outer/inner pairs in this
-// subset are supported for non-replaced elements; root and replaced-content
-// restrictions are checked separately during construction.
+// Validate checks structure, not the executable profile. All four outer/inner
+// pairs are structurally valid with or without ListItem; construction checks
+// the narrower list, root and replaced-content restrictions.
 func (d Display) Validate() error {
 	switch d.Kind {
 	case DisplayNone:
-		if d.Outer == OuterNone && d.Inner == InnerNone {
+		if d.Outer == OuterNone && d.Inner == InnerNone && !d.ListItem {
 			return nil
 		}
 	case DisplayBox:
@@ -75,13 +78,13 @@ func (d Display) Validate() error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%w: kind=%d outer=%d inner=%d", ErrInvalidDisplay, d.Kind, d.Outer, d.Inner)
+	return fmt.Errorf("%w: kind=%d outer=%d inner=%d list-item=%t", ErrInvalidDisplay, d.Kind, d.Outer, d.Inner, d.ListItem)
 }
 
 // String describes the normalized pair (or suppression) for diagnostics.
 func (d Display) String() string {
 	if err := d.Validate(); err != nil {
-		return fmt.Sprintf("Display{Kind:%d, Outer:%d, Inner:%d}", d.Kind, d.Outer, d.Inner)
+		return fmt.Sprintf("Display{Kind:%d, Outer:%d, Inner:%d, ListItem:%t}", d.Kind, d.Outer, d.Inner, d.ListItem)
 	}
 	if d.Kind == DisplayNone {
 		return "none"
@@ -93,7 +96,11 @@ func (d Display) String() string {
 	if d.Inner == InnerFlowRoot {
 		inner = "flow-root"
 	}
-	return outer + " " + inner
+	s := outer + " " + inner
+	if d.ListItem {
+		s += " list-item"
+	}
+	return s
 }
 
 // validateRenderDisplay runs before style construction or subtree suppression.

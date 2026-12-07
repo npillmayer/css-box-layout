@@ -1,16 +1,18 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02. Except for the explicitly labelled
-BOX-LIST-00 future contract, signatures below describe the current Go API;
+future visible-marker contract, signatures below describe the current Go API;
 they are not a claim that implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="list-contract-signatures"></a>
-## BOX-LIST-00 accepted additions — not yet exported or executable
+## List contracts — BOX-LIST-01 input implemented
 
-These names/shapes are frozen for BOX-LIST-01..04. They supplement existing
-types; this section is not a second implementation. Behavior is defined by the
+The enums, ListStyle, DefaultListStyle, Display.ListItem and ComputedStyle.List
+are implemented. Only static non-replaced block-flow items with ListMarkerNone
+execute; both marker positions are accepted. Visible values fail explicitly.
+The remaining shapes are frozen for BOX-LIST-02..04 and are not exported yet. Behavior is defined by the
 [list contract](CSS-Algo-Overview.md#unordered-list-contract). Source parsing,
 inheritance and glyph/paint resources stay outside this package.
 
@@ -33,8 +35,12 @@ type ListStyle struct {
     Type ListMarkerType
     Position ListMarkerPosition
 }
-func DefaultListStyle() ListStyle // disc / outside; caller opts in explicitly
+func DefaultListStyle() ListStyle // disc/outside; select None to execute today
+```
 
+Future visible-marker additions (not yet exported):
+
+```go
 type MarkerOccurrence struct {
     ID, Item BoxID
     Source NodeID // source item; zero is a valid source ID
@@ -72,14 +78,16 @@ type MarkerGeometry struct {
 type MarkerGeometryTable map[BoxID]MarkerGeometry
 ```
 
-Input additions: `Display.ListItem bool`, `ComputedStyle.List *ListStyle` and
-`LayoutNode.Marker *MarkerOccurrence`. The display flag requires a nonnil style;
+Implemented input additions: `Display.ListItem bool` and
+`ComputedStyle.List *ListStyle`. The display flag requires a nonnil style;
 non-items require nil List. ListStyle's zero enums are invalid, not implicit
-none/outside. `DefaultComputedStyle` keeps List nil. Build snapshots both pointers.
+none/outside. `DefaultComputedStyle` keeps List nil. Build and fitter snapshots
+copy the pointed-to ListStyle value.
 The principal's copied List is also the normalized item-role signal when Type is
-none and Marker is nil. No flag/style is inherited by anonymous wrappers.
+none. The future `LayoutNode.Marker *MarkerOccurrence` will be nil for None.
+No flag/style is inherited by anonymous wrappers.
 
-Add `BoxMarker` for the inside leaf only. Its BoxID equals the attached
+Future work adds `BoxMarker` for the inside leaf only. Its BoxID equals the attached
 occurrence ID; its Marker points to the same immutable build-owned descriptor.
 Its Style is nil, Text is zero, Children empty; NodeID is not interpreted as a
 source occurrence. The outside occurrence has no child leaf. Markers use metric
@@ -87,14 +95,15 @@ resolution, not ordinary used-width/edge resolution. Handwritten trees must obey
 the same descriptor/leaf, identity, style and geometry-parent invariants.
 
 `Display.Validate` checks flag structure; unsupported syntactically valid
-list-item pairs fail the builder with `ErrUnsupportedList`. Bad enum, absent or
-mismatched List/flag and bad descriptors use `ErrInvalidList`. Positioned or
+list-item pairs fail the builder with `ErrUnsupportedList`. Bad enums and absent
+or mismatched List/flag use `ErrInvalidList`; future descriptor validation will
+use the same error. Positioned or
 replaced items are outside the profile. DisplayNone requires the flag false and
 preserves current suppression of style/descendant validation. Build failures keep
 RootID/NodeID and unwrapped causes. Reject `list-style` and its three longhand
 strings in legacy Styles even though image projection is not part of this subset.
 
-Add `Markers MarkerMeasurer` to `LayoutOptions`, `FixedLayoutOptions` and
+Future work adds `Markers MarkerMeasurer` to `LayoutOptions`, `FixedLayoutOptions` and
 `StructuralFitOptions`. Standalone measurement changes directly, without a legacy
 alias, to:
 
@@ -235,7 +244,7 @@ to it as a compatibility wrapper. BuildLayoutTree uses the RenderNode stub;
 without a string-style adapter interface. RenderNode.Style and Text are
 snapshotted during construction; external source/paint lookup remains adapter-owned.
 
-`RenderNode.Display` is a `Display{Kind, Outer, Inner}` value. Elements require
+`RenderNode.Display` is a `Display{Kind, Outer, Inner, ListItem}` value. Elements require
 an explicit pair or subtree suppression; text leaves it zero. Legacy display
 strings are rejected. The root must be a non-replaced block flow or block
 flow-root element; nil and display:none yield no tree. `Display.Validate() error`

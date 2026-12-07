@@ -1,10 +1,11 @@
 # BOX-LIST-00 acceptance fixtures
 
-Status: accepted design data, 2026-12-07. Runtime list APIs and the production
-tests that will consume these cases are not implemented. These fixtures must not
-be reported as passing list-layout tests. BOX-LIST-01..04 will connect them to
-real construction, measurement, layout and fitting calls; implementations must
-not replace the expected results with values computed by the code under test.
+Status: BOX-LIST-00 design data accepted 2026-12-07. BOX-LIST-01 now executes the
+`none-block-control` case through `TestMarkerlessListContractFixture`, with wider
+markerless regressions in list_test.go/list_fit_test.go. Visible-marker APIs and
+their production fixture consumers remain pending; do not report those cases as
+passing layout tests. BOX-LIST-02..04 will connect them to real entry points.
+Expected results must remain independent of the code under test.
 
 The authoritative rules are in [the core contract](../../../doc/CSS-Algo-Overview.md#unordered-list-contract),
 with [future typed APIs](../../../doc/Pass-Signatures.md#list-contract-signatures)
@@ -14,7 +15,9 @@ and [delivery gates](../../../doc/Current-Checklist.md#unordered-list-checklist)
 case, not global. Metric arrays are `[width,height,baseline,gap]`; rectangles are
 `[x,y,width,height]`; line anchors are `[top,baseline,bottom]`; extents and intrinsic
 bounds are `[width,height]` and `[min,max]` respectively. `expected` entries are
-literal oracles. Paths name normalized roles, with `item` meaning another list
+literal oracles. The markerless case separately names content intrinsic bounds
+and border intrinsic bounds, the latter including the supplied 24px left padding.
+Paths name normalized roles, with `item` meaning another list
 item and `block` an ordinary non-BFC block. `paragraph` includes anonymous groups.
 `outside` group offsets are final content-origin offsets, after margin collapse;
 they do not independently test margin collapsing. Later integration tests must

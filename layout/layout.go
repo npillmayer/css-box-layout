@@ -21,7 +21,7 @@ func BuildLayoutTree(renderRoot *RenderNode, opts BuildOptions) (*LayoutNode, er
 
 // E -> used values: resolve margins/padding/borders/widths into a table keyed by BoxID.
 func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, error) {
-	if err := validateNormalFlowPositions(root); err != nil {
+	if err := validateNormalFlowParticipants(root); err != nil {
 		return nil, err
 	}
 	used := make(UsedValuesTable)
@@ -49,7 +49,7 @@ func FlowLayout(
 			Geometry: make(LayoutGeometryTable),
 		}, nil
 	}
-	if err := validateNormalFlowPositions(root); err != nil {
+	if err := validateNormalFlowParticipants(root); err != nil {
 		return nil, err
 	}
 	if err := validateUsedValues(root, used); err != nil {

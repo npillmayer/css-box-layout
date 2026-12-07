@@ -1,12 +1,12 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-LIST-00 is specified (2026-12-07); runtime list support is not implemented.
-The accepted future [list contract](#unordered-list-contract) below and
-[typed additions](Pass-Signatures.md#list-contract-signatures) are backed by
-[numeric fixtures](../layout/testdata/lists/README.md). Delivery sequencing is in the
-[roadmap](Exec-Roadmap.md#unordered-list-plan), with acceptance gates in the
-[checklist](Current-Checklist.md#unordered-list-checklist). Existing runtime APIs
-remain unchanged until BOX-LIST-01 and subsequent tasks land.
+BOX-LIST-01 is implemented (2026-12-07): explicit markerless static block-flow
+list items use ordinary block geometry, intrinsics and fitting. Their resolved
+ListStyle is copied; visible markers and other list-item profiles fail explicitly.
+The [accepted full list contract](#unordered-list-contract) and
+[typed API status](Pass-Signatures.md#list-contract-signatures) distinguish that
+subset from BOX-LIST-02..05. See [the roadmap](Exec-Roadmap.md#unordered-list-plan)
+and [checklist](Current-Checklist.md#unordered-list-checklist).
 
 Finite-height structural fitting is available through `NewStructuralFitter`
 and `Enumerate`, separately from whole-tree `FlowLayout`. The static profile
@@ -135,7 +135,11 @@ Inputs and environment:
   Tytui retains decoded DOM byte provenance outside the core.
 
 <a id="unordered-list-contract"></a>
-### Accepted unordered-list contract — BOX-LIST-00, awaiting implementation
+### Accepted unordered-list contract — markerless subset implemented
+
+BOX-LIST-00 defines the full bounded target below. BOX-LIST-01 implements its
+input validation/snapshots and None path; visible-marker types, geometry,
+measurement services and consumption protocols remain future work.
 
 This is the bounded core policy, not full CSS Lists support or browser pixel
 parity. Only static, non-replaced block-flow list items are accepted. Marker
@@ -300,7 +304,9 @@ Responsibilities:
   nil or display:none yields no tree. Reject other roots instead of blockifying them. The supplied subtree
   root retains its existing containment boundary, not viewport semantics.
 - Support block flow, block flow-root, inline flow and inline flow-root (atomic
-  inline-block). Suppress display:none subtrees. Non-replaced flow-root containers
+  inline-block), plus explicit static block-flow list items with marker type None.
+  Item style is resolved externally, copied, and never inherited here. Visible
+  markers remain unsupported. Suppress display:none subtrees. Non-replaced flow-root containers
   set `LayoutNode.EstablishesBFC`; block flow-root retains `BoxBlock` outer
   participation and normal block widths, independent of this containment flag.
 - Insert anonymous boxes for mixed inline/block children, except runs made

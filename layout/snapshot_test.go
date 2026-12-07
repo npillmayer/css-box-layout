@@ -19,6 +19,10 @@ func copyTestTree(n *LayoutNode) *LayoutNode {
 			f := *s.Fixed
 			s.Fixed = &f
 		}
+		if s.List != nil {
+			list := *s.List
+			s.List = &list
+		}
 		c.Style = &s
 	}
 	if n.Children != nil {

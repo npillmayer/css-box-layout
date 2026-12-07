@@ -11,6 +11,8 @@ import (
 func buildStyle(r *RenderNode, inheritedFont float32, inheritedWhitespace WhiteSpace) (*ComputedStyle, error) {
 	for _, prop := range slices.Sorted(maps.Keys(r.Styles)) {
 		switch prop {
+		case "list-style", "list-style-type", "list-style-position", "list-style-image":
+			return nil, buildError(r.ID, fmt.Errorf("%w: provide %s through typed RenderNode.Style.List", ErrInvalidList, prop))
 		case "position", "top", "right", "bottom", "left", "inset", "height",
 			"inset-block", "inset-inline", "inset-block-start", "inset-block-end", "inset-inline-start", "inset-inline-end",
 			"width", "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
@@ -20,6 +22,9 @@ func buildStyle(r *RenderNode, inheritedFont float32, inheritedWhitespace WhiteS
 		}
 	}
 	style := styleOrDefault(r.Style)
+	if err := validateRenderList(r, style); err != nil {
+		return nil, buildError(r.ID, err)
+	}
 	if r.Style == nil {
 		style.WhiteSpace = inheritedWhitespace
 	}
@@ -29,10 +34,7 @@ func buildStyle(r *RenderNode, inheritedFont float32, inheritedWhitespace WhiteS
 	if isTextNode(r.HTMLNode()) && style.Position != PositionStatic {
 		return nil, buildError(r.ID, fmt.Errorf("%w: text nodes cannot be positioned", ErrInvalidPosition))
 	}
-	if style.Fixed != nil {
-		fixed := *style.Fixed
-		style.Fixed = &fixed
-	}
+	style = cloneComputedStyle(style)
 	if style.FontSizePx == 0 {
 		style.FontSizePx = inheritedFont
 	}
@@ -41,6 +43,9 @@ func buildStyle(r *RenderNode, inheritedFont float32, inheritedWhitespace WhiteS
 
 // Shared by construction and the fixed resolver, including hand-built inputs.
 func validateComputedStyle(style ComputedStyle) error {
+	if err := validateListStyle(style); err != nil {
+		return err
+	}
 	if err := validatePosition(style); err != nil {
 		return err
 	}
@@ -78,6 +83,19 @@ func validateComputedStyle(style ComputedStyle) error {
 		}
 	}
 	return nil
+}
+
+// Snapshot pointer-valued style members at structural ownership boundaries.
+func cloneComputedStyle(style ComputedStyle) ComputedStyle {
+	if style.Fixed != nil {
+		fixed := *style.Fixed
+		style.Fixed = &fixed
+	}
+	if style.List != nil {
+		list := *style.List
+		style.List = &list
+	}
+	return style
 }
 
 func finite(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }

@@ -98,9 +98,43 @@ Elements require an explicit display; text nodes leave it zero. Supported values
 | DisplayNone | OuterNone | InnerNone | Omit subtree |
 
 `Display.Validate()` checks structure. All four outer/inner pairs are supported
-for non-replaced elements. Flex/grid/table/ruby/list-item/contents are outside
-this core input subset; adapters must reject them before projection. `InnerFlow` does not choose
+for ordinary non-replaced elements. Markerless static block-flow list items are
+also supported as described below. Flex/grid/table/ruby/contents and other
+list-item profiles are outside this subset; adapters reject unsupported projections. `InnerFlow` does not choose
 between inline and block children; normalization still makes that decision.
+
+### Markerless list items (BOX-LIST-01)
+
+Supply `Display.ListItem = true` on a non-replaced block-flow element and an
+explicit resolved `ComputedStyle.List`:
+
+```go
+style := layout.DefaultComputedStyle()
+style.List = &layout.ListStyle{
+    Type: layout.ListMarkerNone,
+    Position: layout.ListPositionOutside, // Inside is accepted for None too.
+}
+display := layout.Display{
+    Kind: layout.DisplayBox, Outer: layout.OuterBlock, Inner: layout.InnerFlow,
+    ListItem: true,
+}
+```
+
+The principal box remains an ordinary `BoxBlock`, preserving supplied indentation,
+edges, margin collapse, source IDs, normalized children and paragraph callbacks.
+Root/nested items, atomic/fixed-container interiors, intrinsic measurement and
+resumable block/paragraph fitting use the same paths as markerless ordinary blocks.
+No generated marker or marker service is involved. Construction and fitting
+snapshot the List value independently of caller-owned pointers.
+
+Non-items must leave List nil; item styles are not inherited by core or anonymous
+wrappers. Zero ListStyle enums are invalid. `DefaultListStyle()` returns the CSS
+disc/outside selection explicitly, but disc/circle/square currently fail with
+`ErrUnsupportedList`. Positioned, replaced, inline and flow-root items are also
+unsupported. Missing/mismatched typed style and legacy list-style strings fail
+with `ErrInvalidList`; construction retains `BuildError` source locations.
+Hand-built layout trees receive equivalent role/profile checks before callbacks.
+HTML/CSS parsing, cascade and default spacing remain the adapter's responsibility.
 
 `BuildLayoutTree` requires a non-replaced element root with block flow or block
 flow-root display. Nil input or an element with `DisplayNone` returns `(nil, nil)`. Inline,

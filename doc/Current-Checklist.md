@@ -12,8 +12,9 @@ This is a planning artifact, not the algorithm contract.
 - [x] BOX-SHIP-02: structural finite-height alternatives and exact open-container/paragraph continuation; synthetic conservation, changed-width, zero-height, stop/limit/failure and payload-lifetime tests.
 - [x] BOX-SHIP-03: used geometry, signed margin/edge handling, inline atomics and fragment paint in finite-height fitting.
 - [x] BOX-LIST-00: accepted typed/geometry contract and numeric fixture data (2026-12-07).
-- [ ] BOX-LIST-01 through BOX-LIST-05: runtime unordered-list support; see
-  [the implementation gates](#unordered-list-checklist). No runtime support is claimed.
+- [x] BOX-LIST-01: markerless static block-flow items, validation and snapshot/control regressions.
+- [ ] BOX-LIST-02 through BOX-LIST-05: visible-marker runtime support; see
+  [the implementation gates](#unordered-list-checklist).
 
 ## Established requirements
 
@@ -422,7 +423,8 @@ Public API: [Pass-Signatures](Pass-Signatures.md#fixed-layout-api).
 Scope and accepted policies live in the
 [roadmap](Exec-Roadmap.md#unordered-list-plan). Initial profile: static block-flow
 items, LTR, `none`/`disc`/`circle`/`square`, outside/inside. BOX-LIST-00 is
-complete as a contract/fixture stage; BOX-LIST-01..05 are open. CSS
+complete as a contract/fixture stage; BOX-LIST-01 implements markerless items.
+BOX-LIST-02..05 are open. CSS
 parsing/cascade/defaults, sibling adapters and actual painting are not deliverables here.
 
 ### BOX-LIST-00 — contract and numeric fixtures — complete 2026-12-07
@@ -441,22 +443,30 @@ parsing/cascade/defaults, sibling adapters and actual painting are not deliverab
   and [future signatures](Pass-Signatures.md#list-contract-signatures).
 
 Evidence: [fixture data and fake-service rules](../layout/testdata/lists/README.md).
-Numeric fixtures are acceptance oracles for subsequent implementation, not
-production tests or proof of rendering. No new public runtime API is exported.
+BOX-LIST-00 added numeric acceptance oracles for subsequent implementation,
+not production tests or proof of rendering, and exported no runtime API.
 Validation: 50 unique fixture cases; geometry/wrapping/intrinsic/bounds arithmetic,
 local links and type-block syntax checked. Existing `go test ./... -count=1`,
 `go test -race ./... -count=1`, `go build ./...` and `go vet ./...` pass.
 
-### BOX-LIST-01 — markerless items
+### BOX-LIST-01 — markerless items — implemented 2026-12-07
 
-- [ ] Extend display/style construction and snapshots; preserve `BoxBlock`
+- [x] Extend display/style construction and snapshots; preserve `BoxBlock`
   participation and normal BFC rules. Reject missing/unsupported item values and
   legacy list-style strings with source-aware `BuildError` causes.
-- [ ] Prove `none` equals an ordinary block through build, used values, flow,
+- [x] Prove `none` equals an ordinary block through build, used values, flow,
   intrinsic measurement, fitting/completion and child/paragraph scopes. Preserve
   edges/indentation supplied by the caller; make no marker-service calls.
-- [ ] Cover root items, nested items with independently resolved styles,
+- [x] Cover root items, nested items with independently resolved styles,
   hidden subtrees, immutable input copies and handwritten-tree validation.
+
+Evidence: `layout/list_test.go` and `layout/list_fit_test.go` compare ordinary
+block controls with None/inside and None/outside items, including fixed/auto-atomic
+interiors, source errors, hidden inputs, pointer isolation and exact continuations.
+The markerless JSON oracle distinguishes content and border intrinsic widths;
+`TestMarkerlessListContractFixture` executes it. No marker service API is added.
+Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
+`go build ./...` and `go vet ./...` pass.
 
 ### BOX-LIST-02 — outside markers
 

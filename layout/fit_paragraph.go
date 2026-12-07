@@ -50,6 +50,9 @@ func snapshotParagraphProgram(owner *LayoutNode, fallbackFont float32) (*fitProg
 	if owner == nil || !IsBlockLevel(owner.Box) || len(owner.Children) != 1 || owner.Children[0] == nil || owner.Children[0].Box != BoxAnonymousInline {
 		return nil, fitError(0, ErrInvalidFit, "normal-flow owner with one paragraph group required")
 	}
+	if err := validateListNode(owner); err != nil {
+		return nil, &FitError{owner.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+	}
 	// Preserve source typography, replacing only the owner's layout role. The
 	// snapshot owns this envelope and all descendants; caller nodes stay intact.
 	envelope := *owner

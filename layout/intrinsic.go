@@ -51,6 +51,9 @@ func validateMeasureTree(n *LayoutNode, seen map[BoxID]bool) error {
 		return fmt.Errorf("invalid or repeated intrinsic box %d", n.BoxID)
 	}
 	seen[n.BoxID] = true
+	if err := validateListNode(n); err != nil {
+		return fmt.Errorf("box %d: %w", n.BoxID, err)
+	}
 	s := styleOrDefault(n.Style)
 	if err := validateComputedStyle(s); err != nil {
 		return fmt.Errorf("box %d: %w", n.BoxID, err)

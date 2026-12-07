@@ -155,6 +155,7 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 		}
 		return []FlowItem{InlineItem(node)}, nil
 	case Display{Kind: DisplayBox, Outer: OuterBlock, Inner: InnerFlow},
+		Display{Kind: DisplayBox, Outer: OuterBlock, Inner: InnerFlow, ListItem: true},
 		Display{Kind: DisplayBox, Outer: OuterBlock, Inner: InnerFlowRoot}:
 		boxID := gen.newChild(parentBoxID)
 		node, err := buildBlockContainerWithStyle(gen, r, BoxBlock, boxID, style)

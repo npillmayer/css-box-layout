@@ -1,10 +1,12 @@
 # Execution Roadmap
 
-BOX-LIST-00 (2026-12-07) is complete: the accepted unordered-list contract,
-future typed signatures and numeric acceptance fixtures are linked from
-[the list plan](#unordered-list-plan). BOX-LIST-01..05 remain open in
-[the checklist](Current-Checklist.md#unordered-list-checklist). Runtime list
-support is not implemented.
+BOX-LIST-00/01 (2026-12-07) are complete: the accepted list contract now has
+an executable markerless subset. Explicit static block-flow items with None
+retain ordinary geometry, intrinsics, margin collapse and fragment behavior.
+Typed input and snapshots preserve item identity without generated material.
+Visible markers and unsupported roles fail before layout callbacks. See
+[the list plan](#unordered-list-plan) and
+[checklist](Current-Checklist.md#unordered-list-checklist); BOX-LIST-02..05 remain open.
 
 BOX-SHIP-02 (2026-11-25) is implemented: pure finite-height traversal over a
 detached structural snapshot, qualified opaque continuations/stops, logical
@@ -354,7 +356,7 @@ root/default/error contracts and concurrent deterministic builds. Acceptance cas
 are in the [checklist](Current-Checklist.md#fixed-layout-checklist).
 
 <a id="unordered-list-plan"></a>
-## 2.3) Unordered-list core plan (2026-12-07; contract accepted)
+## 2.3) Unordered-list core plan (2026-12-07; markerless subset implemented)
 
 This plan changes only `css-box-layout`. The upstream `w3c-dom` now expands
 list-style declarations and resolves inheritance and HTML marker defaults.
@@ -389,12 +391,13 @@ Outside-marker precise alignment has implementation latitude; the numeric
 policies below must be documented as this module's policy, not a browser-parity
 claim. [HTML defaults](https://www.w3.org/TR/CSS2/sample.html) remain external.
 
-### BOX-LIST-00 decisions — accepted, runtime work pending
+### BOX-LIST-00 decisions — accepted, visible-marker runtime work pending
 
 The [authoritative contract](CSS-Algo-Overview.md#unordered-list-contract),
 [exact future types/signature additions](Pass-Signatures.md#list-contract-signatures)
 and [numeric acceptance fixtures](../layout/testdata/lists/README.md) complete
-BOX-LIST-00. These do not export new Go APIs or execute marker layout yet.
+BOX-LIST-00. That stage exported no Go APIs; BOX-LIST-01 now implements the
+markerless input subset. Visible-marker layout remains pending.
 
 - Use `Display.ListItem` and explicit `ComputedStyle.List`; zero enum values are
   invalid. `DefaultListStyle` explicitly selects disc/outside. None has no marker
@@ -434,13 +437,18 @@ BOX-LIST-00. These do not export new Go APIs or execute marker layout yet.
 | Task | Deliverable | Main implementation surface | Acceptance gate |
 | --- | --- | --- | --- |
 | BOX-LIST-00 (complete) | Accepted geometry/identity/service contract | Contract, future signatures and numeric acceptance data | Empty, block-first, nested, inside wrap and fragment policies specified; runtime tests pending |
-| BOX-LIST-01 | Markerless list items end to end within core | `display.go`, `render.go`, `box.go`, `build_style.go`, `build.go`, `flow.go`; snapshot/validation paths | `none` matches ordinary block layout, measurement and fitting without marker callbacks |
+| BOX-LIST-01 (complete) | Markerless list items end to end within core | `display.go`, `render.go`, `box.go`, `build_style.go`, `build.go`, `flow.go`; snapshot/validation paths | `none` matches ordinary block layout, measurement and fitting without marker callbacks |
 | BOX-LIST-02 | Generated occurrences, metrics and outside markers | New marker types/measurement/placement helpers; `layout.go`, `interfaces.go`, `geometry.go`, `groups.go`, `intrinsic.go`, `margin_collapse.go` | Correct first-line/fallback placement, unchanged line measure and transactional geometry |
 | BOX-LIST-03 | Inside markers through normalization and paragraph contracts | `flow.go`, `groups.go`, `interfaces.go`, `intrinsic.go`, flow/fixed validators | Width/height/break contributions and generated identity survive all normalization cases |
 | BOX-LIST-04 | Exact marker consumption in finite-height fitting and scopes | `fit.go`, `fit_snapshot.go`, `fit_enumerate.go`, `fit_geometry.go`, `fit_intrinsic.go`, `fit_child.go`, `fit_paragraph.go`, `fit_atomic.go` | No lost/repeated markers across alternatives, completion and changed-width resumes |
 | BOX-LIST-05 | Cross-pass audit and public contract/examples | `provenance.go`, `fixed_layout.go`, tests and existing docs | Supported entry points agree; prior non-list controls pass |
 
-BOX-LIST-01 may ship independently. During BOX-LIST-02/03, fitting must reject
+BOX-LIST-01 is implemented independently of marker services. Its ordinary-block
+controls cover construction/provenance, changed widths, margin collapse,
+intrinsics, fixed/atomic interiors, completion and block/paragraph scopes. The
+markerless fixture now distinguishes content intrinsic bounds (24/52) from
+border-box bounds including its 24px padding (48/76). No visible-marker API is
+introduced. During BOX-LIST-02/03, fitting must reject
 visible markers explicitly until BOX-LIST-04 is complete; unsupported shared
 paths must likewise fail before callbacks, never degrade to markerless output.
 Each task updates its touched validators and unit tests rather than leaving all

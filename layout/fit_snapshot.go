@@ -13,6 +13,9 @@ func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, er
 			return nil, fitError(0, ErrInvalidFit, "nil, duplicate or zero box identity")
 		}
 		n := *src
+		if err := validateListNode(src); err != nil {
+			return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+		}
 		style := styleOrDefault(src.Style)
 		if err := validateComputedStyle(style); err != nil {
 			return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
@@ -26,10 +29,7 @@ func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, er
 		if font == 0 && fixedStyleUsesEm(style) {
 			return nil, fitError(n.BoxID, ErrInvalidFit, "em length requires a positive font size")
 		}
-		if style.Fixed != nil {
-			fixed := *style.Fixed
-			style.Fixed = &fixed
-		}
+		style = cloneComputedStyle(style)
 		n.Style, n.Children = &style, nil
 		if src.Replaced != nil {
 			value := *src.Replaced
