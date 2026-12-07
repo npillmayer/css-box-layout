@@ -35,7 +35,11 @@ func (c FitContinuation) ParagraphChild(child BoxID) (FitContinuation, error) {
 	if c.cursor.index > start {
 		return FitContinuation{}, fitError(child, ErrInvalidFit, "paragraph is consumed")
 	}
-	q, err := snapshotParagraphProgram(p.tree, p.fontSizePx)
+	font := p.fontSizePx
+	if c.cursor.fontSizePx > 0 {
+		font = c.cursor.fontSizePx
+	}
+	q, err := snapshotParagraphProgram(p.tree, font)
 	if err != nil {
 		return FitContinuation{}, err
 	}
@@ -43,6 +47,12 @@ func (c FitContinuation) ParagraphChild(child BoxID) (FitContinuation, error) {
 	if c.cursor.index == start {
 		cursor.point, cursor.checkpoint, cursor.locked = c.cursor.point, c.cursor.checkpoint, c.cursor.locked
 	}
+	for item := range q.markerFonts {
+		if font, ok := p.markerFonts[item]; ok {
+			q.markerFonts[item] = font
+		}
+	}
+	cursor.consumedMarkers = q.retainedMarkers(c.cursor.consumedMarkers)
 	return FitContinuation{q, cursor}, nil
 }
 
@@ -50,7 +60,14 @@ func snapshotParagraphProgram(owner *LayoutNode, fallbackFont float32) (*fitProg
 	if owner == nil || !IsBlockLevel(owner.Box) || len(owner.Children) != 1 || owner.Children[0] == nil || owner.Children[0].Box != BoxAnonymousInline {
 		return nil, fitError(0, ErrInvalidFit, "normal-flow owner with one paragraph group required")
 	}
-	if err := validateFitListNode(owner); err != nil {
+	if err := validateListNode(owner); err != nil {
+		return nil, &FitError{owner.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+	}
+	var detached *MarkerOccurrence
+	if leaf := firstInsideLeaf(owner); owner.Box == BoxAnonymousBlock && leaf != nil && leaf.Box == BoxMarker {
+		detached = leaf.Marker
+	}
+	if err := validateMarkerTreesWithDetached(detached, owner); err != nil {
 		return nil, &FitError{owner.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
 	}
 	// Preserve source typography, replacing only the owner's layout role. The
@@ -65,8 +82,12 @@ func snapshotParagraphProgram(owner *LayoutNode, fallbackFont float32) (*fitProg
 	}
 	style := DefaultComputedStyle()
 	style.FontSizePx, style.WhiteSpace = source.FontSizePx, source.WhiteSpace
+	envelope.Marker = nil
+	if source.List != nil && source.List.Type != ListMarkerNone && source.List.Position == ListPositionInside {
+		style.List, envelope.Marker = source.List, owner.Marker
+	}
 	envelope.Style = &style
-	p, err := snapshotFitProgram(&envelope, fallbackFont)
+	p, err := snapshotFitProgramWithDetached(&envelope, fallbackFont, detached)
 	if err != nil {
 		return nil, err
 	}

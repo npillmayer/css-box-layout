@@ -1,16 +1,17 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-LIST-01/02/03 are implemented (2026-12-07): explicit markerless items retain
-ordinary geometry, intrinsics and fitting; outside Disc/Circle/Square markers
+BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07): markerless items retain
+ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square markers
 have generated identity, external metrics, first-line/fallback placement and
-separate geometry in flow/fixed layout, including atomic interiors. Inside
-markers have generated leaves, paragraph metrics/placements and intrinsic
-contributions with shared measurement caches. Visible-marker fitting remains
-unsupported. The
-[full list contract](#unordered-list-contract) and
-[typed API status](Pass-Signatures.md#list-contract-signatures) distinguish these
-subsets from BOX-LIST-04/05. See [the roadmap](Exec-Roadmap.md#unordered-list-plan)
-and [checklist](Current-Checklist.md#unordered-list-checklist).
+separate geometry. Inside markers have generated leaves, paragraph placements
+and intrinsic contributions. Both positions support flow/fixed layout, atomic
+interiors and structural fitting with exact marker consumption across resumes
+and scopes. The [list contract](#unordered-list-contract),
+[typed API](Pass-Signatures.md#list-contract-signatures),
+[roadmap](Exec-Roadmap.md#unordered-list-plan) and
+[checklist](Current-Checklist.md#unordered-list-checklist) record the bounded
+implementation and release evidence. [Executable public examples](../layout/list_example_test.go)
+use deterministic metrics; HTML/CSS adaptation, shaping and painting remain external.
 
 Finite-height structural fitting is available through `NewStructuralFitter`
 and `Enumerate`, separately from whole-tree `FlowLayout`. The static profile
@@ -31,7 +32,7 @@ private pruned fragment tree. Source styles stay unchanged; used top edges are
 omitted only on continuation containers, bottom edges only on nonlast containers.
 Wholly contained children retain all edges. Closing edges must fit with the last
 content; no edge-only remainder is created. Root margins belong to the receiving
-rectangle, with no collapse across frame boundaries. Extent includes box and
+rectangle, with no collapse across frame boundaries. Extent includes box, marker and
 paragraph occupied bounds and root margin advances; overflowing physical bounds
 produce non-fit, while invalid/nonfinite geometry produces an error.
 
@@ -139,13 +140,15 @@ Inputs and environment:
   Tytui retains decoded DOM byte provenance outside the core.
 
 <a id="unordered-list-contract"></a>
-### Accepted unordered-list contract — whole-tree subsets implemented
+### Accepted unordered-list contract — bounded profile implemented
 
 BOX-LIST-00 defines the full bounded target below. BOX-LIST-01 implements its
 input validation/snapshots and None path. BOX-LIST-02 implements outside-marker
 identity, measurement, first-line/fallback geometry and whole-tree validation.
 BOX-LIST-03 implements inside normalization, paragraph metrics/placements and
-intrinsic contributions. Fitting consumption protocols remain future work.
+intrinsic contributions. BOX-LIST-04 implements fitting consumption and scopes;
+BOX-LIST-05 audits entry-point consistency, identity, lifetime and concurrency,
+and supplies executable external-package examples.
 
 This is the bounded core policy, not full CSS Lists support or browser pixel
 parity. Only static, non-replaced block-flow list items are accepted. Marker
@@ -185,7 +188,8 @@ marker, not a font object. Metric results are width-independent within the
 source style/context. Cache copied metrics only within an invocation, at most
 once per marker there. Intrinsic-only calls measure inside markers when needed,
 never outside markers. Definite widths can bypass intrinsic callbacks normally.
-None invokes no marker service. Services and render payloads never enter retained
+None invokes no marker service. Nil and typed-nil marker services both report
+ErrMarkerServiceRequired when measurement is needed. Services and render payloads never enter retained
 trees/results/checkpoints; accepted atomic geometry remains frozen across resumes.
 
 **Outside target selection.** Choose the target structurally before callbacks:
@@ -287,10 +291,11 @@ paragraph envelope is introduced. Descendant item markers in indivisible atomic
 interiors remain part of those interiors. Changed-width resumes remeasure only
 pending markers; locked accepted interiors retain their earlier geometry.
 
-Until BOX-LIST-04, visible markers must fail explicitly in fitting. The fixtures
-in `layout/testdata/lists/box-list-00.json` pin numeric policy and protocol cases;
-outside, markerless, inside and block-first cases execute in runtime tests;
-fitting cases remain acceptance data for later stages.
+BOX-LIST-04 implements these fitting contracts. The fixtures in
+`layout/testdata/lists/box-list-00.json` pin numeric policy and protocol cases;
+whole-tree and fitting regressions execute the outside, markerless, inside,
+block-first, fit-trace and receiver-bound oracles. Scope and protocol tests
+add ownership, source-font, snapshot and failure evidence.
 
 ---
 

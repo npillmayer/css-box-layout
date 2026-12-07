@@ -7,8 +7,14 @@ BOX-LIST-02 executes all eight `outside` cases through
 live in marker_test.go/marker_lifecycle_test.go. BOX-LIST-03 executes the four
 inside cases and block-first normalization case through
 `TestInsideMarkerContractFixtures`/`TestInsideMarkerBeforeBlockFixture`, with
-validation and lifecycle tests alongside. Fitting fixture consumers remain
-pending; do not report those cases as passing layout tests.
+validation and lifecycle tests alongside. BOX-LIST-04 executes all `fit_traces`
+and `receiver_bounds` cases in `fit_marker_test.go`, using the cloneable fake
+provider in `fit_marker_service_test.go`. Scope/protocol scenarios have runtime
+regressions for decoration removal, source identity, consumption and failures.
+BOX-LIST-05 adds cross-entry validation, fixed-forest identity/provenance and
+concurrent-invocation regressions in `list_audit_test.go`, plus executable
+external-package examples in `list_example_test.go`. The bounded core sequence
+is complete; these results do not prove downstream rendering or browser parity.
 Expected results must remain independent of the code under test.
 
 The authoritative rules are in [the core contract](../../../doc/CSS-Algo-Overview.md#unordered-list-contract),
@@ -66,6 +72,6 @@ not a backend checkpoint serialization format. Their widths/heights are receiver
 bounds; the retry case uses a parent with 20px left padding and an unpadded item,
 so line measure is receiver width minus 20. A non-fitting provider candidate is
 distinct from an accepted fragment: its proposed marker consumption is discarded.
-A later test driver must validate
+The runtime drivers validate
 both callback requests and published output; arithmetic consistency of this file
 alone does not prove pipeline behavior, source provenance or snapshot isolation.

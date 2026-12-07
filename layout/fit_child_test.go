@@ -23,7 +23,7 @@ func TestFitBlockChildExactProjectionAndBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cf, err := NewStructuralFitterFrom(from, fitTestParagraphs(material), nil)
+	cf, err := NewStructuralFitterFrom(from, fitTestParagraphs(material), StructuralFitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestFitBlockChildUntouchedOpeningAndInheritedFont(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cf, err := NewStructuralFitterFrom(from, fitTestParagraphs(material), nil)
+	cf, err := NewStructuralFitterFrom(from, fitTestParagraphs(material), StructuralFitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestFitBlockChildUntouchedOpeningAndInheritedFont(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lf, _ := NewStructuralFitterFrom(later, fitTestParagraphs(material), nil)
+	lf, _ := NewStructuralFitterFrom(later, fitTestParagraphs(material), StructuralFitOptions{})
 	if got := fitText(collectFits(t, lf, FitRequest{Width: 100, Height: 100, Continuation: later})[0]); got != "fgh" {
 		t.Fatal("later child inherited another child's checkpoint", got)
 	}
@@ -149,7 +149,7 @@ func TestFitBlockChildPreservesAcceptedAtomics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cf, err := NewStructuralFitterFrom(from, service, nil)
+	cf, err := NewStructuralFitterFrom(from, service, StructuralFitOptions{})
 	if err != nil || !reflect.DeepEqual(counts, calls) {
 		t.Fatal("projection executed services", err)
 	}

@@ -36,7 +36,11 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 		}
 		c = req.Continuation.cursor
 		c.open = slices.Clone(c.open)
+		if c.fontSizePx > 0 && c.fontSizePx != f.options.FontSizePx {
+			return FitFailed, fitError(p.root, ErrInvalidFit, "retained source-font context cannot change")
+		}
 	}
+	c.fontSizePx = f.options.FontSizePx
 	stop := len(p.ops)
 	if req.Stop.program != nil {
 		if req.Stop.program != p {
@@ -47,19 +51,17 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 	if stop < c.index || stop == c.index && c.point != (ParagraphPosition{}) {
 		return FitFailed, fitError(p.root, ErrInvalidFit, "stop precedes continuation")
 	}
-	used, err := ResolveUsedValues(p.tree, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: f.options.FontSizePx})
-	if err == nil {
-		// These occurrences have already been accepted. Their used values are
-		// part of the checkpoint, not candidates for the new receiving width.
-		for _, a := range c.locked {
-			maps.Copy(used, a.used)
-		}
-		err = validateUsedValues(p.tree, used)
+	// The program was validated and owns its snapshot. A paragraph envelope
+	// may retain an inside occurrence whose principal is outside this scope.
+	used := UsedValuesTable{}
+	resolveUsedValues(p.tree, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: f.options.FontSizePx}, used)
+	for _, a := range c.locked {
+		maps.Copy(used, a.used)
 	}
-	if err != nil {
+	if err := validateUsedValues(p.tree, used); err != nil {
 		return FitFailed, &FitError{p.root, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
 	}
-	r := fitRun{used: used, ctx: ctx, fitter: f, req: req, stop: stop, yield: yield, status: FitExhausted}
+	r := fitRun{metrics: f.markerMetrics(), used: used, ctx: ctx, fitter: f, req: req, stop: stop, yield: yield, status: FitExhausted}
 	r.explore(fitState{cursor: c}, req.IncludeEmpty)
 	return r.status, r.err
 }
@@ -73,21 +75,23 @@ type fitState struct {
 
 func (s fitState) fork() fitState {
 	s.cursor.open = slices.Clone(s.cursor.open)
+	s.cursor.consumedMarkers = maps.Clone(s.cursor.consumedMarkers)
 	s.paragraphs = slices.Clone(s.paragraphs)
 	s.containers = slices.Clone(s.containers)
 	return s
 }
 
 type fitRun struct {
-	ctx    context.Context
-	fitter *StructuralFitter
-	req    FitRequest
-	stop   int
-	yield  func(FitAlternative) bool
-	steps  uint64
-	status FitEnumeration
-	err    error
-	used   UsedValuesTable
+	ctx     context.Context
+	fitter  *StructuralFitter
+	req     FitRequest
+	stop    int
+	yield   func(FitAlternative) bool
+	steps   uint64
+	status  FitEnumeration
+	err     error
+	used    UsedValuesTable
+	metrics *markerMetrics
 }
 
 func (r *fitRun) fail(box BoxID, err error) {
@@ -183,7 +187,17 @@ func (r *fitRun) explore(base fitState, offer bool) {
 			Group: op.box, Owner: op.owner, From: s.cursor.point, To: choice.End,
 			Complete: choice.Complete, Extent: choice.Extent, Output: choice.Output,
 			allowsMarginCollapse: choice.AllowsMarginCollapse, atomics: choice.accepted,
+			firstLine: choice.FirstLine, markers: choice.inside, placements: choice.Markers, outside: choice.outside,
 		})
+		if next.cursor.consumedMarkers == nil {
+			next.cursor.consumedMarkers = map[BoxID]bool{}
+		}
+		for _, m := range choice.inside {
+			next.cursor.consumedMarkers[m.Marker.ID] = true
+		}
+		for _, m := range choice.outside {
+			next.cursor.consumedMarkers[m.occurrence.ID] = true
+		}
 		next.progress = true // completing an empty group is structural progress
 		if !choice.Complete {
 			next.cursor.point, next.cursor.checkpoint = choice.End, choice.Checkpoint
@@ -238,7 +252,16 @@ func (r *fitRun) paragraphs(s fitState, op fitOp) []fitChoice {
 	req := ParagraphFitRequest{Root: r.fitter.program.root, Group: op.box, Owner: op.owner,
 		Width: used[op.owner].ContentWidth, Height: r.req.Height, Complete: r.req.Complete, From: s.cursor.point, Checkpoint: checkpoint,
 		Used: usedValuesView{used}, Atomics: atomicFitInputs(items, s.cursor.locked)}
-	return r.enumerateParagraph(req, items, s.cursor.locked)
+	outside, err := r.paragraphMarkers(&req, s.cursor.consumedMarkers)
+	if err != nil {
+		r.fail(op.box, err)
+		return nil
+	}
+	choices := r.enumerateParagraph(req, items, s.cursor.locked)
+	for i := range choices {
+		choices[i].outside = slices.Clone(outside)
+	}
+	return choices
 }
 
 // Collect all choices before traversal so provider order cannot truncate shorter
@@ -246,7 +269,9 @@ func (r *fitRun) paragraphs(s fitState, op fitOp) []fitChoice {
 func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic, locked []*fitAtomic) []fitChoice {
 	var choices []fitChoice
 	refused := false
-	status, err := r.fitter.paragraphs.EnumerateParagraph(r.ctx, req, func(a ParagraphAlternative) bool {
+	borrowed := req
+	borrowed.Markers, borrowed.ConsumedMarkers = slices.Clone(req.Markers), slices.Clone(req.ConsumedMarkers)
+	status, err := r.fitter.paragraphs.EnumerateParagraph(r.ctx, borrowed, func(a ParagraphAlternative) bool {
 		if refused {
 			r.fail(req.Group, fmt.Errorf("%w: callback continued after false yield", ErrFitProtocol))
 			return false
@@ -257,13 +282,17 @@ func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic,
 			}
 			if !finite(a.Extent.W) || !finite(a.Extent.H) || a.Extent.W < 0 || a.Extent.H < 0 ||
 				a.End.Compare(req.From) < 0 || (!a.Complete && a.End.Compare(req.From) == 0) ||
-				a.Complete != nilFitValue(a.Checkpoint) || nilFitValue(a.Output) ||
+				a.Complete != nilInterfaceValue(a.Checkpoint) || nilInterfaceValue(a.Output) ||
 				a.AllowsMarginCollapse && (a.Extent.H != 0 || len(a.Atomics) != 0) {
 				r.fail(req.Group, fmt.Errorf("%w: invalid extent, progress, collapse or payload association", ErrFitProtocol))
 				return false
 			}
 			choice, err := freezeFitChoice(a, req.Owner, items, locked)
 			if err != nil {
+				r.fail(req.Group, err)
+				return false
+			}
+			if err := freezeFitMarkers(req, &choice); err != nil {
 				r.fail(req.Group, err)
 				return false
 			}

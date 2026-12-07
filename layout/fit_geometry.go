@@ -31,6 +31,9 @@ func cloneFitParagraphs(input []ParagraphFragment) []ParagraphFragment {
 	for i := range out {
 		out[i].Output = out[i].Output.Clone()
 		out[i].atomics = slices.Clone(out[i].atomics)
+		out[i].markers = slices.Clone(out[i].markers)
+		out[i].placements = slices.Clone(out[i].placements)
+		out[i].outside = slices.Clone(out[i].outside)
 	}
 	return out
 }
@@ -44,11 +47,11 @@ func (p fitReplay) LayoutInline(req InlineRequest) (InlineResult, error) {
 	if !ok {
 		return InlineResult{}, fmt.Errorf("%w: missing selected paragraph", ErrFitProtocol)
 	}
-	return InlineResult{Extent: a.Extent, AllowsMarginCollapse: a.allowsMarginCollapse}, nil
+	return InlineResult{Extent: a.Extent, FirstLine: a.firstLine, AllowsMarginCollapse: a.allowsMarginCollapse}, nil
 }
 
 func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
-	result := &fitResult{fragments: slices.Clone(s.paragraphs), containers: slices.Clone(s.containers), used: UsedValuesTable{}, geometry: LayoutGeometryTable{}}
+	result := &fitResult{fragments: slices.Clone(s.paragraphs), containers: slices.Clone(s.containers), used: UsedValuesTable{}, geometry: LayoutGeometryTable{}, markers: MarkerGeometryTable{}}
 	if !s.progress {
 		return result, true, nil
 	}
@@ -69,6 +72,9 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 		}
 		copy := *n
 		copy.Children = nil
+		style := styleOrDefault(n.Style)
+		style.List = nil
+		copy.Style, copy.Marker = &style, nil
 		u := r.used[n.BoxID]
 		if block {
 			if !c.First {
@@ -87,11 +93,10 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 		return &copy
 	}
 	root := prune(r.fitter.program.tree)
-	laid, err := FlowLayout(root, result.used, paragraphs, nil, LayoutContext{}, LayoutOptions{})
-	if err != nil {
+	markers := replayMarkerPass(s.paragraphs)
+	if _, err := layoutBlockContainer(root, result.used, result.geometry, paragraphs, nil, true, markers); err != nil {
 		return nil, false, fmt.Errorf("%w: fragment layout: %w", ErrInvalidFit, err)
 	}
-	result.geometry = laid.Geometry
 	g := result.geometry[root.BoxID]
 	u := result.used[root.BoxID]
 	g.Frame.X += u.Margin.Left
@@ -99,6 +104,14 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 	g.Content.X += u.Margin.Left
 	g.Content.Y += u.Margin.Top
 	result.geometry[root.BoxID] = g
+	var err error
+	result.markers, err = markers.geometry(result.used, result.geometry)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, paragraph := range result.fragments {
+		maps.Copy(result.markers, frozenInsideGeometry(paragraph))
+	}
 	for i := range result.containers {
 		c := &result.containers[i]
 		u := result.used[c.Box]
@@ -108,6 +121,7 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 		for _, a := range p.atomics {
 			maps.Copy(result.used, a.interior.used)
 			maps.Copy(result.geometry, a.interior.geometry)
+			maps.Copy(result.markers, a.interior.markers)
 			if err := placeAtomics([]AtomicPlacement{a.placement}, map[BoxID]RealizedAtomic{a.Item().BoxID: a.Item()}, a.owner, result.geometry); err != nil {
 				return nil, false, fmt.Errorf("%w: %w", ErrFitProtocol, err)
 			}
@@ -153,6 +167,18 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 			}
 		}
 	}
+	for _, marker := range result.markers {
+		if err := validateMarkerGeometry(marker, result.geometry); err != nil {
+			return nil, false, err
+		}
+		x, y := fitContentOrigin(marker.RelativeTo, result.geometry)
+		rect := marker.Rect
+		rect.X += x
+		rect.Y += y
+		if err := include(rect); err != nil {
+			return nil, false, err
+		}
+	}
 	if !finite(w) || !finite(h) {
 		return nil, false, fmt.Errorf("%w: fragment extent overflow", ErrInvalidFit)
 	}
@@ -161,6 +187,15 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 		// The envelope exists only for ordinary used-value/flow replay. Source
 		// paragraph ownership is retained, but its coordinate origin is now the
 		// receiver. Atomic roots must not refer to an unpublished geometry entry.
+		ox, oy := fitContentOrigin(owner, result.geometry)
+		for id, marker := range result.markers {
+			if marker.RelativeTo == owner {
+				marker.RelativeTo = 0
+				marker.Rect.X += ox
+				marker.Rect.Y += oy
+				result.markers[id] = marker
+			}
+		}
 		delete(result.geometry, owner)
 		delete(result.used, owner)
 		result.containers = nil

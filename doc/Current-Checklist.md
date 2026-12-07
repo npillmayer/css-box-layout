@@ -15,7 +15,8 @@ This is a planning artifact, not the algorithm contract.
 - [x] BOX-LIST-01: markerless static block-flow items, validation and snapshot/control regressions.
 - [x] BOX-LIST-02: outside marker identities, metrics and whole-tree geometry.
 - [x] BOX-LIST-03: inside generated leaves, paragraph metrics/placements and intrinsics.
-- [ ] BOX-LIST-04/05: visible-marker fitting and final audit; see
+- [x] BOX-LIST-04: visible-marker fitting, exact consumption, scopes and replay.
+- [x] BOX-LIST-05: consistency audit, public examples and release checks; see
   [the implementation gates](#unordered-list-checklist).
 
 ## Established requirements
@@ -426,7 +427,8 @@ Scope and accepted policies live in the
 [roadmap](Exec-Roadmap.md#unordered-list-plan). Initial profile: static block-flow
 items, LTR, `none`/`disc`/`circle`/`square`, outside/inside. BOX-LIST-00 is
 complete as a contract/fixture stage; BOX-LIST-01 implements markerless items.
-BOX-LIST-02/03 implement outside/inside whole-tree layout; BOX-LIST-04/05 are open. CSS
+BOX-LIST-02/03 implement outside/inside whole-tree layout; BOX-LIST-04 adds
+fitting and scopes. BOX-LIST-05 completes the audit and examples. CSS
 parsing/cascade/defaults, sibling adapters and actual painting are not deliverables here.
 
 ### BOX-LIST-00 — contract and numeric fixtures — complete 2026-12-07
@@ -442,7 +444,7 @@ parsing/cascade/defaults, sibling adapters and actual painting are not deliverab
   normalization, and pending/consumed marker facts for paragraph alternatives.
 - [x] Pin paragraph-scope exclusion of outside owner decoration and receiver
   overflow rules in the [contract](CSS-Algo-Overview.md#unordered-list-contract)
-  and [future signatures](Pass-Signatures.md#list-contract-signatures).
+  and [typed signatures](Pass-Signatures.md#list-contract-signatures).
 
 Evidence: [fixture data and fake-service rules](../layout/testdata/lists/README.md).
 BOX-LIST-00 added numeric acceptance oracles for subsequent implementation,
@@ -483,14 +485,14 @@ Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
   large/zero markers and source-font changes. Content width/intrinsic width must
   match markerless controls; physical overflow remains observable.
 - [x] Verify missing service, nonfinite/invalid metrics, late errors, resize and
-  unchanged old results. Reject visible-marker fitting until BOX-LIST-04.
+  unchanged old results. Initial fitting rejection is superseded by BOX-LIST-04.
 
 Evidence: `TestOutsideMarkerContractFixtures` executes all eight stored outside
 oracles. `marker_test.go` and `marker_lifecycle_test.go` additionally cover
 source/provenance isolation, shared identity validation, nested targets, signed
 collapsed offsets, zero/fallback collapse, width controls, resize/source fonts,
 auto atomic interiors in flow/fixed forests, callback/protocol/arithmetic errors,
-immutable earlier results and fitting rejection. BOX-LIST-02 deferred inside APIs
+immutable earlier results. BOX-LIST-02 deferred inside APIs
 to BOX-LIST-03 and fitting to BOX-LIST-04; outside-only measurement needs no service.
 Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
 `go build ./...` and `go vet ./...` pass.
@@ -513,39 +515,72 @@ cases; `TestInsideMarkerBeforeBlockFixture` executes the block-first oracle.
 normalization, source/provenance isolation, malformed trees and placement errors.
 `marker_inside_lifecycle_test.go` covers shared metric caches through auto atomics
 and fixed roots, nested/mixed positions, source fonts, width-only shortcuts,
-transactional failures and continued rejection of visible-marker fitting.
+transactional failures.
 `MeasureIntrinsic` now takes an explicit fourth MarkerMeasurer argument; all
-in-module callers are migrated. Fitting service/consumption APIs await BOX-LIST-04.
+in-module callers are migrated. BOX-LIST-04 supplies fitting service/consumption APIs.
 Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
 `go build ./...` and `go vet ./...` pass.
 
-### BOX-LIST-04 — fitting, continuation and replay
+### BOX-LIST-04 — fitting, continuation and replay — implemented 2026-12-07
 
-- [ ] Snapshot marker metadata and exact pending/consumed state; freeze copied
+- [x] Snapshot marker metadata and exact pending/consumed state; freeze copied
   anchors/placements on receipt. Replay without additional external callbacks.
-- [ ] Across every supported cut, conserve each marker exactly once. Cover cuts
+- [x] Across every supported cut, conserve each marker exactly once. Cover cuts
   before/after the anchor, multiline/empty/block-first items, nested lists,
   changed-width retries, complete mode, zero-height progress and shorter choices.
-- [ ] Preserve marker geometry in consumed atomic interiors; remeasure pending
+- [x] Preserve marker geometry in consumed atomic interiors; remeasure pending
   occurrences only. Exact suffix measurement excludes consumed inside markers.
-- [ ] Test `BlockChild`, `ParagraphChild` and `NewParagraphContinuation` ownership,
+- [x] Test `BlockChild`, `ParagraphChild` and `NewParagraphContinuation` ownership,
   including exclusion of outside decoration from an independent paragraph scope.
-- [ ] Include marker rectangles in receiver fit checks; verify left overflow,
+- [x] Include marker rectangles in receiver fit checks; verify left overflow,
   vertical overhang, `DeferVerticalBounds`, `Complete`, and late fit failures.
   Rejected/aborted choices must not consume markers or mutate retained results.
 
-### BOX-LIST-05 — consistency and release gate
+Evidence: `layout/fit_marker_test.go` and its deterministic fake provider in
+`fit_marker_service_test.go` execute all fit-trace and receiver-bound oracles.
+Tests conserve markers across every offered cut in nested/empty/block-first
+items, validate marker-only Step progress and suffix widths, and exercise
+pending/consumed block and paragraph scopes. Source-font and descriptor snapshots,
+borrowed input/output isolation, pending atomic remeasurement, locked interiors,
+protocol errors, aborts and late failures preserve prior results.
+`NewStructuralFitterFrom` now takes StructuralFitOptions; in-module callers are
+migrated. Marker tables remain separate from Geometry/UsedValues, with copied
+inspection and explicit coordinate parents.
+Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
+`go build ./...` and `go vet ./...` pass.
 
-- [ ] Audit validators, provenance, source occurrences, ID collisions, group
+### BOX-LIST-05 — consistency and release gate — complete 2026-12-07
+
+- [x] Audit validators, provenance, source occurrences, ID collisions, group
   enumeration, fixed-container interiors and independent/concurrent invocations.
   Generated markers expose no fake source byte range or resumable source cut.
-- [ ] Add external-package examples using deterministic fake marker/paragraph
+- [x] Add external-package examples using deterministic fake marker/paragraph
   services. Distinguish proven core geometry from downstream rendering work.
-- [ ] Update existing contract, signatures, tree types, layout README and these
+- [x] Update existing contract, signatures, tree types, layout README and these
   status entries together; remove only deferrals actually completed.
-- [ ] Run `go test ./... -count=1`, `go test -race ./... -count=1`,
+- [x] Run `go test ./... -count=1`, `go test -race ./... -count=1`,
   `go build ./...` and `go vet ./...` with local dependency wiring. Existing
   non-list, margin-collapse, atomic, fixed and fragment controls must still pass.
+
+Evidence: `layout/list_audit_test.go` verifies build-local marker/box uniqueness,
+fixed-forest collision rejection before callbacks, group/atomic separation,
+source-zero and text-range preservation, and agreement between provenance and
+fitting cuts. It exercises concurrent flow, intrinsic, fixed and fitting calls
+with shared read-only input and services, checking fresh metric caches and
+unchanged retained results. Existing malformed-marker suites now also cover
+fitter construction and independent paragraph scopes. Prior fixed/atomic,
+normalization, markerless, margin and fitting controls remain in the full suite.
+
+The audit found and fixed inconsistent typed-nil marker services: the shared
+metric-cache constructor now treats them as missing in every entry path, matching
+fitting. `layout/list_example_test.go` adds executable external-package examples
+for none/outside/inside geometry and marker-only fitting/resumption. Documentation
+and stage status now describe the implemented bounded profile; parsing, shaping,
+painting, images/counters/custom markers and other unsupported profiles remain
+external or future work.
+
+Validation: `go test ./... -count=1`, `go test -race ./... -count=1`,
+`go build ./...` and `go vet ./...` pass. No sibling modules were changed.
 
 ## Validation checklist
 

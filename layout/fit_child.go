@@ -1,6 +1,9 @@
 package layout
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // BlockChild projects the exact available part of an immediate normal-flow block
 // child into its own immutable fitting program. Consumed children, nonchildren
@@ -41,12 +44,15 @@ func (c FitContinuation) BlockChild(child BoxID) (FitContinuation, error) {
 		return FitContinuation{}, fitError(child, ErrInvalidFit, "child is unavailable")
 	}
 	font := p.fontSizePx
+	if c.cursor.fontSizePx > 0 {
+		font = c.cursor.fontSizePx
+	}
 	if p.tree.Style.FontSizePx > 0 {
 		font = p.tree.Style.FontSizePx
 	}
 	q := &fitProgram{root: child, fontSizePx: font, tree: node,
 		ops: slices.Clone(p.ops[start:end]), cuts: map[fitEdge]fitCut{},
-		all: map[fitEdge]StructuralBoundary{}, nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{}}
+		all: map[fitEdge]StructuralBoundary{}, nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{}, markerFonts: maps.Clone(p.markerFonts)}
 	var collect func(*LayoutNode)
 	collect = func(n *LayoutNode) {
 		q.nodes[n.BoxID] = n // source snapshots and their styles are immutable
@@ -81,22 +87,39 @@ func (c FitContinuation) BlockChild(child BoxID) (FitContinuation, error) {
 		// Checkpoint payloads and accepted atomics are retained frozen, then
 		// cloned/borrowed under the ordinary enumeration protocol on execution.
 	}
+	q.initMarkers()
+	cursor.consumedMarkers = q.retainedMarkers(c.cursor.consumedMarkers)
+	cursor.fontSizePx = font
 	return FitContinuation{q, cursor}, nil
 }
 
 // NewStructuralFitterFrom binds explicit services to a retained exact program,
 // including block and paragraph scopes, without resnapshotting source or
 // rebuilding a checkpoint from coordinates. The source-font context is retained
-// by that program. No service is called or stored in the continuation.
+// by that continuation. A zero options.FontSizePx inherits that context; a new
+// positive fallback may be supplied only when no positive context was retained.
+// No service is called or stored in the continuation.
 // Subsequent enumeration must pass the intended continuation; zero starts at
 // this program's root. Normal independently constructed fitters remain distinct.
-func NewStructuralFitterFrom(from FitContinuation, paragraphs ParagraphFitter, intrinsic IntrinsicMeasurer) (*StructuralFitter, error) {
-	if !from.Valid() || nilFitValue(paragraphs) {
-		return nil, fitError(0, ErrInvalidFit, "continuation and paragraph service required")
+func NewStructuralFitterFrom(from FitContinuation, paragraphs ParagraphFitter, options StructuralFitOptions) (*StructuralFitter, error) {
+	if !from.Valid() || nilInterfaceValue(paragraphs) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
+		return nil, fitError(0, ErrInvalidFit, "continuation, paragraph service and valid source font required")
 	}
-	if nilFitValue(intrinsic) {
-		intrinsic = nil
+	font := from.program.fontSizePx
+	if from.cursor.fontSizePx > 0 {
+		font = from.cursor.fontSizePx
 	}
-	return &StructuralFitter{program: from.program, paragraphs: paragraphs,
-		options: StructuralFitOptions{Intrinsic: intrinsic, FontSizePx: from.program.fontSizePx}}, nil
+	if font > 0 {
+		if options.FontSizePx != 0 && options.FontSizePx != font {
+			return nil, fitError(0, ErrInvalidFit, "retained source-font context cannot change")
+		}
+		options.FontSizePx = font
+	}
+	if nilInterfaceValue(options.Intrinsic) {
+		options.Intrinsic = nil
+	}
+	if nilInterfaceValue(options.Markers) {
+		options.Markers = nil
+	}
+	return &StructuralFitter{program: from.program, paragraphs: paragraphs, options: options}, nil
 }

@@ -9,12 +9,13 @@ type Edges struct{ Top, Right, Bottom, Left float32 }
 // LayoutNode is structural input. Geometry belongs to result tables, not nodes;
 // callers and adapters must treat a published tree and its styles as immutable.
 type LayoutNode struct {
-	collapsibleText bool             // derived from source text and computed white-space during build
-	Replaced        *ReplacedContent // copied during build; no children or paragraph strut
-	BoxID           BoxID
-	NodeID          NodeID
-	Box             BoxKind
-	FC              FormattingContextKind
+	collapsibleText  bool             // derived from source text and computed white-space during build
+	markerFontSizePx float32          // generated leaf's source font before anonymous normalization
+	Replaced         *ReplacedContent // copied during build; no children or paragraph strut
+	BoxID            BoxID
+	NodeID           NodeID
+	Box              BoxKind
+	FC               FormattingContextKind
 	// EstablishesBFC records an independent internal block formatting context.
 	// An in-flow flow-root's own margins still participate in outer flow;
 	// fixed roots do not participate there. The supplied root is separately contained.

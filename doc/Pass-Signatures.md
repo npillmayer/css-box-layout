@@ -1,18 +1,19 @@
 # Pass Boundaries and Signatures
 
-Reviewed against `layout/` on 2026-11-02. Except for the explicitly labelled
-future fitting contracts, signatures below describe the current Go API;
+Reviewed against `layout/` on 2026-11-02; list/fitting contracts updated
+2026-12-07. Signatures below describe the current Go API;
 they are not a claim that implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="list-contract-signatures"></a>
-## List contracts — BOX-LIST-01/02/03 implemented
+## List contracts — BOX-LIST-00 through BOX-LIST-05 complete
 
 Static non-replaced block-flow items support None (both positions) and
-Disc/Circle/Square (Inside or Outside). Visible-marker fitting remains future
-work. The [list contract](CSS-Algo-Overview.md#unordered-list-contract)
+Disc/Circle/Square (Inside or Outside), including structural fitting. The [list contract](CSS-Algo-Overview.md#unordered-list-contract)
 defines the bounded policy; parsing, inheritance and painting remain external.
+The [external-package examples](../layout/list_example_test.go) exercise these
+signatures with deterministic metric/paragraph services.
 
 Implemented input and metric types:
 
@@ -99,7 +100,8 @@ AllowsMarginCollapse=false, even for empty/zero-size lines. Outside geometry
 uses the owning item's content origin and final collapsed descendant offsets.
 Services and render payloads never enter retained trees/results. Invalid metrics,
 anchors or coordinate arithmetic fail with `ErrMarkerProtocol`; a missing
-service uses `ErrMarkerServiceRequired`. Missing/nonpositive effective marker
+service, including a typed-nil interface value, uses `ErrMarkerServiceRequired`.
+Missing/nonpositive effective marker
 font context uses `ErrInvalidList`. Callback causes retain item/marker context.
 
 Outside-only width measurement never invokes a marker service or requires a
@@ -107,8 +109,7 @@ marker font. BOX-LIST-03 adds a fourth service argument to MeasureIntrinsic for
 inside measurement (pass nil when unused). The same invocation-local metric
 cache serves auto atomic sizing, fixed sizing and final paragraph layout.
 ResolveFixedGeometry rejects list style on its positioned input. Structural
-fitting still rejects visible markers before callbacks, including anonymous
-paragraph scopes and descendants inside atomics.
+fitting supports visible markers in blocks, paragraph scopes and atomic interiors.
 
 Implemented inside-marker types and measurement signature:
 
@@ -139,16 +140,30 @@ height, including zero-size lines; it can exceed the requested line width.
 Missing, duplicate, foreign, nonfinite or out-of-extent placements fail with
 ErrMarkerProtocol, as does a marker line certifying margin collapse.
 
-### Future fitting additions (BOX-LIST-04)
+### Fitting additions (BOX-LIST-04 implemented)
 
-| Type | Planned fields | Meaning |
+| Type | Fields | Meaning |
 | --- | --- | --- |
 | `InlineMeasureRequest` | `ConsumedMarkers []BoxID` | Separately identified consumed leaves; Markers contains only pending metrics |
 | `ParagraphFitRequest` | `Markers []InlineMarker`, `ConsumedMarkers []BoxID`, `FirstLine FirstLineMinimum` | Pending metrics, consumed IDs and active outside constraint |
 | `ParagraphAlternative` | `Markers []MarkerPlacement`, `FirstLine FirstLineAnchor` | Newly consumed inside prefix and first-line facts |
 
-Add `Markers MarkerMeasurer` to StructuralFitOptions; suffix measurement uses
-that bound service. Rebinding continuations supplies services afresh. All
+`StructuralFitOptions.Markers` supplies the metric service; suffix measurement
+uses that bound service. Rebinding continuations supplies services afresh:
+
+```go
+type StructuralFitOptions struct {
+    Intrinsic IntrinsicMeasurer
+    FontSizePx float32
+    Markers MarkerMeasurer
+}
+func NewStructuralFitterFrom(from FitContinuation, paragraphs ParagraphFitter,
+    options StructuralFitOptions) (*StructuralFitter, error)
+```
+
+A zero options.FontSizePx inherits the retained fallback. A positive fallback
+may be supplied when no positive context was retained; an established context
+cannot change. Source-item fonts survive anonymous paragraph projection. All
 slices/views are call-local read-only inputs; providers copy retained values.
 Zero progress neither consumes a marker nor satisfies an active request.
 
@@ -158,9 +173,10 @@ place a prefix, and complete choices all remaining markers. Consumed IDs are
 copied core facts, not an instruction to reconstruct backend checkpoints.
 Outside consumption is tracked through item/target state, not inside placements.
 
-Add copy-returning `Markers() MarkerGeometryTable` to FitAlternative and
-AtomicFragment. Freeze anchors/placements for geometry replay and preserve
-pending/consumed IDs without synthetic source boundaries. Paragraph-envelope
+`FitAlternative` and `AtomicFragment` provide copy-returning
+`Markers() MarkerGeometryTable` methods. Core freezes anchors/placements for
+geometry replay and preserves pending/consumed IDs without synthetic source
+boundaries. Paragraph-envelope
 removal rebases marker RelativeTo to receiver origin (zero) if its original
 coordinate parent is not published. Independent paragraph scopes exclude outside
 owner decoration; accepted atomic interiors retain their marker geometry.
@@ -420,6 +436,10 @@ type InlineMeasureRequest struct {
     Edges   ResolvedEdgesView
     Atomics IntrinsicAtomicsView
     Markers []InlineMarker
+    From ParagraphPosition
+    Checkpoint FitPayload
+    ConsumedAtomics []BoxID
+    ConsumedMarkers []BoxID
 }
 type IntrinsicMeasurer interface {
     MeasureInline(InlineMeasureRequest) (IntrinsicWidths, error)

@@ -1,5 +1,7 @@
 package layout
 
+import "reflect"
+
 // InlineExtent is the paragraph's overall layout extent in CSS pixels, not ink
 // bounds. H includes paragraph-owned trailing space but excludes owner box edges
 // and margins. W may exceed ContentWidth; it does not resize the containing block.
@@ -115,10 +117,24 @@ type InlineMeasureRequest struct {
 	From            ParagraphPosition
 	Checkpoint      FitPayload
 	ConsumedAtomics []BoxID
+	ConsumedMarkers []BoxID // inside occurrences absent from Group and Markers
 }
 
 // IntrinsicMeasurer measures one group without publishing paragraph results or
 // geometry. Core supplies nested atomic bounds; no layout callbacks are provided.
 type IntrinsicMeasurer interface {
 	MeasureInline(InlineMeasureRequest) (IntrinsicWidths, error)
+}
+
+// An interface containing a typed nil is an absent service or payload.
+func nilInterfaceValue(v any) bool {
+	if v == nil {
+		return true
+	}
+	r := reflect.ValueOf(v)
+	switch r.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface, reflect.Func, reflect.Chan:
+		return r.IsNil()
+	}
+	return false
 }

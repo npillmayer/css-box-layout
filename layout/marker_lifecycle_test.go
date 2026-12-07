@@ -198,8 +198,8 @@ func TestOutsideMarkerFixedAtomicForest(t *testing.T) {
 	if !reflect.DeepEqual(res.Markers, old) {
 		t.Fatal("earlier result changed")
 	}
-	// The same atomic subtree also runs under normal flow; fitting must reject
-	// it before attempting to create any atomic snapshot or continuation.
+	// The same atomic subtree also runs under normal flow and can be snapshotted
+	// for fitting without invoking services.
 	flow := buildGroupFixture(t, newRenderElement(20, blockDisplay, atomic))
 	calls = map[BoxID]int{}
 	flowInline := resultFunc(func(req InlineRequest) (InlineResult, error) {
@@ -214,8 +214,8 @@ func TestOutsideMarkerFixedAtomicForest(t *testing.T) {
 	if got, err := FlowLayout(flow, markerUsed(t, flow, 100, 16), flowInline, measure, LayoutContext{}, LayoutOptions{service}); err != nil || len(got.Markers) != 1 {
 		t.Fatal("flow atomic marker", got, err)
 	}
-	if f, err := NewStructuralFitter(flow, fitTestParagraphs(nil)); f != nil || !errors.Is(err, ErrUnsupportedList) {
-		t.Fatal("atomic bypass of fit rejection", err)
+	if f, err := NewStructuralFitter(flow, fitTestParagraphs(nil)); f == nil || err != nil {
+		t.Fatal("atomic fitting snapshot", err)
 	}
 }
 

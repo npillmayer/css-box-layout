@@ -120,8 +120,8 @@ func TestInsideMarkerNormalizationAndProvenance(t *testing.T) {
 			if !reflect.DeepEqual(root, again) || root.Marker == again.Marker {
 				t.Fatal("unstable IDs or shared build descriptors")
 			}
-			if f, err := NewStructuralFitter(root, fitTestParagraphs(nil)); f != nil || !errors.Is(err, ErrUnsupportedList) {
-				t.Fatal("inside fitter accepted", err)
+			if f, err := NewStructuralFitter(root, fitTestParagraphs(nil)); f == nil || err != nil {
+				t.Fatal("inside fitter snapshot", err)
 			}
 		})
 	}
@@ -176,6 +176,13 @@ func TestInsideMarkerMalformedTrees(t *testing.T) {
 			if got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}, FontSizePx: 16}, measure, service); got != (IntrinsicWidths{}) || !errors.Is(err, ErrInvalidList) {
 				t.Fatal("intrinsic", got, err)
 			}
+			if got, err := NewStructuralFitterWithOptions(root, fitTestParagraphs(nil), StructuralFitOptions{Markers: service}); got != nil || !errors.Is(err, ErrInvalidList) {
+				t.Fatal("fitting accepted malformed marker", got, err)
+			}
+			if got, err := NewParagraphContinuation(root); got.Valid() || !errors.Is(err, ErrInvalidList) {
+				t.Fatal("paragraph scope hid malformed marker", got, err)
+			}
+
 			fixed := buildGroupFixture(t, newRenderElement(10, blockDisplay))
 			fixed.Style.Position = PositionFixed
 			fixed.Children = []*LayoutNode{root}

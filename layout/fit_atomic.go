@@ -30,6 +30,7 @@ type fitAtomic struct {
 	geometry   LayoutGeometryTable
 	used       UsedValuesTable
 	paragraphs []ParagraphFragment
+	markers    MarkerGeometryTable
 }
 
 func (a AtomicFragment) Item() RealizedAtomic {
@@ -74,6 +75,8 @@ type fitChoice struct {
 	ParagraphAlternative
 	accepted []AtomicFragment
 	locked   []*fitAtomic
+	inside   []InlineMarker
+	outside  []fitOutsideMarker
 }
 
 func atomicFitInputs(items, locked []*fitAtomic) []ParagraphAtomic {
@@ -144,16 +147,21 @@ func (r *fitRun) groupAtomics(group BoxID, locked []*fitAtomic, base UsedValuesT
 
 func (r *fitRun) realizeAtomic(id BoxID, base UsedValuesTable) (*fitAtomic, error) {
 	node := r.fitter.program.nodes[id]
-	used, err := finalizeAutoWidths(node, base, r.fitter.options.Intrinsic, nil)
+	used, err := finalizeAutoWidths(node, base, r.fitter.options.Intrinsic, r.metrics)
 	if err != nil {
 		return nil, fmt.Errorf("%w: atomic %d: %w", ErrInvalidFit, id, err)
 	}
-	collector := fitAtomicInline{run: r, used: used, geometry: LayoutGeometryTable{}}
-	_, err = layoutBlockContainer(node, used, collector.geometry, &collector, r.fitter.options.Intrinsic, false, nil)
+	markers := newMarkerPass(node)
+	markers.metrics = r.metrics
+	if err := markers.measure(used, r.fitter.options.Markers); err != nil {
+		return nil, err
+	}
+	collector := fitAtomicInline{run: r, used: used, geometry: LayoutGeometryTable{}, markers: markers}
+	_, err = layoutBlockContainer(node, used, collector.geometry, &collector, r.fitter.options.Intrinsic, false, markers)
 	if err != nil {
 		return nil, fmt.Errorf("%w: atomic %d: %w", ErrInvalidFit, id, err)
 	}
-	return r.snapshotAtomic(id, used, collector.geometry, collector.paragraphs), nil
+	return r.snapshotAtomic(id, used, collector.geometry, collector.paragraphs, markers)
 }
 
 // Core recursively completes inner atomics before invoking this adapter. Thus
@@ -163,15 +171,20 @@ type fitAtomicInline struct {
 	used       UsedValuesTable
 	geometry   LayoutGeometryTable
 	paragraphs []ParagraphFragment
+	markers    *markerPass
 }
 
 func (c *fitAtomicInline) LayoutInline(req InlineRequest) (InlineResult, error) {
 	r := c.run
 	var items []*fitAtomic
 	for _, id := range r.fitter.program.atomics[req.Group.BoxID] {
-		items = append(items, r.snapshotAtomic(id, c.used, c.geometry, c.paragraphs))
+		a, err := r.snapshotAtomic(id, c.used, c.geometry, c.paragraphs, c.markers)
+		if err != nil {
+			return InlineResult{}, err
+		}
+		items = append(items, a)
 	}
-	choices := r.enumerateParagraph(ParagraphFitRequest{Root: r.fitter.program.root, Group: req.Group.BoxID, Owner: req.OwnerID, Width: req.ContentWidth, Complete: true, Used: req.Used, Atomics: atomicFitInputs(items, nil)}, items, nil)
+	choices := r.enumerateParagraph(ParagraphFitRequest{Root: r.fitter.program.root, Group: req.Group.BoxID, Owner: req.OwnerID, Width: req.ContentWidth, Complete: true, Used: req.Used, Atomics: atomicFitInputs(items, nil), Markers: req.Markers, FirstLine: req.FirstLine}, items, nil)
 	if r.status != FitExhausted {
 		// The run already records Stopped or Failed. This internal error only
 		// unwinds FlowLayout; it must not turn voluntary interruption into failure.
@@ -181,15 +194,17 @@ func (c *fitAtomicInline) LayoutInline(req InlineRequest) (InlineResult, error) 
 		return InlineResult{}, fmt.Errorf("%w: atomic interior requires a complete paragraph", ErrFitProtocol)
 	}
 	a := choices[0]
-	c.paragraphs = append(c.paragraphs, ParagraphFragment{Group: req.Group.BoxID, Owner: req.OwnerID, To: a.End, Complete: true, Extent: a.Extent, Output: a.Output, allowsMarginCollapse: a.AllowsMarginCollapse, atomics: a.accepted})
-	return InlineResult{Extent: a.Extent, Atomics: a.Atomics, AllowsMarginCollapse: a.AllowsMarginCollapse}, nil
+	c.paragraphs = append(c.paragraphs, ParagraphFragment{Group: req.Group.BoxID, Owner: req.OwnerID, To: a.End, Complete: true, Extent: a.Extent, Output: a.Output, allowsMarginCollapse: a.AllowsMarginCollapse, atomics: a.accepted, firstLine: a.FirstLine, markers: a.inside, placements: a.Markers})
+	return InlineResult{Extent: a.Extent, Atomics: a.Atomics, Markers: a.Markers, FirstLine: a.FirstLine, AllowsMarginCollapse: a.AllowsMarginCollapse}, nil
 }
 
-func (r *fitRun) snapshotAtomic(id BoxID, used UsedValuesTable, geometry LayoutGeometryTable, paragraphs []ParagraphFragment) *fitAtomic {
+func (r *fitRun) snapshotAtomic(id BoxID, used UsedValuesTable, geometry LayoutGeometryTable, paragraphs []ParagraphFragment, markers *markerPass) (*fitAtomic, error) {
 	a := &fitAtomic{used: UsedValuesTable{}, geometry: LayoutGeometryTable{}}
 	var copyTree func(*LayoutNode)
 	copyTree = func(n *LayoutNode) {
-		a.used[n.BoxID] = used[n.BoxID]
+		if u, ok := used[n.BoxID]; ok {
+			a.used[n.BoxID] = u
+		}
 		if g, ok := geometry[n.BoxID]; ok {
 			a.geometry[n.BoxID] = g
 		}
@@ -211,5 +226,17 @@ func (r *fitRun) snapshotAtomic(id BoxID, used UsedValuesTable, geometry LayoutG
 			a.paragraphs = append(a.paragraphs, p)
 		}
 	}
-	return a
+	subset := *markers
+	subset.items = nil
+	for _, m := range markers.items {
+		if _, ok := a.used[m.occurrence.Item]; ok {
+			subset.items = append(subset.items, m)
+		}
+	}
+	var err error
+	a.markers, err = subset.geometry(a.used, a.geometry)
+	if err != nil {
+		return nil, err
+	}
+	return a, nil
 }

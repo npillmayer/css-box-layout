@@ -21,7 +21,7 @@ func TestFitParagraphScopeWholeAndContinued(t *testing.T) {
 	if err != nil || whole.Info().Next != group || whole.Info().Paragraph != (ParagraphPosition{}) {
 		t.Fatal("whole paragraph", whole.Info(), err)
 	}
-	f, err := NewStructuralFitterFrom(whole, fitTestParagraphs(material), nil)
+	f, err := NewStructuralFitterFrom(whole, fitTestParagraphs(material), StructuralFitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestFitParagraphScopeWholeAndContinued(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cf, _ := NewStructuralFitterFrom(continued, fitTestParagraphs(material), nil)
+	cf, _ := NewStructuralFitterFrom(continued, fitTestParagraphs(material), StructuralFitOptions{})
 	if got := collectFits(t, cf, FitRequest{Width: 20, Height: 1, Continuation: continued})[0]; fitText(got) != "cde" || !got.Complete() {
 		t.Fatal("projected paragraph", fitText(got))
 	}
@@ -101,7 +101,7 @@ func TestFitParagraphScopeAcceptedAtomics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cf, _ := NewStructuralFitterFrom(from, service, nil)
+	cf, _ := NewStructuralFitterFrom(from, service, StructuralFitOptions{})
 	if counts[root.BoxID] != 1 {
 		t.Fatal("extraction called backend")
 	}

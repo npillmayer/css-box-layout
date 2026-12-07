@@ -9,6 +9,7 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - Standalone intrinsic border-box measurement without final layout or geometry.
 - Flow layout entry points (block stacking + inline delegation).
 - Finite-height structural fragments and exact continuation through paragraph callbacks.
+- Resolved none/disc/circle/square list items, outside/inside marker geometry, and exact fragment consumption.
 - Shared types for layout nodes, geometry, and inline extent requests/results.
 
 ## Files (overview)
@@ -105,6 +106,22 @@ also supported as described below. Flex/grid/table/ruby/contents and other
 list-item profiles are outside this subset; adapters reject unsupported projections. `InnerFlow` does not choose
 between inline and block children; normalization still makes that decision.
 
+The bounded unordered-list sequence BOX-LIST-00 through BOX-LIST-05 is complete.
+See the [contract](../doc/CSS-Algo-Overview.md#unordered-list-contract) and
+[release evidence](../doc/Current-Checklist.md#unordered-list-checklist).
+[Runnable public examples](list_example_test.go) demonstrate:
+
+- `ExampleFlowLayout_listMarkers`: none/outside/inside geometry and intrinsic
+  widths, using synthetic 6×6 marker metrics and two 24px words.
+- `ExampleStructuralFitter_insideMarker`: a marker-only prefix with zero source
+  bytes consumed, exact suffix intrinsics, and resumption without a repeated marker.
+
+These examples exercise core layout with deterministic services. Actual HTML/CSS
+projection, font shaping, marker glyphs and painting belong to the consumer.
+Services must be safe for concurrent calls when shared; all core metric caches
+are invocation-local. A missing or typed-nil marker service reports
+`ErrMarkerServiceRequired` only when marker measurement is needed.
+
 ### Markerless list items (BOX-LIST-01)
 
 Supply `Display.ListItem = true` on a non-replaced block-flow element and an
@@ -195,9 +212,8 @@ measurement per invocation, using the source item's effective font. A later
 invocation has a fresh cache. `MeasureIntrinsic` now requires the fourth marker
 service argument; no compatibility overload is retained.
 
-Visible markers remain rejected by structural fitting, including independent
-paragraph scopes and atomic interiors, until BOX-LIST-04. Painting and HTML/CSS
-adaptation remain external.
+Structural fitting supports both positions through `StructuralFitOptions.Markers`
+(BOX-LIST-04). Painting and HTML/CSS adaptation remain external.
 
 `BuildLayoutTree` requires a non-replaced element root with block flow or block
 flow-root display. Nil input or an element with `DisplayNone` returns `(nil, nil)`. Inline,
@@ -554,11 +570,35 @@ scopes. Zero cursor selects the whole program. Blocks retain source widths and
 horizontal decoration, excluding root margins. Detached paragraphs use their
 undecorated envelope. The intrinsic pass skips consumed children and atomics and
 forwards cloned paragraph checkpoint evidence through `InlineMeasureRequest`.
-`ConsumedAtomics` identifies the accepted source-order prefix absent from the
-views. No layout is performed; no input is consumed. Width is a definite
+`ConsumedAtomics` and `ConsumedMarkers` identify the accepted source-order
+prefixes absent from the views. Pending inside markers receive fresh metrics
+from the fitter's bound service; consumed markers contribute no suffix advance. No layout is performed; no input is consumed. Width is a definite
 containing context, not a line measure. Unknown-auto percentage dependencies
 remain errors. Invalid/foreign inputs, cancellation and callback/numeric errors
 return zero widths. The request has no work-budget field.
+
+## Markers in structural fragments (BOX-LIST-04)
+
+Bind visible-marker metrics with `StructuralFitOptions.Markers`. A paragraph
+request supplies pending inside `Markers`, explicit `ConsumedMarkers`, and an
+active `FirstLine` minimum only while an outside target marker is pending.
+Return `ParagraphAlternative.Markers` for exactly the newly consumed source-order
+prefix, in physical placement order. Complete choices consume all remaining
+inside markers. A marker-only partial line advances `End.Step` even when its
+source `Offset` is unchanged. Checkpoints must preserve that exact logical state.
+
+Core consumes an outside marker with the first progressing choice for its target
+line or item-start fallback; opening a container alone consumes nothing. Frozen
+anchors, placements and metrics replay without callbacks. Changed-width resumes
+measure pending occurrences; accepted atomic interiors keep their earlier facts.
+`FitAlternative.Markers()` and `AtomicFragment.Markers()` return copied tables.
+Marker rectangles count in receiver bounds. `DeferVerticalBounds` defers vertical
+rejection only; `Complete` retains finite overflow without claiming receiver fit.
+
+Block scopes retain their marker state. Independent paragraph scopes retain
+inside markers and source-item typography while excluding outside owner/ancestor
+decoration. Removing the private paragraph envelope rebases its marker coordinate
+parent to zero (the receiver). Scope extraction does not consume the parent.
 
 ## Fit a structural fragment and resume
 
@@ -648,7 +688,7 @@ border values. Apply source paint using these fragment facts: continuing
 containers omit top edges, nonlast containers omit bottom edges, and contained
 children retain all edges. The last content and closing edges must fit together.
 Signed and empty-block margins collapse within a fragment, never across frames.
-`Extent()` includes physical box/paragraph bounds and root margin advances.
+`Extent()` includes physical box/paragraph/marker bounds and root margin advances.
 Continuation inspection lists open ancestors, next children and pending edges.
 
 `selected.Continuation().BlockChild(childBoxID)` derives the exact available part
@@ -658,10 +698,13 @@ a later untouched sibling starts at its own beginning. Consumed children and
 nonchildren fail; use `ParagraphChild` for a paragraph group.
 
 Bind the returned checkpoint with
-`NewStructuralFitterFrom(childFrom, paragraphFitter, intrinsicMeasurer)` and pass
+`NewStructuralFitterFrom(childFrom, paragraphFitter, structuralFitOptions)` and pass
 `childFrom` in the subsequent `FitRequest`. Passing zero instead starts that
 program at its beginning. Binding retains the program's source-font context and
-calls no services. Independently constructed fitters still reject foreign
+calls no services. Supply intrinsic and marker services in the options again.
+A zero FontSizePx inherits the retained fallback; a new positive fallback is
+accepted only when no positive context was retained. Independently constructed
+fitters still reject foreign
 continuations; this constructor explicitly binds the retained exact program.
 
 The child program ends at its own closing operation, excluding ancestor exits
@@ -695,7 +738,7 @@ For intermediate composition of independently rooted fragments, set
 vertical margins that can change when adjoining sibling margins collapse.
 Horizontal checks and the paragraph height ceiling still apply. Such candidates
 are not certified to fit: compose their frozen interiors in source order and
-check every final physical box/paragraph and the total allocated extent against
+check every final physical box/paragraph/marker and the total allocated extent against
 the receiver. Keep each root's interior contained while letting outer margins
 adjoin through `FlowLayout`. The default request enforces complete bounds.
 

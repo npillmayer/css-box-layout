@@ -141,13 +141,13 @@ func TestInsideMarkerAutoAtomicAndFixedLifecycle(t *testing.T) {
 			t.Fatal("input/earlier output mutated")
 		}
 		if !fixed {
-			if f, err := NewStructuralFitter(root, fitTestParagraphs(nil)); f != nil || !errors.Is(err, ErrUnsupportedList) {
-				t.Fatal("atomic interior bypassed fitting rejection", err)
+			if f, err := NewStructuralFitter(root, fitTestParagraphs(nil)); f == nil || err != nil {
+				t.Fatal("atomic interior snapshot", err)
 			}
 		}
 		// Extracting the generated paragraph must not make its marker disappear.
-		if c, err := NewParagraphContinuation(nodes[1].Children[0]); c.Valid() || !errors.Is(err, ErrUnsupportedList) {
-			t.Fatal("anonymous paragraph bypassed fitting rejection", err)
+		if c, err := NewParagraphContinuation(nodes[1].Children[0]); !c.Valid() || err != nil {
+			t.Fatal("anonymous inside paragraph snapshot", err)
 		}
 	}
 }

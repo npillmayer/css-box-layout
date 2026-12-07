@@ -5,7 +5,15 @@ import "fmt"
 // Own the structure as well as the styles: continuations must survive edits to
 // the caller's input. Atomic interiors get provenance, but no resumable cuts.
 func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, error) {
-	p := &fitProgram{root: root.BoxID, fontSizePx: fallbackFont, cuts: map[fitEdge]fitCut{}, all: map[fitEdge]StructuralBoundary{}, nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{}}
+	return snapshotFitProgramWithDetached(root, fallbackFont, nil)
+}
+
+func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, detached *MarkerOccurrence) (*fitProgram, error) {
+	if err := validateMarkerTreesWithDetached(detached, root); err != nil {
+		return nil, &FitError{root.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+	}
+	descriptors := map[*MarkerOccurrence]*MarkerOccurrence{}
+	p := &fitProgram{root: root.BoxID, fontSizePx: fallbackFont, cuts: map[fitEdge]fitCut{}, all: map[fitEdge]StructuralBoundary{}, nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{}, markerFonts: map[BoxID]float32{}}
 	var order uint64
 	var walk func(*LayoutNode, BoxID, BoxID, bool, float32) (*LayoutNode, error)
 	walk = func(src *LayoutNode, owner, group BoxID, interior bool, font float32) (*LayoutNode, error) {
@@ -13,7 +21,7 @@ func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, er
 			return nil, fitError(0, ErrInvalidFit, "nil, duplicate or zero box identity")
 		}
 		n := *src
-		if err := validateFitListNode(src); err != nil {
+		if err := validateListNode(src); err != nil {
 			return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
 		}
 		style := styleOrDefault(src.Style)
@@ -31,11 +39,30 @@ func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, er
 		}
 		style = cloneComputedStyle(style)
 		n.Style, n.Children = &style, nil
+		if src.Marker != nil {
+			if descriptors[src.Marker] == nil {
+				m := *src.Marker
+				descriptors[src.Marker] = &m
+			}
+			n.Marker = descriptors[src.Marker]
+			if src.Box != BoxMarker {
+				p.markerFonts[src.BoxID] = font
+			}
+		}
 		if src.Replaced != nil {
 			value := *src.Replaced
 			n.Replaced = &value
 		}
 		p.nodes[n.BoxID] = &n
+		if n.Box == BoxMarker {
+			n.Style = nil
+			if _, ok := p.markerFonts[n.Marker.Item]; !ok {
+				// An anonymous wrapper is not the source item. Zero preserves
+				// its need for explicit fallback context when bound independently.
+				p.markerFonts[n.Marker.Item] = n.markerFontSizePx
+			}
+			return &n, nil // generated leaves have no public source boundaries
+		}
 		block, atomic := IsBlockLevel(n.Box), n.Box == BoxInlineBlock
 		if atomic {
 			p.atomics[group] = append(p.atomics[group], n.BoxID)
@@ -120,5 +147,6 @@ func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, er
 			p.cuts[key] = cut
 		}
 	}
+	p.initMarkers()
 	return p, nil
 }

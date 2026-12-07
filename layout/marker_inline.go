@@ -27,6 +27,9 @@ type markerMetrics struct {
 }
 
 func newMarkerMetrics(service MarkerMeasurer) *markerMetrics {
+	if nilInterfaceValue(service) {
+		service = nil
+	}
 	return &markerMetrics{service: service, values: map[BoxID]MarkerMetrics{}, fonts: map[BoxID]float32{}}
 }
 

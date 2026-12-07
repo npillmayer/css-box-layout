@@ -18,7 +18,7 @@ type IntrinsicRequest struct {
 // Consumed children and atomics contribute nothing. Unresolved percentage
 // dependencies remain errors. The service and its borrowed views are call-local.
 func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRequest, measure IntrinsicMeasurer) (IntrinsicWidths, error) {
-	if f == nil || f.program == nil || ctx == nil || nilFitValue(measure) || !finite(req.Width) || req.Width < 0 {
+	if f == nil || f.program == nil || ctx == nil || nilInterfaceValue(measure) || !finite(req.Width) || req.Width < 0 {
 		return IntrinsicWidths{}, fitError(0, ErrInvalidFit, "fitter, context, measurer and finite nonnegative width required")
 	}
 	p := f.program
@@ -31,6 +31,9 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 			return IntrinsicWidths{}, fitError(p.root, ErrInvalidFit, "foreign measurement continuation")
 		}
 		c = req.Continuation.cursor
+		if c.fontSizePx > 0 && c.fontSizePx != f.options.FontSizePx {
+			return IntrinsicWidths{}, fitError(p.root, ErrInvalidFit, "retained source-font context cannot change")
+		}
 	}
 	if c.index == len(p.ops) {
 		return IntrinsicWidths{}, nil
@@ -56,7 +59,7 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if consumed[n.BoxID] {
+		if consumed[n.BoxID] || n.Box == BoxMarker && c.consumedMarkers[n.BoxID] {
 			return nil, nil
 		}
 		if n.Box == BoxInlineBlock {
@@ -93,16 +96,31 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 	scoped := scopeIntrinsicMeasurer{inner: measure, point: c.point, checkpoint: c.checkpoint, consumed: consumedIDs}
 	if p.ops[c.index].kind == fitGroup {
 		scoped.group = p.ops[c.index].box
+		for _, id := range p.markerOrder {
+			m := p.markers[id]
+			if m.group == scoped.group && m.occurrence.Position == ListPositionInside && c.consumedMarkers[id] {
+				scoped.consumedMarkers = append(scoped.consumedMarkers, id)
+			}
+		}
 	}
-	return measureIntrinsic(ctx, root, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: p.fontSizePx}, scoped, nil)
+	if root == nil {
+		return IntrinsicWidths{}, nil
+	}
+	pass := intrinsicPass{call: ctx, measure: scoped, markers: f.markerMetrics(), bounds: map[BoxID]IntrinsicWidths{}}
+	w, _, err := pass.border(root, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: f.options.FontSizePx})
+	if err != nil {
+		return IntrinsicWidths{}, err
+	}
+	return w, nil
 }
 
 type scopeIntrinsicMeasurer struct {
-	inner      IntrinsicMeasurer
-	group      BoxID
-	point      ParagraphPosition
-	checkpoint FitPayload
-	consumed   []BoxID
+	inner           IntrinsicMeasurer
+	group           BoxID
+	point           ParagraphPosition
+	checkpoint      FitPayload
+	consumed        []BoxID
+	consumedMarkers []BoxID
 }
 
 func (m scopeIntrinsicMeasurer) MeasureInline(req InlineMeasureRequest) (IntrinsicWidths, error) {
@@ -114,6 +132,7 @@ func (m scopeIntrinsicMeasurer) MeasureInline(req InlineMeasureRequest) (Intrins
 		}
 		req.From = m.point
 		req.ConsumedAtomics = slices.Clone(m.consumed)
+		req.ConsumedMarkers = slices.Clone(m.consumedMarkers)
 	}
 	return m.inner.MeasureInline(req)
 }

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"slices"
 )
 
@@ -53,7 +52,10 @@ type ParagraphFitRequest struct {
 	// either view in a checkpoint or output; copy required value data instead.
 	Used UsedValuesView
 	// Source ordered, including locked occurrences from an accepted prefix.
-	Atomics []ParagraphAtomic
+	Atomics         []ParagraphAtomic
+	Markers         []InlineMarker // pending inside occurrences, in source order
+	ConsumedMarkers []BoxID        // already consumed inside occurrences in this group
+	FirstLine       FirstLineMinimum
 }
 
 // ParagraphAlternative associates a legal prefix with exactly its checkpoint
@@ -66,7 +68,9 @@ type ParagraphAlternative struct {
 	Checkpoint, Output FitPayload
 	// Only newly consumed occurrences, in physical placement order. Their IDs
 	// must select a source-order prefix of the remaining atomic occurrences.
-	Atomics []AtomicPlacement
+	Atomics   []AtomicPlacement
+	Markers   []MarkerPlacement // newly consumed source-order prefix, in physical order
+	FirstLine FirstLineAnchor
 	// Certifies this selected prefix has no separating line boxes or atomics.
 	// Zero height alone does not establish collapse permission.
 	AllowsMarginCollapse bool
@@ -128,13 +132,16 @@ type fitProgram struct {
 	// structure, excluded from published geometry and container occurrences.
 	paragraphOwner BoxID
 	// Source-font context survives projection into a child subtree.
-	fontSizePx float32
-	ops        []fitOp
-	cuts       map[fitEdge]fitCut
-	all        map[fitEdge]StructuralBoundary
-	tree       *LayoutNode
-	nodes      map[BoxID]*LayoutNode
-	atomics    map[BoxID][]BoxID
+	fontSizePx  float32
+	ops         []fitOp
+	cuts        map[fitEdge]fitCut
+	all         map[fitEdge]StructuralBoundary
+	tree        *LayoutNode
+	nodes       map[BoxID]*LayoutNode
+	atomics     map[BoxID][]BoxID
+	markers     map[BoxID]fitMarker
+	markerFonts map[BoxID]float32 // source item, including items outside a paragraph envelope
+	markerOrder []BoxID
 }
 
 func (p *fitProgram) start() fitCursor {
@@ -145,7 +152,7 @@ func (p *fitProgram) start() fitCursor {
 }
 
 // StructuralFitter binds one immutable structural snapshot to one paragraph
-// service. Concurrent calls require concurrency-safe paragraph and intrinsic services;
+// service. Concurrent calls require concurrency-safe execution services;
 // all core traversal scratch is local to Enumerate.
 type StructuralFitter struct {
 	program    *fitProgram
@@ -153,28 +160,32 @@ type StructuralFitter struct {
 	options    StructuralFitOptions
 }
 
-// StructuralFitOptions supplies intrinsic measurement for auto-width atomics
-// and a fallback source font size for em lengths. Neither service enters results.
+// StructuralFitOptions supplies intrinsic measurement for auto-width atomics,
+// visible-marker metrics and a source-font fallback. Services never enter results.
 type StructuralFitOptions struct {
 	Intrinsic  IntrinsicMeasurer
 	FontSizePx float32
+	Markers    MarkerMeasurer
 }
 
 // NewStructuralFitter snapshots normalized static flow. It supports resolved
 // CSS widths/edges, margin collapse and indivisible inline atomics. Use
-// NewStructuralFitterWithOptions when auto atomics need intrinsic measurement.
+// NewStructuralFitterWithOptions for auto-atomic intrinsics or visible markers.
 func NewStructuralFitter(root *LayoutNode, paragraphs ParagraphFitter) (*StructuralFitter, error) {
 	return NewStructuralFitterWithOptions(root, paragraphs, StructuralFitOptions{})
 }
 
-// NewStructuralFitterWithOptions also supplies optional intrinsic measurement
-// and a source-font fallback. Em lengths need a positive effective font.
+// NewStructuralFitterWithOptions supplies optional intrinsic/marker measurement
+// and a source-font fallback. Em lengths and visible markers need a positive font.
 func NewStructuralFitterWithOptions(root *LayoutNode, paragraphs ParagraphFitter, options StructuralFitOptions) (*StructuralFitter, error) {
-	if root == nil || !IsBlockLevel(root.Box) || nilFitValue(paragraphs) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
+	if root == nil || !IsBlockLevel(root.Box) || nilInterfaceValue(paragraphs) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
 		return nil, fitError(0, ErrInvalidFit, "block root, paragraph service and valid font size required")
 	}
-	if nilFitValue(options.Intrinsic) {
+	if nilInterfaceValue(options.Intrinsic) {
 		options.Intrinsic = nil
+	}
+	if nilInterfaceValue(options.Markers) {
+		options.Markers = nil
 	}
 	p, err := snapshotFitProgram(root, options.FontSizePx)
 	if err != nil {
@@ -214,11 +225,13 @@ type OpenContainer struct {
 	OpeningPending, ClosingPending bool
 }
 type fitCursor struct {
-	index      int
-	point      ParagraphPosition
-	checkpoint FitPayload
-	open       []OpenContainer
-	locked     []*fitAtomic
+	index           int
+	point           ParagraphPosition
+	checkpoint      FitPayload
+	open            []OpenContainer
+	locked          []*fitAtomic
+	consumedMarkers map[BoxID]bool
+	fontSizePx      float32 // retains a fallback supplied when binding a paragraph scope
 }
 
 // FitContinuation is opaque resumption authority for one immutable program. Zero
@@ -314,6 +327,10 @@ type ParagraphFragment struct {
 	Output               FitPayload
 	allowsMarginCollapse bool
 	atomics              []AtomicFragment
+	firstLine            FirstLineAnchor
+	markers              []InlineMarker // newly consumed metrics, frozen for replay
+	placements           []MarkerPlacement
+	outside              []fitOutsideMarker
 }
 
 // ContainerFragment records whether a consumed container has its opening and
@@ -333,6 +350,7 @@ type fitResult struct {
 	progress, stop bool
 	geometry       LayoutGeometryTable
 	used           UsedValuesTable
+	markers        MarkerGeometryTable
 }
 
 // FitAlternative is an immutable structural fragment and its exact remainder.
@@ -374,23 +392,12 @@ func (a FitAlternative) Paragraphs() []ParagraphFragment {
 	}
 	return cloneFitParagraphs(a.result.fragments)
 }
-func nilFitValue(v any) bool {
-	if v == nil {
-		return true
-	}
-	r := reflect.ValueOf(v)
-	switch r.Kind() {
-	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface, reflect.Func, reflect.Chan:
-		return r.IsNil()
-	}
-	return false
-}
 func cloneFitPayload(v FitPayload) (FitPayload, error) {
-	if nilFitValue(v) {
+	if nilInterfaceValue(v) {
 		return nil, nil
 	}
 	copy := v.Clone()
-	if nilFitValue(copy) {
+	if nilInterfaceValue(copy) {
 		return nil, fitError(0, ErrFitProtocol, "payload Clone returned nil")
 	}
 	return copy, nil

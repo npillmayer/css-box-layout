@@ -26,6 +26,8 @@ type MarkerMetrics struct{ Width, Height, Baseline, Gap float32 }
 
 // MarkerMeasurer is pure and width independent. Requests and results are values;
 // no service or render payload is retained by layout results.
+// Nil or typed-nil services report ErrMarkerServiceRequired when measurement is
+// needed. Shared services must support concurrent calls by independent layouts.
 type MarkerMeasurer interface {
 	MeasureMarker(MarkerMeasureRequest) (MarkerMetrics, error)
 }
@@ -63,6 +65,12 @@ var (
 // identity validation remains with each pass; a visible list requires unique,
 // nonzero identities throughout its input forest.
 func validateMarkerTrees(roots ...*LayoutNode) error {
+	return validateMarkerTreesWithDetached(nil, roots...)
+}
+
+// Only private paragraph projection may supply a detached leading inside leaf;
+// public whole-tree entry points still require its principal in the input.
+func validateMarkerTreesWithDetached(detached *MarkerOccurrence, roots ...*LayoutNode) error {
 	seen := map[BoxID]*LayoutNode{}
 	nodes := map[*LayoutNode]bool{}
 	principals := map[BoxID]*LayoutNode{}
@@ -102,7 +110,7 @@ func validateMarkerTrees(roots ...*LayoutNode) error {
 			return err
 		}
 	}
-	if len(principals) != 0 && invalidID {
+	if (len(principals) != 0 || detached != nil) && invalidID {
 		return fmt.Errorf("%w: zero or duplicate box/marker identity", ErrInvalidList)
 	}
 	for id, item := range principals {
@@ -117,6 +125,12 @@ func validateMarkerTrees(roots ...*LayoutNode) error {
 	}
 	for _, leaf := range leaves {
 		item := principals[leaf.BoxID]
+		if item == nil && leaf.Marker == detached {
+			if detached.Item == 0 || seen[detached.Item] != nil || principals[detached.Item] != nil {
+				return fmt.Errorf("%w: detached marker source must be outside the paragraph scope", ErrInvalidList)
+			}
+			continue
+		}
 		if item == nil || item.Marker != leaf.Marker {
 			return fmt.Errorf("%w: orphan marker leaf %d", ErrInvalidList, leaf.BoxID)
 		}

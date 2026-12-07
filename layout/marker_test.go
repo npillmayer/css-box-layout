@@ -210,11 +210,11 @@ func TestOutsideMarkerBuildIdentityAndFittingBoundary(t *testing.T) {
 	if !reflect.DeepEqual(root, before) {
 		t.Fatal("source edit escaped build")
 	}
-	if fit, err := NewStructuralFitter(root, fitTestParagraphs(nil)); fit != nil || !errors.Is(err, ErrUnsupportedList) {
-		t.Fatal("visible fitter accepted", err)
+	if fit, err := NewStructuralFitter(root, fitTestParagraphs(nil)); fit == nil || err != nil {
+		t.Fatal("visible fitter snapshot", err)
 	}
-	if c, err := NewParagraphContinuation(root.Children[0]); c.Valid() || !errors.Is(err, ErrUnsupportedList) {
-		t.Fatal("paragraph scope stripped visible marker", err)
+	if c, err := NewParagraphContinuation(root.Children[0]); !c.Valid() || err != nil {
+		t.Fatal("outside paragraph projection", err)
 	}
 }
 
@@ -300,6 +300,13 @@ func TestOutsideMarkerValidationBeforeCallbacks(t *testing.T) {
 			if got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}}, measure, nil); got != (IntrinsicWidths{}) || !errors.Is(err, ErrInvalidList) {
 				t.Fatal("intrinsics", got, err)
 			}
+			if got, err := NewStructuralFitterWithOptions(root, fitTestParagraphs(nil), StructuralFitOptions{Markers: service}); got != nil || !errors.Is(err, ErrInvalidList) {
+				t.Fatal("fitting accepted malformed marker", got, err)
+			}
+			if got, err := NewParagraphContinuation(root); got.Valid() || !errors.Is(err, ErrInvalidList) {
+				t.Fatal("paragraph scope hid malformed marker", got, err)
+			}
+
 			fixed := buildGroupFixture(t, newRenderElement(10, blockDisplay))
 			fixed.Style.Position = PositionFixed
 			fixed.Children = []*LayoutNode{root}

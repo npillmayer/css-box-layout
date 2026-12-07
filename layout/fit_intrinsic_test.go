@@ -47,7 +47,7 @@ func TestScopedIntrinsicUsesExactRemainingProgram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cf, err := NewStructuralFitterFrom(child, fitTestParagraphs(material), nil)
+	cf, err := NewStructuralFitterFrom(child, fitTestParagraphs(material), StructuralFitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

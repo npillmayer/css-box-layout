@@ -79,7 +79,7 @@ func validateRenderList(r *RenderNode, s ComputedStyle) error {
 func validateListNode(n *LayoutNode) error {
 	if n.Box == BoxMarker {
 		m := n.Marker
-		if m == nil || m.ID == 0 || m.ID != n.BoxID || m.Item == m.ID || m.Position != ListPositionInside || m.Type < ListMarkerDisc || m.Type > ListMarkerSquare || n.Style != nil || len(n.Children) != 0 || n.Replaced != nil || n.EstablishesBFC || n.NodeID != 0 || n.Text != (text.TextRef{}) || n.collapsibleText || n.FC != FCInline {
+		if m == nil || m.ID == 0 || m.ID != n.BoxID || m.Item == m.ID || m.Position != ListPositionInside || m.Type < ListMarkerDisc || m.Type > ListMarkerSquare || n.Style != nil || len(n.Children) != 0 || n.Replaced != nil || n.EstablishesBFC || n.NodeID != 0 || n.Text != (text.TextRef{}) || n.collapsibleText || n.FC != FCInline || !finite(n.markerFontSizePx) || n.markerFontSizePx < 0 {
 			return fmt.Errorf("%w: malformed marker leaf %d", ErrInvalidList, n.BoxID)
 		}
 		return nil
@@ -106,16 +106,4 @@ func validateListNode(n *LayoutNode) error {
 		}
 	}
 	return nil
-}
-
-// Fitting must not strip or silently omit visible decoration before its
-// consumption protocol is implemented (BOX-LIST-04).
-func validateFitListNode(n *LayoutNode) error {
-	if n.Box == BoxMarker {
-		return fmt.Errorf("%w: marker leaf in fitting", ErrUnsupportedList)
-	}
-	if s := styleOrDefault(n.Style); s.List != nil && s.List.Type >= ListMarkerDisc && s.List.Type <= ListMarkerSquare {
-		return fmt.Errorf("%w: visible markers in fitting", ErrUnsupportedList)
-	}
-	return validateListNode(n)
 }

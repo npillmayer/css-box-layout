@@ -95,11 +95,11 @@ func TestMarkerlessListFittingControls(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		pfit, err := NewStructuralFitterFrom(p, service, nil)
+		pfit, err := NewStructuralFitterFrom(p, service, StructuralFitOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		lfit, err := NewStructuralFitterFrom(l, service, nil)
+		lfit, err := NewStructuralFitterFrom(l, service, StructuralFitOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +116,7 @@ func TestMarkerlessListFittingControls(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := NewStructuralFitterFrom(c, service, nil)
+		f, err := NewStructuralFitterFrom(c, service, StructuralFitOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +132,7 @@ func TestMarkerlessListFittingControls(t *testing.T) {
 	// Fitter snapshots must not retain this new pointer-valued style member.
 	listed.Children[0].Style.List.Type = ListMarkerDisc
 	compareListFits(t, pa, collectFits(t, lf, firstReq))
-	if got, err := NewStructuralFitter(listed, service); got != nil || !errors.Is(err, ErrUnsupportedList) {
+	if got, err := NewStructuralFitter(listed, service); got != nil || !errors.Is(err, ErrInvalidList) {
 		t.Fatal("new input was not independently validated", err)
 	}
 }

@@ -33,8 +33,13 @@ BuildLayoutTree still accepts the local RenderNode projection. It now carries:
   generated `LayoutNode.Marker` descriptor. Inside items additionally have a
   leading generated `BoxMarker` leaf sharing that descriptor/ID, with nil style
   and no source text. It has no provenance occurrence or structural cut. Other
-  list-item display/position profiles fail with ErrUnsupportedList; fitting still
-  rejects all visible markers.
+  list-item display/position profiles fail with ErrUnsupportedList. Fitting
+  snapshots preserve descriptors and consumed marker IDs. Independent paragraph
+  scopes retain inside leaves and their source-item font context, excluding
+  outside owner decoration. BOX-LIST-05 audits these identities across flow and
+  fixed branches: IDs are unique within one build, generated leaves add no
+  source ranges, and source NodeID zero remains a valid item identity.
+  Independent builds own their descriptors even when numeric IDs repeat.
 - `Style.WhiteSpace`: computed CSS whitespace mode (zero is normal). Nil styles
   inherit their parent's mode. Core derives suppression from source bytes and
   inline edges, with no adapter permission flags.
