@@ -19,7 +19,11 @@ func BuildLayoutTree(renderRoot *RenderNode, opts BuildOptions) (*LayoutNode, er
 	return trees.Flow, nil
 }
 
-// E -> used values: resolve margins/padding/borders/widths into a table keyed by BoxID.
+// ResolveUsedValues resolves normal-flow edges and widths into a fresh table
+// keyed by BoxID. Available auto content widths round inward to CSS float32;
+// a representational remainder does not become an auto margin. Auto inline-block
+// widths and dependent values remain pending until intrinsic sizing in FlowLayout.
+// Neither the input tree nor its styles are modified.
 func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, error) {
 	if err := validateNormalFlowParticipants(root); err != nil {
 		return nil, err
@@ -35,6 +39,9 @@ func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, e
 // FlowLayout computes fresh geometry without mutating root or used. Callbacks
 // must honor the read-only input contract and keep retained results per invocation.
 // On failure no result is returned; previous results and inputs remain unchanged.
+// Border-box widths use one nearest conversion of content plus padding/borders.
+// Complete layout retains actual overflow; finite-frame fitting checks enclosure
+// separately and does not clamp overflowing material.
 func FlowLayout(
 	root *LayoutNode,
 	used UsedValuesTable,
@@ -128,7 +135,7 @@ func layoutBlockContainer(
 	frame := Rect{
 		X: 0,
 		Y: 0,
-		W: u.ContentWidth + u.Padding.Left + u.Padding.Right + u.Border.Left + u.Border.Right,
+		W: borderBoxWidth(u),
 	}
 
 	interior, err := layoutBlockContent(node, used, geom, inline, intrinsic, isRoot, markers)

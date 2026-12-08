@@ -39,6 +39,11 @@ Do not run git commands; the user handles commits and pushes.
   widths contribute their prescribed size and auto widths recurse. Each call has
   fresh scratch; preserve inputs, callback causes and zero output on failure.
   Keep unknown-auto percentage restrictions and the normal-flow atomic profile.
+- Horizontal edge sums use float64 before narrowing. Available auto widths round
+  inward, intrinsic contributions outward, and physical border widths once to
+  nearest. Do not repair inconsistent geometry by relaxing finite fit checks or
+  inventing residual auto margins. Keep fractional/nested/overflow regressions in
+  `layout/fractional_width_test.go`.
 - `layout.InlineGroups` enumerates normalized groups in structural preorder,
   including empty groups and atomic interiors. Descriptors borrow read-only
   nodes; each Atomics slice is caller-owned. Keep BoxIDs tree-local, and keep

@@ -350,6 +350,13 @@ Responsibilities:
   the right margin, which may differ from its computed value and may be negative.
   Padding and borders count before distributing space. See
   [CSS 2.2 section 10.3.3](https://www.w3.org/TR/CSS22/visudet.html#blockwidth).
+- Horizontal edge arithmetic accumulates in float64 before publishing float32
+  CSS values. Available auto widths (including shrink-to-fit availability) round
+  inward; a representational remainder does not create an auto margin. Border
+  widths use one nearest conversion of content plus padding/borders, rather
+  than separately rounded additions. Intrinsic contributions round outward,
+  including owner edges and signed child margins. These rules keep measured
+  bounds usable as receivers without relaxing physical overflow checks.
 - Inline-block/ordinary-inline auto margins and vertical auto margins remain zero.
   The root remains anchored at (0,0); block children use their resolved left margin.
 - Auto inline-block widths are selected by intrinsic sizing. Descendant block

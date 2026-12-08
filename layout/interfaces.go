@@ -90,7 +90,11 @@ type InlineResult struct {
 	AllowsMarginCollapse bool
 }
 
-// IntrinsicWidths are finite CSS-pixel content bounds with 0 <= Min <= Max.
+// IntrinsicWidths are finite CSS-pixel bounds with 0 <= MinContent <= MaxContent.
+// Inline measurement returns content bounds; MeasureIntrinsic and IntrinsicAtomic
+// use border-box bounds, excluding the measured box's own margins. Bounds may be
+// conservative: preserve them when converting units, rather than treating them
+// as exact physical sizes. They do not by themselves certify finite-frame fit.
 type IntrinsicWidths struct{ MinContent, MaxContent float32 }
 
 // IntrinsicAtomic excludes margins, but includes its own padding and borders.
@@ -121,7 +125,10 @@ type InlineMeasureRequest struct {
 }
 
 // IntrinsicMeasurer measures one group without publishing paragraph results or
-// geometry. Core supplies nested atomic bounds; no layout callbacks are provided.
+// geometry. It returns content bounds excluding the owner's padding and borders.
+// Core supplies nested atomic border bounds; preserve these through internal unit
+// conversions and include each atomic's margins once. No layout callbacks are
+// provided.
 type IntrinsicMeasurer interface {
 	MeasureInline(InlineMeasureRequest) (IntrinsicWidths, error)
 }

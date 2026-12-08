@@ -10,6 +10,9 @@ import (
 // that width plus padding/borders; auto width recursively measures content.
 // ctx supplies a definite containing width for the root's percentages and a
 // fallback font size. Descendants of an auto width have no percentage basis.
+// Core rounds intrinsic contributions outward. These are conservative width
+// bounds, not a finite-frame fit certificate: signed margins, outside markers,
+// overflowing descendants of definite-width boxes and height still need fitting.
 //
 // Each call owns fresh scratch. No used-value table, final heights, line layout
 // or geometry is produced. Input and callback views are read-only; views are
@@ -97,11 +100,10 @@ func percentEdges(s ComputedStyle) bool {
 func validIntrinsic(w IntrinsicWidths) bool {
 	return finite(w.MinContent) && finite(w.MaxContent) && w.MinContent >= 0 && w.MaxContent >= w.MinContent
 }
-func horizontal(e Edges) float32 { return e.Left + e.Right }
-func addIntrinsic(w IntrinsicWidths, extra float32) (IntrinsicWidths, error) {
-	w.MinContent = max(float32(0), w.MinContent+extra)
-	w.MaxContent = max(float32(0), w.MaxContent+extra)
-	if !finite(extra) || !validIntrinsic(w) {
+func addIntrinsic(w IntrinsicWidths, extra float64) (IntrinsicWidths, error) {
+	w.MinContent = widthUp(max(0, float64(w.MinContent)+extra))
+	w.MaxContent = widthUp(max(0, float64(w.MaxContent)+extra))
+	if !finite(float32(extra)) || !validIntrinsic(w) {
 		return IntrinsicWidths{}, fmt.Errorf("invalid intrinsic contribution")
 	}
 	return w, nil
@@ -299,7 +301,7 @@ func (pass *intrinsicPass) finalizeAutoWidths(root *LayoutNode, input UsedValues
 			if err != nil {
 				return err
 			}
-			available := ctx.ContainingBlock.W - horizontal(u.Margin) - horizontal(u.Padding) - horizontal(u.Border)
+			available := availableWidth(ctx.ContainingBlock.W, u.Margin, u.Padding, u.Border)
 			if !finite(available) {
 				return fmt.Errorf("box %d: invalid available width", n.BoxID)
 			}

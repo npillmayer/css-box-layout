@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -34,7 +35,7 @@ func TestBlockHorizontalMargins(t *testing.T) {
 		{"em width", BoxBlock, lenEm(2), lenAuto(), lenAuto(), 100, 0, 0, 20, 40, 40},
 		{"percent opposite margin", BoxBlock, lenPx(40), lenPct(.1), lenAuto(), 100, 0, 0, 40, 10, 50},
 		{"auto width", BoxBlock, lenAuto(), lenAuto(), lenAuto(), 100, 0, 0, 100, 0, 0},
-		{"auto width rounding", BoxBlock, lenAuto(), lenAuto(), lenAuto(), 100, .1, 0, 99.8, 0, 0},
+		{"auto width rounding", BoxBlock, lenAuto(), lenAuto(), lenAuto(), 100, .1, 0, math.Nextafter32(99.8, 0), 0, 0},
 		{"auto width with edges", BoxBlock, lenAuto(), lenAuto(), lenPx(10), 100, 5, 0, 80, 0, 10},
 		{"auto width excessive edges", BoxBlock, lenAuto(), lenAuto(), lenAuto(), 100, 60, 0, 0, 0, -20},
 		{"inline block", BoxInlineBlock, lenPx(40), lenAuto(), lenAuto(), 100, 0, 0, 40, 0, 0},
@@ -58,8 +59,17 @@ func TestBlockHorizontalMargins(t *testing.T) {
 			if u.Padding != (Edges{Top: tc.padding, Right: tc.padding, Bottom: tc.padding, Left: tc.padding}) || u.Border != (Edges{Top: tc.border, Right: tc.border, Bottom: tc.border, Left: tc.border}) || s != before {
 				t.Fatal("edges or computed style changed")
 			}
-			if IsBlockLevel(tc.kind) && u.Margin.Left+u.Border.Left+u.Padding.Left+u.ContentWidth+u.Padding.Right+u.Border.Right+u.Margin.Right != tc.containing {
-				t.Fatal("normal-flow width constraint not satisfied")
+			if IsBlockLevel(tc.kind) {
+				if tc.width.Kind == LenAuto && u.ContentWidth > 0 {
+					available := float64(tc.containing) - float64(u.Margin.Left) - float64(u.Margin.Right) - float64(u.Padding.Left) - float64(u.Padding.Right) - float64(u.Border.Left) - float64(u.Border.Right)
+					// Auto width is the largest representable receiver that does
+					// not exceed the available space. Rounding adds no auto margin.
+					if float64(u.ContentWidth) > available || float64(math.Nextafter32(u.ContentWidth, float32(math.Inf(1)))) <= available {
+						t.Fatal("auto width is not the inward available width")
+					}
+				} else if u.Margin.Left+u.Border.Left+u.Padding.Left+u.ContentWidth+u.Padding.Right+u.Border.Right+u.Margin.Right != tc.containing {
+					t.Fatal("normal-flow width constraint not satisfied")
+				}
 			}
 		})
 	}

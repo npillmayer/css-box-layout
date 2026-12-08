@@ -88,6 +88,23 @@ The tree must be normalized and obey the existing normal-flow atomic profile.
 Pass nil for the marker service when no inside-marker content is measured;
 outside markers and definite-width shortcuts do not call it.
 
+Normal-flow horizontal arithmetic accumulates in float64 before publishing CSS
+float32 values. The conversion depends on what the value represents:
+
+| Value | Conversion |
+| --- | --- |
+| Available auto content width, including shrink-to-fit availability | Inward; never enlarge the receiver |
+| Intrinsic bounds after edge/margin contributions | Outward; preserve the bound |
+| Physical border-box width | One nearest conversion of content plus padding/borders |
+
+An auto width may leave a representational remainder; it does not become an
+auto margin. Intrinsic bounds can conservatively exceed exact physical sizes.
+They are not a general fit certificate: signed margins, outside markers,
+overflowing descendants of a definite-width box and height still require finite
+fitting. Complete layout retains actual overflow; fitting does not hide it with
+an epsilon or clamp. [Fractional-width regressions](fractional_width_test.go)
+cover enclosure, nested edges, intrinsic receivers and strict overflow rejection.
+
 The builder reads typed display from `RenderNode.Display` and box values from
 `RenderNode.Style`. It does not parse CSS syntax or apply cascade/defaults.
 Elements require an explicit display; text nodes leave it zero. Supported values:
@@ -117,7 +134,7 @@ See the [contract](../doc/CSS-Algo-Overview.md#unordered-list-contract) and
   bytes consumed, exact suffix intrinsics, and resumption without a repeated marker.
 
 These examples exercise core layout with deterministic services. Actual HTML/CSS
-projection, font shaping, marker glyphs and painting belong to the consumer.
+projection, font shaping, marker representation and painting belong to the consumer.
 Services must be safe for concurrent calls when shared; all core metric caches
 are invocation-local. A missing or typed-nil marker service reports
 `ErrMarkerServiceRequired` only when marker measurement is needed.
@@ -400,8 +417,11 @@ used-values table, then performs final layout once. UsedValues.WidthPending and
 EdgesPending mark provisional values from ResolveUsedValues; they are never exposed
 as final constraints. Percentage dependencies on unknown auto widths fail explicitly;
 percentages with definite bases remain supported. Fixed-width flow needs no
-intrinsic service. No speculative layout or cross-invocation cache is introduced. Real P wiring remains
-external. Full tests, vet and race checks cover this bounded implementation.
+intrinsic service. No speculative layout or cross-invocation cache is introduced.
+The [pagelayout typography bridge](../../pagelayout/preparation/typography/README.md)
+implements these interfaces using retained paragraph preparation. It preserves
+incoming atomic bounds when converting to DU, adds signed physical margins once,
+and returns outward CSS bounds; concrete fonts and shaping remain outside core.
 
 ## Snapshot ownership and geometry migration
 

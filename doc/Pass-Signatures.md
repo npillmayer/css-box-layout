@@ -447,6 +447,12 @@ type IntrinsicMeasurer interface {
 ```
 
 Widths are CSS pixels, finite and nonnegative, with MinContent <= MaxContent.
+Core accumulates horizontal edges in float64 and rounds intrinsic contributions
+outward to float32. Receiving auto widths round inward; final border widths use
+one conversion of the complete sum. An external measurer converting
+IntrinsicAtomic bounds into another unit domain must preserve their conservative
+meaning; physical margins and realized sizes have separate conversion semantics.
+Finite fitting still rejects actual overflow without a tolerance.
 MeasureInline returns group content bounds, excluding the owner's edges/margins.
 Each IntrinsicAtomic carries border-box bounds including its own padding/borders
 but excluding margins. The measurer adds that atomic item's horizontal margins

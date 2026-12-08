@@ -3,9 +3,12 @@ package layout
 type UsedValuesTable map[BoxID]UsedValues
 
 type UsedValues struct {
-	Margin       Edges
-	Padding      Edges
-	Border       Edges
+	Margin  Edges
+	Padding Edges
+	Border  Edges
+	// ContentWidth is in CSS pixels. Available auto widths round inward, so a
+	// small representational remainder can remain. Consult WidthPending before
+	// using this value as a final constraint.
 	ContentWidth float32
 	// Pending values must not be consumed as final layout constraints.
 	WidthPending    bool
@@ -129,12 +132,7 @@ func resolveContentWidth(kind BoxKind, style ComputedStyle, ctx ResolveContext, 
 		if kind == BoxInlineBlock {
 			return 0
 		}
-		content := ctx.ContainingBlock.W -
-			(margin.Left + margin.Right + padding.Left + padding.Right + border.Left + border.Right)
-		if content < 0 {
-			return 0
-		}
-		return content
+		return availableWidth(ctx.ContainingBlock.W, margin, padding, border)
 	}
 	if width < 0 {
 		return 0
@@ -210,8 +208,8 @@ func resolveBlockMargins(widthAuto bool, auto marginAutoFlags, containing float3
 		float64(u.Padding.Left) - float64(u.Padding.Right) -
 		float64(u.Border.Left) - float64(u.Border.Right)
 	remaining := available - float64(m.Left) - float64(m.Right)
-	// A positive auto width has already absorbed the available space. Do not
-	// turn float32 rounding residue into a nonzero auto margin.
+	// A positive auto width is the inward-rounded available space. Do not
+	// turn the representational remainder into a nonzero auto margin.
 	if widthAuto && (u.ContentWidth > 0 || remaining >= 0) {
 		return m
 	}
@@ -228,10 +226,10 @@ func resolveBlockMargins(widthAuto bool, auto marginAutoFlags, containing float3
 			return m
 		}
 	}
-	// Auto width fills the available space with auto margins at zero. If that
-	// width was clamped to zero, or a definite box overflows, preserve the left
-	// edge and solve the right margin. The same LTR rule resolves fixed margins
-	// when no value is auto, even when the residual is positive.
+	// If an auto width was clamped to zero and the edges still overflow, or a
+	// definite box overflows, preserve the left edge and solve the right margin.
+	// The same LTR rule resolves fixed margins when no value is auto, even when
+	// the residual is positive.
 	m.Right = float32(available - float64(m.Left))
 	return m
 }
