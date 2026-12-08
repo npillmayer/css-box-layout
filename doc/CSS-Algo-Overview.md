@@ -357,6 +357,14 @@ Responsibilities:
   than separately rounded additions. Intrinsic contributions round outward,
   including owner edges and signed child margins. These rules keep measured
   bounds usable as receivers without relaxing physical overflow checks.
+- Private CSS arithmetic helpers centralize directed float32 narrowing and
+  finite-publication checks. Direction means negative/positive infinity for
+  signed inputs; nonnegative clamping belongs to the calling equation. Nonfinite
+  conversion results are never saturated. Nearest-publication checks allow
+  underflow to zero and do not certify bounds. Preserve expression order.
+  Fixed-axis equations retain nearest publication of solved values; fit and
+  inside-marker comparisons retain their published float32 coordinate domain.
+  These are CSS-pixel operations, independent of DOM or typography DU.
 - Inline-block/ordinary-inline auto margins and vertical auto margins remain zero.
   The root remains anchored at (0,0); block children use their resolved left margin.
 - Auto inline-block widths are selected by intrinsic sizing. Descendant block

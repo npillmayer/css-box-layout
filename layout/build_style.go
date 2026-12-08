@@ -3,7 +3,6 @@ package layout
 import (
 	"fmt"
 	"maps"
-	"math"
 	"slices"
 )
 
@@ -97,8 +96,6 @@ func cloneComputedStyle(style ComputedStyle) ComputedStyle {
 	}
 	return style
 }
-
-func finite(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
 
 // Anonymous wrappers inherit font size and white-space, not box widths or edges.
 func setAnonymousStyles(children []*LayoutNode, fontSize float32, whitespace WhiteSpace) {

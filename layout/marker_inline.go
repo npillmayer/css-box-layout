@@ -146,7 +146,7 @@ func validateMarkerGeometry(g MarkerGeometry, geom LayoutGeometryTable) error {
 	x, y := float64(g.Rect.X), float64(g.Rect.Y)
 	w, h := float64(g.Rect.W), float64(g.Rect.H)
 	for _, v := range []float64{x, y, x + w, y + h, float64(ox) + x, float64(oy) + y, float64(ox) + x + w, float64(oy) + y + h} {
-		if !finite(float32(v)) {
+		if !finiteCSS(v) {
 			return fmt.Errorf("%w: translated marker bounds overflow", ErrMarkerProtocol)
 		}
 	}

@@ -43,7 +43,10 @@ Do not run git commands; the user handles commits and pushes.
   inward, intrinsic contributions outward, and physical border widths once to
   nearest. Do not repair inconsistent geometry by relaxing finite fit checks or
   inventing residual auto margins. Keep fractional/nested/overflow regressions in
-  `layout/fractional_width_test.go`.
+  `layout/fractional_width_test.go`. Private `layout/arithmetic.go` owns directed
+  narrowing and finite-publication checks, without DOM/typography unit types.
+  Preserve signed values, nonfinite rejection, operation order, fixed-axis
+  nearest publication and fit comparisons in the published float32 domain.
 - `layout.InlineGroups` enumerates normalized groups in structural preorder,
   including empty groups and atomic interiors. Descriptors borrow read-only
   nodes; each Atomics slice is caller-owned. Keep BoxIDs tree-local, and keep

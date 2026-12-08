@@ -298,7 +298,7 @@ func contentOffset(from, to BoxID, geom LayoutGeometryTable) (float32, float32, 
 		seen[from] = true
 		x += float64(g.Content.X)
 		y += float64(g.Content.Y)
-		if !finite(float32(x)) || !finite(float32(y)) {
+		if !finiteCSS(x) || !finiteCSS(y) {
 			return 0, 0, fmt.Errorf("%w: translated content origin overflow", ErrMarkerProtocol)
 		}
 		from = g.RelativeTo
@@ -340,7 +340,7 @@ func (p *markerPass) geometry(used UsedValuesTable, geom LayoutGeometryTable) (M
 			return nil, fmt.Errorf("item %d marker %d: %w", m.Item, m.ID, err)
 		}
 		for _, v := range []float64{x, y, x + float64(metrics.Width), y + float64(metrics.Height), float64(ox) + x, float64(oy) + y, float64(ox) + x + float64(metrics.Width), float64(oy) + y + float64(metrics.Height)} {
-			if !finite(float32(v)) {
+			if !finiteCSS(v) {
 				return nil, fmt.Errorf("item %d marker %d: %w: coordinate overflow", m.Item, m.ID, ErrMarkerProtocol)
 			}
 		}

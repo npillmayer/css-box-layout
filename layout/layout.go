@@ -284,7 +284,7 @@ func placeBlockChild(id, owner BoxID, x float32, y float64, geom LayoutGeometryT
 	g := geom[id]
 	contentX := float32(float64(g.Content.X) + float64(x) - float64(g.Frame.X))
 	contentY := float32(float64(g.Content.Y) + y - float64(g.Frame.Y))
-	if !finite(x) || !finite(float32(y)) || !finite(contentX) || !finite(contentY) {
+	if !finite(x) || !finiteCSS(y) || !finite(contentX) || !finite(contentY) {
 		return fmt.Errorf("box %d: block coordinate overflow", id)
 	}
 	g.RelativeTo = owner

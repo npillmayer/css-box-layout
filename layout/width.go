@@ -1,33 +1,18 @@
 package layout
 
-import "math"
-
 // Normal-flow horizontal arithmetic accumulates before narrowing to CSS float32.
-// Available auto widths round inward; intrinsic contributions round outward.
-// Border-box widths use one nearest conversion of content plus padding/borders.
-// Non-finite conversions remain invalid; these helpers do not saturate them.
+// Keep these groupings: regrouping sums/subtractions can change rounding even
+// with float64 intermediates. Fixed-box equations retain their own order.
 func horizontal(e Edges) float64 { return float64(e.Left) + float64(e.Right) }
 
-func widthDown(v float64) float32 {
-	w := float32(v)
-	if finite(w) && float64(w) > v {
-		w = math.Nextafter32(w, float32(math.Inf(-1)))
-	}
-	return w
-}
-
-func widthUp(v float64) float32 {
-	w := float32(v)
-	if finite(w) && float64(w) < v {
-		w = math.Nextafter32(w, float32(math.Inf(1)))
-	}
-	return w
-}
-
+// availableWidth computes a normal-flow receiver without exceeding available
+// space. Clamp negative space to zero here, not in the signed rounding helper.
 func availableWidth(containing float32, margin, padding, border Edges) float32 {
 	return widthDown(max(0, float64(containing)-horizontal(margin)-horizontal(padding)-horizontal(border)))
 }
 
+// borderBoxWidth publishes a physical size, rounding the completed sum once to
+// nearest. It is not an outward intrinsic bound or an inward receiver width.
 func borderBoxWidth(u UsedValues) float32 {
 	return float32(float64(u.ContentWidth) + horizontal(u.Padding) + horizontal(u.Border))
 }

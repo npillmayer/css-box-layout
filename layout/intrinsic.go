@@ -103,7 +103,7 @@ func validIntrinsic(w IntrinsicWidths) bool {
 func addIntrinsic(w IntrinsicWidths, extra float64) (IntrinsicWidths, error) {
 	w.MinContent = widthUp(max(0, float64(w.MinContent)+extra))
 	w.MaxContent = widthUp(max(0, float64(w.MaxContent)+extra))
-	if !finite(float32(extra)) || !validIntrinsic(w) {
+	if !finiteCSS(extra) || !validIntrinsic(w) {
 		return IntrinsicWidths{}, fmt.Errorf("invalid intrinsic contribution")
 	}
 	return w, nil

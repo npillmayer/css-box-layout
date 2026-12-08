@@ -105,6 +105,23 @@ fitting. Complete layout retains actual overflow; fitting does not hide it with
 an epsilon or clamp. [Fractional-width regressions](fractional_width_test.go)
 cover enclosure, nested edges, intrinsic receivers and strict overflow rejection.
 
+Private helpers in `arithmetic.go` centralize directed narrowing and finite CSS
+publication checks. `widthDown`/`widthUp` mean toward negative/positive infinity,
+including for signed inputs; nonnegative clamping stays in the owning equation.
+Nonfinite conversion results remain invalid and are never saturated to a usable
+finite width. `finiteCSS` checks the nearest float32 result, allowing underflow
+to zero; it does not assert an exact representation or a conservative bound.
+
+Fixed-axis equations retain nearest publication of solved sizes, insets and
+margins. Their operation order, normal-flow margin arithmetic, and fit/inside-marker
+comparisons in the published float32 domain remain separate contracts. Do not
+regroup expressions or substitute directed rounding just to share a helper.
+[Arithmetic tests](arithmetic_test.go) cover adjacent representable values,
+subnormals, signed zero and overflow; [geometry tests](arithmetic_geometry_test.go)
+retain the distinct normal/fixed policies and signed marker-origin checks.
+All helpers operate in CSS pixels. DOM DU and typography DU conversions belong
+to source and typography adapters; this module gains no dependency on either.
+
 The builder reads typed display from `RenderNode.Display` and box values from
 `RenderNode.Style`. It does not parse CSS syntax or apply cascade/defaults.
 Elements require an explicit display; text nodes leave it zero. Supported values:

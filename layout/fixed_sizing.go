@@ -234,7 +234,7 @@ func (a fixedAxis) solve(contentSize float64, horizontal bool) (fixedAxisResult,
 		end = a.containing - start - ms - a.edgeStart - size - a.edgeEnd - me
 	}
 	for _, v := range []float64{start, end, size, ms, me, a.edgeStart + size + a.edgeEnd, start + ms, start + ms + a.edgeStart} {
-		if !finite(float32(v)) {
+		if !finiteCSS(v) {
 			return fixedAxisResult{}, fmt.Errorf("fixed sizing overflow")
 		}
 	}
