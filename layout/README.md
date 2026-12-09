@@ -644,6 +644,45 @@ inside markers and source-item typography while excluding outside owner/ancestor
 decoration. Removing the private paragraph envelope rebases its marker coordinate
 parent to zero (the receiver). Scope extraction does not consume the parent.
 
+### Scoped horizontal text overflow (PRE-3)
+
+Set `LayoutNode.AllowTextOverflow` on the exact normalized non-replaced block
+container whose direct anonymous inline group may overflow horizontally. It is
+false by default, is not inherited by nested owners, and is never inferred by
+Build from whitespace styles or tags. Assign anonymous block owners individually.
+Source/HTML admission and whitespace-to-permission projection belong to consumers;
+this core API does not enable `pre` in a document loader.
+
+`InlineRequest` and `ParagraphFitRequest` carry that owner permission.
+`InlineResult` and `ParagraphAlternative` report allocated space in `Extent` and
+optional actual text layout bounds in `TextBounds`, relative to the group origin.
+Nil bounds use the allocation rectangle. Bounds include preserved spaces, not
+ink; atomics and markers retain their own physical geometry. For a 400px receiver
+and a 520px line, report `Extent.W: 400` and `TextBounds.W: 520`; intrinsic widths
+still report the full unwrapped requirement. All values must be finite; dimensions
+must be nonnegative and text bounds must lie within the allocated height.
+
+Finite fitting always checks allocation, structural boxes, atomics, markers and
+height. Only the exact owner's text may cross either horizontal edge; neither
+its enclosing owner's permission nor `Complete` on an atomic interior waives
+these checks. No epsilon, clipping or font scaling is applied. `Complete` remains
+whole-scope completion, and `DeferVerticalBounds` still defers only vertical
+fragment rejection, not the paragraph height ceiling.
+
+Core copies text bounds before the paragraph service resumes. `Paragraphs()` and
+atomic interior paragraphs retain them with owner identity and permission;
+selected replay invokes no paragraph service. `FitAlternative.AllocationBounds()`
+and `ContentBounds()` return detached receiver-relative rectangles, conservatively
+rounded outwards. Content bounds union allocation/structural material with actual
+text, including signed overflow. `Extent()` remains allocation advance: permitted
+text cannot enlarge surrounding boxes. Continuations and block/paragraph scopes
+preserve the policy; rejected choices consume nothing. Whole-tree `FlowLayout`
+continues to leave paragraph payload retention with its adapter.
+
+[Focused regressions](text_overflow_test.go) cover both edges, sub-DU excess,
+nested owners, signed margins and edges, atomics/markers, height, intrinsic widths,
+changed-width continuation, copied callback/replay state, failures and concurrency.
+
 ## Fit a structural fragment and resume
 
 Create a `StructuralFitter` from a normalized block root and a `ParagraphFitter`.
@@ -732,7 +771,8 @@ border values. Apply source paint using these fragment facts: continuing
 containers omit top edges, nonlast containers omit bottom edges, and contained
 children retain all edges. The last content and closing edges must fit together.
 Signed and empty-block margins collapse within a fragment, never across frames.
-`Extent()` includes physical box/paragraph/marker bounds and root margin advances.
+`Extent()` includes allocated paragraph and physical box/marker bounds plus root
+margin advances; permitted text overflow is reported separately in `ContentBounds()`.
 Continuation inspection lists open ancestors, next children and pending edges.
 
 `selected.Continuation().BlockChild(childBoxID)` derives the exact available part

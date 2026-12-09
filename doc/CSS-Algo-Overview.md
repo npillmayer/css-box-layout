@@ -33,8 +33,24 @@ omitted only on continuation containers, bottom edges only on nonlast containers
 Wholly contained children retain all edges. Closing edges must fit with the last
 content; no edge-only remainder is created. Root margins belong to the receiving
 rectangle, with no collapse across frame boundaries. Extent includes box, marker and
-paragraph occupied bounds and root margin advances; overflowing physical bounds
-produce non-fit, while invalid/nonfinite geometry produces an error.
+allocated paragraph bounds and root margin advances; unpermitted overflowing
+physical bounds produce non-fit, while invalid/nonfinite geometry produces an error.
+
+PRE-3 adds explicit, default-false `LayoutNode.AllowTextOverflow`, qualified by
+its exact normalized non-replaced block owner. Build does not infer it from CSS;
+nested owners and anonymous block owners require their own permission. Paragraph
+requests carry it; callbacks separate allocated `Extent` from optional signed
+`TextBounds` (nil means allocation). Text bounds are finite layout bounds, not
+ink, and must stay within the allocated height. Allocation, structural boxes,
+atomics and markers remain strict. Only permitted text can cross horizontal edges.
+Intrinsic widths are unchanged. Core copies bounds before callbacks resume and
+retains them through paragraph/atomic output, selected replay and continuations.
+`FitAlternative.AllocationBounds()` and `ContentBounds()` publish separate copied,
+receiver-relative rectangles with outward rounding. Content unions physical
+material and actual text; allowed text never grows `Extent()` or surrounding boxes.
+The [API contract](../layout/README.md#scoped-horizontal-text-overflow-pre-3) and
+[regressions](../layout/text_overflow_test.go) pin the policy. Document projection,
+composition forwarding and admission remain consumer work (PRE-4/5).
 
 `FitRequest.Complete` completes the exact available block or paragraph scope
 without a height cut. Width remains containing space; source widths and margins

@@ -184,7 +184,7 @@ func (c *fitAtomicInline) LayoutInline(req InlineRequest) (InlineResult, error) 
 		}
 		items = append(items, a)
 	}
-	choices := r.enumerateParagraph(ParagraphFitRequest{Root: r.fitter.program.root, Group: req.Group.BoxID, Owner: req.OwnerID, Width: req.ContentWidth, Complete: true, Used: req.Used, Atomics: atomicFitInputs(items, nil), Markers: req.Markers, FirstLine: req.FirstLine}, items, nil)
+	choices := r.enumerateParagraph(ParagraphFitRequest{Root: r.fitter.program.root, Group: req.Group.BoxID, Owner: req.OwnerID, AllowTextOverflow: req.AllowTextOverflow, Width: req.ContentWidth, Complete: true, Used: req.Used, Atomics: atomicFitInputs(items, nil), Markers: req.Markers, FirstLine: req.FirstLine}, items, nil)
 	if r.status != FitExhausted {
 		// The run already records Stopped or Failed. This internal error only
 		// unwinds FlowLayout; it must not turn voluntary interruption into failure.
@@ -194,8 +194,8 @@ func (c *fitAtomicInline) LayoutInline(req InlineRequest) (InlineResult, error) 
 		return InlineResult{}, fmt.Errorf("%w: atomic interior requires a complete paragraph", ErrFitProtocol)
 	}
 	a := choices[0]
-	c.paragraphs = append(c.paragraphs, ParagraphFragment{Group: req.Group.BoxID, Owner: req.OwnerID, To: a.End, Complete: true, Extent: a.Extent, Output: a.Output, allowsMarginCollapse: a.AllowsMarginCollapse, atomics: a.accepted, firstLine: a.FirstLine, markers: a.inside, placements: a.Markers})
-	return InlineResult{Extent: a.Extent, Atomics: a.Atomics, Markers: a.Markers, FirstLine: a.FirstLine, AllowsMarginCollapse: a.AllowsMarginCollapse}, nil
+	c.paragraphs = append(c.paragraphs, ParagraphFragment{Group: req.Group.BoxID, Owner: req.OwnerID, To: a.End, Complete: true, Extent: a.Extent, TextBounds: *a.TextBounds, AllowTextOverflow: req.AllowTextOverflow, Output: a.Output, allowsMarginCollapse: a.AllowsMarginCollapse, atomics: a.accepted, firstLine: a.FirstLine, markers: a.inside, placements: a.Markers})
+	return InlineResult{Extent: a.Extent, TextBounds: a.TextBounds, Atomics: a.Atomics, Markers: a.Markers, FirstLine: a.FirstLine, AllowsMarginCollapse: a.AllowsMarginCollapse}, nil
 }
 
 func (r *fitRun) snapshotAtomic(id BoxID, used UsedValuesTable, geometry LayoutGeometryTable, paragraphs []ParagraphFragment, markers *markerPass) (*fitAtomic, error) {

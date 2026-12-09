@@ -22,7 +22,14 @@ type LayoutNode struct {
 	// Build sets this for non-replaced flow-root containers and fixed roots;
 	// ordinary and anonymous block containers leave it false.
 	EstablishesBFC bool
-	Style          *ComputedStyle
+	// AllowTextOverflow permits horizontal text bounds outside this exact block
+	// container's allocation during finite fitting. It applies to its direct
+	// anonymous inline group, not nested owners, borders, atomics or markers.
+	// This explicit caller-resolved policy defaults to false. Build never infers
+	// it from a tag or whitespace style; set anonymous block owners individually.
+	// Snapshotting and child/paragraph projection retain it with this BoxID.
+	AllowTextOverflow bool
+	Style             *ComputedStyle
 	// Marker is an owned generated occurrence on a visible list principal.
 	// An inside BoxMarker leaf shares that immutable descriptor; outside markers
 	// are metadata only. Neither form introduces source text.

@@ -185,7 +185,7 @@ func (r *fitRun) explore(base fitState, offer bool) {
 		}
 		next.paragraphs = append(next.paragraphs, ParagraphFragment{
 			Group: op.box, Owner: op.owner, From: s.cursor.point, To: choice.End,
-			Complete: choice.Complete, Extent: choice.Extent, Output: choice.Output,
+			Complete: choice.Complete, Extent: choice.Extent, TextBounds: *choice.TextBounds, AllowTextOverflow: p.nodes[op.owner].AllowTextOverflow, Output: choice.Output,
 			allowsMarginCollapse: choice.AllowsMarginCollapse, atomics: choice.accepted,
 			firstLine: choice.FirstLine, markers: choice.inside, placements: choice.Markers, outside: choice.outside,
 		})
@@ -250,7 +250,7 @@ func (r *fitRun) paragraphs(s fitState, op fitOp) []fitChoice {
 		return nil
 	}
 	req := ParagraphFitRequest{Root: r.fitter.program.root, Group: op.box, Owner: op.owner,
-		Width: used[op.owner].ContentWidth, Height: r.req.Height, Complete: r.req.Complete, From: s.cursor.point, Checkpoint: checkpoint,
+		AllowTextOverflow: r.fitter.program.nodes[op.owner].AllowTextOverflow, Width: used[op.owner].ContentWidth, Height: r.req.Height, Complete: r.req.Complete, From: s.cursor.point, Checkpoint: checkpoint,
 		Used: usedValuesView{used}, Atomics: atomicFitInputs(items, s.cursor.locked)}
 	outside, err := r.paragraphMarkers(&req, s.cursor.consumedMarkers)
 	if err != nil {
@@ -287,6 +287,12 @@ func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic,
 				r.fail(req.Group, fmt.Errorf("%w: invalid extent, progress, collapse or payload association", ErrFitProtocol))
 				return false
 			}
+			bounds, err := paragraphTextBounds(a.Extent, a.TextBounds)
+			if err != nil {
+				r.fail(req.Group, fmt.Errorf("%w: %w", ErrFitProtocol, err))
+				return false
+			}
+			a.TextBounds = &bounds // own the reported value before the provider resumes
 			choice, err := freezeFitChoice(a, req.Owner, items, locked)
 			if err != nil {
 				r.fail(req.Group, err)
@@ -298,7 +304,7 @@ func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic,
 			}
 			// Completion retains overflow, including in atomic interiors.
 			// Finite requests still check physical bounds on the outer fragment.
-			if req.Complete && !a.Complete || !req.Complete && (a.Extent.W > req.Width || a.Extent.H > req.Height) {
+			if req.Complete && !a.Complete || !req.Complete && (a.Extent.W > req.Width || a.Extent.H > req.Height || !req.AllowTextOverflow && !textFitsWidth(bounds, req.Width)) {
 				return true
 			}
 			choices = append(choices, choice)

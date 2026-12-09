@@ -121,3 +121,12 @@ Do not run git commands; the user handles commits and pushes.
   an arrangement; it is not permission to publish overflow as a fitted page.
   Root interiors remain contained; external sibling margins can collapse through
   ordinary FlowLayout. No channel, activation or scoring policy enters core.
+
+- PRE-3 uses explicit `LayoutNode.AllowTextOverflow` on each normalized block owner;
+  Build never infers it from styles or tags. Callback `Extent` is allocation;
+  optional `TextBounds` is actual signed text layout bounds, copied before yield
+  returns. Only that owner's text may overflow horizontally. Keep structural,
+  atomic, marker and vertical checks strict, intrinsic widths unchanged, and
+  preserve permission/bounds through atomic interiors, replay and continuation.
+  FitAlternative exposes separate copied AllocationBounds/ContentBounds; permitted
+  text does not grow allocation. Consumer projection/admission is separate work.

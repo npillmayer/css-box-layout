@@ -41,7 +41,8 @@ type ParagraphFitRequest struct {
 	Root, Group, Owner BoxID
 	// Width is the resolved owner content width. Height is a conservative
 	// ceiling; core accounts for adjoining margins and fragment edges later.
-	Width, Height float32
+	Width, Height     float32
+	AllowTextOverflow bool // exact source owner policy; independent of Complete
 	// Complete removes the height ceiling and physical width rejection. The
 	// provider must include a complete suffix; partial choices may also be
 	// yielded but are ignored. Height is zero in this mode.
@@ -62,8 +63,12 @@ type ParagraphFitRequest struct {
 // and output. Complete choices have no checkpoint; partial choices require one.
 // Extents are CSS pixels, relative to the offered receiving rectangle.
 type ParagraphAlternative struct {
-	End                ParagraphPosition
-	Complete           bool
+	End      ParagraphPosition
+	Complete bool
+	// Extent is allocated layout space. TextBounds may extend horizontally;
+	// nil uses the allocation rectangle. Core copies the pointed-to value and
+	// validates it before accepting a choice. Only the owner can grant overflow.
+	TextBounds         *Rect
 	Extent             InlineExtent
 	Checkpoint, Output FitPayload
 	// Only newly consumed occurrences, in physical placement order. Their IDs
@@ -323,7 +328,9 @@ type ParagraphFragment struct {
 	From, To             ParagraphPosition
 	Complete             bool
 	X, Y                 float32
-	Extent               InlineExtent
+	Extent               InlineExtent // allocation, relative to (X,Y)
+	TextBounds           Rect         // actual text layout bounds, relative to (X,Y)
+	AllowTextOverflow    bool         // copied permission qualified by Owner
 	Output               FitPayload
 	allowsMarginCollapse bool
 	atomics              []AtomicFragment
@@ -343,14 +350,15 @@ type ContainerFragment struct {
 	Edges       BoxEdges
 }
 type fitResult struct {
-	next           FitContinuation
-	fragments      []ParagraphFragment
-	containers     []ContainerFragment
-	extent         InlineExtent
-	progress, stop bool
-	geometry       LayoutGeometryTable
-	used           UsedValuesTable
-	markers        MarkerGeometryTable
+	next                            FitContinuation
+	fragments                       []ParagraphFragment
+	containers                      []ContainerFragment
+	extent                          InlineExtent
+	allocationBounds, contentBounds Rect
+	progress, stop                  bool
+	geometry                        LayoutGeometryTable
+	used                            UsedValuesTable
+	markers                         MarkerGeometryTable
 }
 
 // FitAlternative is an immutable structural fragment and its exact remainder.
@@ -361,6 +369,10 @@ type FitAlternative struct{ result *fitResult }
 func (a FitAlternative) Progress() bool    { return a.result != nil && a.result.progress }
 func (a FitAlternative) Complete() bool    { return a.result != nil && a.result.next.Info().Complete }
 func (a FitAlternative) StopReached() bool { return a.result != nil && a.result.stop }
+
+// Extent is the nonnegative allocation advance, including structural/atomic/
+// marker bounds and margins. Permitted text overflow does not enlarge it.
+// ContentBounds retains that overflow for diagnostics and painting.
 func (a FitAlternative) Extent() InlineExtent {
 	if a.result == nil {
 		return InlineExtent{}

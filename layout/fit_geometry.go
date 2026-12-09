@@ -47,7 +47,7 @@ func (p fitReplay) LayoutInline(req InlineRequest) (InlineResult, error) {
 	if !ok {
 		return InlineResult{}, fmt.Errorf("%w: missing selected paragraph", ErrFitProtocol)
 	}
-	return InlineResult{Extent: a.Extent, FirstLine: a.firstLine, AllowsMarginCollapse: a.allowsMarginCollapse}, nil
+	return InlineResult{Extent: a.Extent, TextBounds: &a.TextBounds, FirstLine: a.firstLine, AllowsMarginCollapse: a.allowsMarginCollapse}, nil
 }
 
 func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
@@ -132,7 +132,21 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 	// make the containing block shorter than their occupied bounds.
 	w, h := max(float32(0), g.Frame.X+g.Frame.W+u.Margin.Right), max(float32(0), g.Frame.Y+g.Frame.H+u.Margin.Bottom)
 	fits := true
+	var allocation, content boundsUnion
+	seed := Rect{W: w, H: h}
+	if err := allocation.add(seed, 0, 0); err != nil {
+		return nil, false, err
+	}
+	if err := content.add(seed, 0, 0); err != nil {
+		return nil, false, err
+	}
 	include := func(rect Rect) error {
+		if err := allocation.add(rect, 0, 0); err != nil {
+			return err
+		}
+		if err := content.add(rect, 0, 0); err != nil {
+			return err
+		}
 		if !finite(rect.X) || !finite(rect.Y) || !finite(rect.W) || !finite(rect.H) || !finite(rect.X+rect.W) || !finite(rect.Y+rect.H) || rect.W < 0 || rect.H < 0 {
 			return fmt.Errorf("%w: invalid fragment bounds", ErrInvalidFit)
 		}
@@ -151,10 +165,35 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 			return nil, false, err
 		}
 	}
+	includeText := func(p ParagraphFragment) error {
+		x, y := fitContentOrigin(p.Owner, result.geometry)
+		b := p.TextBounds
+		if err := content.add(b, float64(x), float64(y)); err != nil {
+			return err
+		}
+		// An atomic interior was completed without finite checks. Restore its
+		// own policy here; an enclosing owner's permission cannot escape inward.
+		width := result.used[p.Owner].ContentWidth
+		if p.Extent.W > width || !p.AllowTextOverflow && !textFitsWidth(b, width) {
+			fits = false
+		}
+		left, top := float64(x)+float64(b.X), float64(y)+float64(b.Y)
+		right, bottom := left+float64(b.W), top+float64(b.H)
+		if !p.AllowTextOverflow && (left < 0 || right > float64(r.req.Width)) {
+			fits = false
+		}
+		if !r.req.DeferVerticalBounds && (top < 0 || bottom > float64(r.req.Height)) {
+			fits = false
+		}
+		return nil
+	}
 	for i := range result.fragments {
 		p := &result.fragments[i]
 		p.X, p.Y = fitContentOrigin(p.Owner, result.geometry)
 		if err := include(Rect{p.X, p.Y, p.Extent.W, p.Extent.H}); err != nil {
+			return nil, false, err
+		}
+		if err := includeText(*p); err != nil {
 			return nil, false, err
 		}
 		for _, a := range p.atomics {
@@ -162,6 +201,9 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 			for _, inner := range a.interior.paragraphs {
 				x, y := fitContentOrigin(inner.Owner, result.geometry)
 				if err := include(Rect{x, y, inner.Extent.W, inner.Extent.H}); err != nil {
+					return nil, false, err
+				}
+				if err := includeText(inner); err != nil {
 					return nil, false, err
 				}
 			}
@@ -183,6 +225,14 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 		return nil, false, fmt.Errorf("%w: fragment extent overflow", ErrInvalidFit)
 	}
 	result.extent = InlineExtent{w, h}
+	result.allocationBounds, err = allocation.rect()
+	if err != nil {
+		return nil, false, err
+	}
+	result.contentBounds, err = content.rect()
+	if err != nil {
+		return nil, false, err
+	}
 	if owner := r.fitter.program.paragraphOwner; owner != 0 {
 		// The envelope exists only for ordinary used-value/flow replay. Source
 		// paragraph ownership is retained, but its coordinate origin is now the

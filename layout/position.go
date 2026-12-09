@@ -76,6 +76,9 @@ func validateNormalFlowPositions(n *LayoutNode) error {
 	if n == nil {
 		return nil
 	}
+	if err := validateTextOverflowOwner(n); err != nil {
+		return err
+	}
 	if err := validateListNode(n); err != nil {
 		return fmt.Errorf("box %d: %w", n.BoxID, err)
 	}

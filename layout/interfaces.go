@@ -2,10 +2,12 @@ package layout
 
 import "reflect"
 
-// InlineExtent is the paragraph's overall layout extent in CSS pixels, not ink
+// InlineExtent is the paragraph's allocated layout extent in CSS pixels, not ink
 // bounds. H includes paragraph-owned trailing space but excludes owner box edges
 // and margins. W may exceed ContentWidth; it does not resize the containing block.
 // Both dimensions must be finite and nonnegative. Empty groups may reserve space.
+// Report overflowing text separately in TextBounds; never clamp intrinsic widths
+// or conceal atomic/marker geometry in those text-only bounds.
 type InlineExtent struct{ W, H float32 }
 
 // UsedValuesView exposes copies of resolved values without exposing the map.
@@ -25,13 +27,14 @@ func (v usedValuesView) Lookup(id BoxID) (UsedValues, bool) {
 // valid). Used and Atomics are scoped to this layout invocation; input tables must
 // not be mutated while it runs. The adapter supplies its own source/style lookup.
 type InlineRequest struct {
-	Group        *LayoutNode // BoxAnonymousInline; Group.BoxID is the retention key
-	OwnerID      BoxID
-	ContentWidth float32
-	Used         UsedValuesView
-	Atomics      RealizedAtomicsView
-	FirstLine    FirstLineMinimum
-	Markers      []InlineMarker // generated inside items in source order; read-only
+	Group             *LayoutNode // BoxAnonymousInline; Group.BoxID is the retention key
+	OwnerID           BoxID
+	ContentWidth      float32
+	AllowTextOverflow bool // exact owner policy, not inherited across nested containers
+	Used              UsedValuesView
+	Atomics           RealizedAtomicsView
+	FirstLine         FirstLineMinimum
+	Markers           []InlineMarker // generated inside items in source order; read-only
 }
 
 // InlineLayouter returns extent and placements of core-owned atomic boxes.
@@ -77,10 +80,15 @@ type AtomicPlacement struct {
 // InlineResult contains no paragraph payload. Every realized item must be placed
 // exactly once, including zero-sized items. The adapter retains typography data.
 type InlineResult struct {
-	Extent    InlineExtent
-	Atomics   []AtomicPlacement
-	FirstLine FirstLineAnchor
-	Markers   []MarkerPlacement // exactly one per requested inside occurrence
+	// TextBounds optionally reports actual text layout bounds relative to the
+	// group origin, including preserved spaces (not glyph ink). Nil means the
+	// allocation rectangle. It is copied during the callback; atomics/markers
+	// retain their separate physical geometry. Vertical bounds must lie in Extent.H.
+	TextBounds *Rect
+	Extent     InlineExtent
+	Atomics    []AtomicPlacement
+	FirstLine  FirstLineAnchor
+	Markers    []MarkerPlacement // exactly one per requested inside occurrence
 	// AllowsMarginCollapse certifies that this group has no line boxes that
 	// separate adjoining margins. Empty lines may be ignored only under the
 	// CSS empty-line rules; zero height by itself does not establish this.

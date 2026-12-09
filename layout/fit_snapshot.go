@@ -20,6 +20,9 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 		if src == nil || src.BoxID == 0 || p.nodes[src.BoxID] != nil {
 			return nil, fitError(0, ErrInvalidFit, "nil, duplicate or zero box identity")
 		}
+		if err := validateTextOverflowOwner(src); err != nil {
+			return nil, &FitError{src.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+		}
 		n := *src
 		if err := validateListNode(src); err != nil {
 			return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}

@@ -189,7 +189,7 @@ func layoutBlockContent(
 			return blockContentResult{}, err
 		}
 		result, err := inline.LayoutInline(InlineRequest{
-			Group: inlineRoot, OwnerID: node.BoxID, ContentWidth: used[node.BoxID].ContentWidth,
+			Group: inlineRoot, OwnerID: node.BoxID, AllowTextOverflow: node.AllowTextOverflow, ContentWidth: used[node.BoxID].ContentWidth,
 			Used:      usedValuesView{table: used},
 			Atomics:   realizedAtomicsView{items: items},
 			FirstLine: markers.minimum(node.BoxID),
@@ -201,6 +201,9 @@ func layoutBlockContent(
 		extent := result.Extent
 		if !finite(extent.W) || !finite(extent.H) || extent.W < 0 || extent.H < 0 {
 			return blockContentResult{}, fmt.Errorf("inline group %d: invalid layout extent %+v", inlineRoot.BoxID, extent)
+		}
+		if _, err := paragraphTextBounds(extent, result.TextBounds); err != nil {
+			return blockContentResult{}, fmt.Errorf("inline group %d: %w", inlineRoot.BoxID, err)
 		}
 		if err := markers.acceptAnchor(node.BoxID, result); err != nil {
 			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
