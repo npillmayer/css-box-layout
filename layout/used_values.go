@@ -1,5 +1,7 @@
 package layout
 
+import "github.com/npillmayer/css-box-layout/text"
+
 type UsedValuesTable map[BoxID]UsedValues
 
 type UsedValues struct {
@@ -34,9 +36,9 @@ type ComputedStyle struct {
 	// List is required for list items and nil otherwise. It is resolved by the
 	// adapter, copied during construction, and never inherited by core.
 	List       *ListStyle
-	Position   PositionKind // zero is static; not inherited
-	Fixed      *FixedStyle  // fixed-root constraints only; nil means auto insets/height
-	WhiteSpace WhiteSpace   // computed inherited value; zero is normal
+	Position   PositionKind    // zero is static; not inherited
+	Fixed      *FixedStyle     // fixed-root constraints only; nil means auto insets/height
+	WhiteSpace text.WhiteSpace // computed inherited value; zero is normal
 	Width      Length
 	Margin     EdgeLengths
 	Padding    EdgeLengths

@@ -2,6 +2,7 @@ package layout
 
 import (
 	"errors"
+	"github.com/npillmayer/css-box-layout/text"
 	"math"
 	"reflect"
 	"sync"
@@ -179,7 +180,7 @@ func TestResolveFixedGeometryInvalidInput(t *testing.T) {
 		{"auto padding", func(s *ComputedStyle, _ *Rect, _ *FixedLayoutOptions) { s.Padding.Left = lenAuto() }},
 		{"negative border", func(s *ComputedStyle, _ *Rect, _ *FixedLayoutOptions) { s.Border.Top = lenPx(-1) }},
 		{"nonfinite margin", func(s *ComputedStyle, _ *Rect, _ *FixedLayoutOptions) { s.Margin.Bottom.Value = inf }},
-		{"bad whitespace", func(s *ComputedStyle, _ *Rect, _ *FixedLayoutOptions) { s.WhiteSpace = WhiteSpace(99) }},
+		{"bad whitespace", func(s *ComputedStyle, _ *Rect, _ *FixedLayoutOptions) { s.WhiteSpace = text.WhiteSpace(99) }},
 		{"em needs font", func(s *ComputedStyle, _ *Rect, _ *FixedLayoutOptions) { s.Width = lenEm(1) }},
 		{"zero em needs font", func(s *ComputedStyle, _ *Rect, _ *FixedLayoutOptions) { s.Margin.Left = lenEm(0) }},
 		{"percent overflow", func(s *ComputedStyle, _ *Rect, _ *FixedLayoutOptions) { s.Width = lenPct(math.MaxFloat32) }},

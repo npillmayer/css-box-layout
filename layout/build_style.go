@@ -2,12 +2,13 @@ package layout
 
 import (
 	"fmt"
+	"github.com/npillmayer/css-box-layout/text"
 	"maps"
 	"slices"
 )
 
 // buildStyle snapshots the adapter's typed values before structural normalization.
-func buildStyle(r *RenderNode, inheritedFont float32, inheritedWhitespace WhiteSpace) (*ComputedStyle, error) {
+func buildStyle(r *RenderNode, inheritedFont float32, inheritedWhitespace text.WhiteSpace) (*ComputedStyle, error) {
 	for _, prop := range slices.Sorted(maps.Keys(r.Styles)) {
 		switch prop {
 		case "list-style", "list-style-type", "list-style-position", "list-style-image":
@@ -48,7 +49,7 @@ func validateComputedStyle(style ComputedStyle) error {
 	if err := validatePosition(style); err != nil {
 		return err
 	}
-	if style.WhiteSpace > WhiteSpaceBreakSpaces {
+	if style.WhiteSpace > text.WhiteSpaceBreakSpaces {
 		return fmt.Errorf("invalid computed white-space")
 	}
 	if !finite(style.FontSizePx) || style.FontSizePx < 0 {
@@ -98,7 +99,7 @@ func cloneComputedStyle(style ComputedStyle) ComputedStyle {
 }
 
 // Anonymous wrappers inherit font size and white-space, not box widths or edges.
-func setAnonymousStyles(children []*LayoutNode, fontSize float32, whitespace WhiteSpace) {
+func setAnonymousStyles(children []*LayoutNode, fontSize float32, whitespace text.WhiteSpace) {
 	for _, child := range children {
 		if child.Box != BoxAnonymousBlock && child.Box != BoxAnonymousInline {
 			continue

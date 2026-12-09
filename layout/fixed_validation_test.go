@@ -2,6 +2,7 @@ package layout
 
 import (
 	"errors"
+	"github.com/npillmayer/css-box-layout/text"
 	"math"
 	"reflect"
 	"testing"
@@ -34,7 +35,7 @@ func TestFixedSizingRejectsInvalidInputsBeforeMeasurement(t *testing.T) {
 		{"invalid inset", func(n **LayoutNode, _ *Rect, _ *float32) { (*n).Style.Fixed.Insets.Left.Value = float32(math.NaN()) }},
 		{"invalid height", func(n **LayoutNode, _ *Rect, _ *float32) { (*n).Style.Fixed.Height = lenPx(-1) }},
 		{"bad computed font", func(n **LayoutNode, _ *Rect, _ *float32) { (*n).Style.FontSizePx = -1 }},
-		{"bad white space", func(n **LayoutNode, _ *Rect, _ *float32) { (*n).Style.WhiteSpace = WhiteSpace(99) }},
+		{"bad white space", func(n **LayoutNode, _ *Rect, _ *float32) { (*n).Style.WhiteSpace = text.WhiteSpace(99) }},
 		{"negative viewport width", func(_ **LayoutNode, v *Rect, _ *float32) { v.W = -1 }},
 		{"negative viewport height", func(_ **LayoutNode, v *Rect, _ *float32) { v.H = -1 }},
 		{"nan viewport origin", func(_ **LayoutNode, v *Rect, _ *float32) { v.X = float32(math.NaN()) }},

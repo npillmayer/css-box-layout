@@ -2,6 +2,7 @@ package layout
 
 import (
 	"fmt"
+	"github.com/npillmayer/css-box-layout/text"
 
 	"golang.org/x/net/html"
 )
@@ -48,7 +49,7 @@ func buildLayoutTrees(renderRoot *RenderNode, opts BuildOptions, trace *normaliz
 	if renderRoot.Display.Kind == DisplayNone {
 		return &LayoutTrees{}, nil
 	}
-	style, err := buildStyle(renderRoot, 0, WhiteSpaceNormal)
+	style, err := buildStyle(renderRoot, 0, text.WhiteSpaceNormal)
 	if err != nil {
 		return nil, err
 	}

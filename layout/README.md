@@ -77,6 +77,13 @@ _ = res
 
 ## Supplying styles and text sources
 
+`ComputedStyle.WhiteSpace` uses the shared `text.WhiteSpace` type. Box construction
+recognizes all six modes; text processing lives in [`text`](../text/README.md).
+Its checked `PrepareInline` supports normal/pre with explicit fixed tab expansion
+and source maps. This does not implement preserved-space line layout in an
+external paragraph service or change any document loader profile.
+
+
 `MeasureIntrinsic(tree, resolveContext, intrinsicMeasurer, markerMeasurer)` exposes the same
 recursive intrinsic pass used by auto sizing. It returns CSS-pixel border-box
 bounds excluding the supplied root's margins. Definite widths contribute their

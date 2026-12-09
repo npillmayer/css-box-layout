@@ -9,7 +9,7 @@ import (
 )
 
 func TestWhitespaceBoxGeneration(t *testing.T) {
-	for _, mode := range []WhiteSpace{WhiteSpaceNormal, WhiteSpaceNowrap, WhiteSpacePre, WhiteSpacePreWrap, WhiteSpacePreLine, WhiteSpaceBreakSpaces} {
+	for _, mode := range []text.WhiteSpace{text.WhiteSpaceNormal, text.WhiteSpaceNowrap, text.WhiteSpacePre, text.WhiteSpacePreWrap, text.WhiteSpacePreLine, text.WhiteSpaceBreakSpaces} {
 		for _, content := range []string{" \t", "\n", "\r", "\u00a0", "\u2028", "x"} {
 			for _, container := range []Display{blockDisplay, flowRootDisplay, inlineBlockDisplay} {
 				ws := newRenderText(3, content)
@@ -27,7 +27,7 @@ func TestWhitespaceBoxGeneration(t *testing.T) {
 				if container == inlineBlockDisplay {
 					n = n.Children[0]
 				}
-				collapse := (mode == WhiteSpaceNormal || mode == WhiteSpaceNowrap) && (content == " \t" || content == "\n" || content == "\r") || mode == WhiteSpacePreLine && content == " \t"
+				collapse := (mode == text.WhiteSpaceNormal || mode == text.WhiteSpaceNowrap) && (content == " \t" || content == "\n" || content == "\r") || mode == text.WhiteSpacePreLine && content == " \t"
 				count := 3
 				if collapse {
 					count = 1
@@ -75,10 +75,10 @@ func TestWhitespaceInheritanceAndEdges(t *testing.T) {
 	// nil child styles inherit pre; explicit normal overrides it.
 	parent := newRenderElement(1, blockDisplay, newRenderText(2, " "), newRenderElement(3, blockDisplay))
 	s := DefaultComputedStyle()
-	s.WhiteSpace = WhiteSpacePre
+	s.WhiteSpace = text.WhiteSpacePre
 	parent.Style = &s
 	root, err := BuildLayoutTree(parent, BuildOptions{})
-	if err != nil || len(root.Children) != 2 || root.Children[0].Style.WhiteSpace != WhiteSpacePre {
+	if err != nil || len(root.Children) != 2 || root.Children[0].Style.WhiteSpace != text.WhiteSpacePre {
 		t.Fatal("inheritance", root, err)
 	}
 	normal := DefaultComputedStyle()

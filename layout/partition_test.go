@@ -51,12 +51,12 @@ func partitionFixture() (original, residual, branch *RenderNode) {
 	before, after := newRenderText(2, "Before "), newRenderText(3, " after.")
 	content := newRenderText(5, "café\u00a0soft\u00adhyphen")
 	content.Text = &text.TextRef{Source: 42, Range: text.TextRange{Start: 100, End: 100 + uint64(len(content.HTML.Data))}}
-	content.Style = &ComputedStyle{FontSizePx: 36, WhiteSpace: WhiteSpacePre}
+	content.Style = &ComputedStyle{FontSizePx: 36, WhiteSpace: text.WhiteSpacePre}
 	atomic := newRenderElement(6, inlineBlockDisplay, newRenderText(7, "\n"))
 	branch = newRenderElement(4, flowRootDisplay, content, atomic, newRenderElement(8, blockDisplay))
 	style := DefaultComputedStyle()
 	style.FontSizePx = 24
-	style.WhiteSpace = WhiteSpacePre
+	style.WhiteSpace = text.WhiteSpacePre
 	style.Width = lenPct(.75)
 	style.Margin.Left = lenPx(10)
 	style.Padding.Left = lenPx(8)
@@ -65,7 +65,7 @@ func partitionFixture() (original, residual, branch *RenderNode) {
 	emptied := newRenderElement(9, blockDisplay, branch)
 	emptied.Style = &ComputedStyle{Width: lenAuto(), FontSizePx: 80, Padding: edges(lenPx(16)), Border: edges(lenPx(1))}
 	original = newRenderElement(1, blockDisplay, before, emptied, after)
-	original.Style = &ComputedStyle{Width: lenAuto(), FontSizePx: 16, WhiteSpace: WhiteSpaceNormal}
+	original.Style = &ComputedStyle{Width: lenAuto(), FontSizePx: 16, WhiteSpace: text.WhiteSpaceNormal}
 	// Adapter filtering happens before normalization. The engine neither routes
 	// names nor clones source ancestors into a detached branch.
 	residual = copyRenderProjection(original)
@@ -106,7 +106,7 @@ func TestBuildPartitionedProjectionsPreserveSourcesAndContext(t *testing.T) {
 			if n.NodeID != 0 {
 				t.Fatal("invented anonymous source")
 			}
-			if n.Style.FontSizePx != 24 || n.Style.WhiteSpace != WhiteSpacePre {
+			if n.Style.FontSizePx != 24 || n.Style.WhiteSpace != text.WhiteSpacePre {
 				t.Fatal("anonymous owner lost source context")
 			}
 		}

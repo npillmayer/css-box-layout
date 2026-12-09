@@ -2,6 +2,7 @@ package layout
 
 import (
 	"fmt"
+	"github.com/npillmayer/css-box-layout/text"
 	"unicode/utf8"
 
 	"golang.org/x/net/html"
@@ -24,10 +25,10 @@ func BlockItem(n *LayoutNode) FlowItem  { return FlowItem{Kind: FlowBlock, Node:
 
 // Entry point for a block container (BoxBlock / BoxAnonymousBlock / BoxInlineBlock):
 func buildBlockContainer(gen *treeBuilder, r *RenderNode, box BoxKind, boxID BoxID) (*LayoutNode, error) {
-	return buildBlockContainerWithFont(gen, r, box, boxID, 0, WhiteSpaceNormal)
+	return buildBlockContainerWithFont(gen, r, box, boxID, 0, text.WhiteSpaceNormal)
 }
 
-func buildBlockContainerWithFont(gen *treeBuilder, r *RenderNode, box BoxKind, boxID BoxID, inheritedFont float32, inheritedWhitespace WhiteSpace) (*LayoutNode, error) {
+func buildBlockContainerWithFont(gen *treeBuilder, r *RenderNode, box BoxKind, boxID BoxID, inheritedFont float32, inheritedWhitespace text.WhiteSpace) (*LayoutNode, error) {
 	if r == nil {
 		return nil, nil
 	}
@@ -76,10 +77,10 @@ func buildBlockContainerWithStyle(gen *treeBuilder, r *RenderNode, box BoxKind, 
 
 // Builds an inline-level subtree, but may return hoisted blocks as FlowBlock items:
 func buildInlineFlow(gen *treeBuilder, r *RenderNode, parentBoxID BoxID) ([]FlowItem, error) {
-	return buildInlineFlowWithFont(gen, r, parentBoxID, 0, WhiteSpaceNormal)
+	return buildInlineFlowWithFont(gen, r, parentBoxID, 0, text.WhiteSpaceNormal)
 }
 
-func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID, inheritedFont float32, inheritedWhitespace WhiteSpace) (result []FlowItem, failure error) {
+func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID, inheritedFont float32, inheritedWhitespace text.WhiteSpace) (result []FlowItem, failure error) {
 	defer func() {
 		if gen.trace != nil && r != nil && failure == nil {
 			for _, item := range result {
@@ -176,7 +177,7 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 	}
 }
 
-func buildText(r *RenderNode, opts BuildOptions, whitespace WhiteSpace) (*LayoutNode, error) {
+func buildText(r *RenderNode, opts BuildOptions, whitespace text.WhiteSpace) (*LayoutNode, error) {
 	if r == nil || r.HTMLNode() == nil {
 		return nil, nil
 	}
@@ -204,7 +205,7 @@ func buildText(r *RenderNode, opts BuildOptions, whitespace WhiteSpace) (*Layout
 	if uint64(len(content)) != ref.Range.End-ref.Range.Start || !utf8.ValidString(content) {
 		return nil, buildError(r.ID, fmt.Errorf("text reader must supply the referenced UTF-8 range"))
 	}
-	return &LayoutNode{Box: BoxText, Text: ref, collapsibleText: whitespace.collapsesEntirely(content)}, nil
+	return &LayoutNode{Box: BoxText, Text: ref, collapsibleText: whitespace.CollapsesEntirely(content)}, nil
 }
 
 /*

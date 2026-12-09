@@ -2,6 +2,7 @@ package layout
 
 import (
 	"errors"
+	"github.com/npillmayer/css-box-layout/text"
 	"math"
 	"reflect"
 	"sync"
@@ -30,7 +31,7 @@ func TestBuildLayoutTreesFixedBranches(t *testing.T) {
 	inner := fixedElement(7, inlineBlockDisplay, newRenderText(8, "nested"))
 	outer := fixedElement(4, inlineDisplay, newRenderText(5, "before"),
 		newRenderElement(6, blockDisplay, inner), newRenderText(9, "after"))
-	outer.Style.WhiteSpace = WhiteSpacePre
+	outer.Style.WhiteSpace = text.WhiteSpacePre
 	constraints := DefaultFixedStyle()
 	constraints.Insets.Left = lenPx(-5)
 	constraints.Insets.Bottom = lenPct(.1)
@@ -81,7 +82,7 @@ func TestBuildLayoutTreesFixedBranches(t *testing.T) {
 	if len(fixed.Children) != 3 || fixed.Children[0].Box != BoxAnonymousBlock || fixed.Children[2].Box != BoxAnonymousBlock {
 		t.Fatal("fixed interior was not independently normalized")
 	}
-	if fixed.Children[0].Style.WhiteSpace != WhiteSpacePre || fixed.Children[0].Children[0].Children[0].Style.WhiteSpace != WhiteSpacePre {
+	if fixed.Children[0].Style.WhiteSpace != text.WhiteSpacePre || fixed.Children[0].Children[0].Children[0].Style.WhiteSpace != text.WhiteSpacePre {
 		t.Fatal("fixed interior lost inherited white-space")
 	}
 	if len(trees.Flow.Children) != 1 || len(trees.Flow.Children[0].Children) != 1 || len(trees.Flow.Children[0].Children[0].Children) != 2 {
