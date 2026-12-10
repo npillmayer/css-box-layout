@@ -1,7 +1,8 @@
 # BOX-TABLE-00 acceptance data
 
-Status: accepted core contract data, 2026-12-10; BOX-TABLE-01 construction and
-execution gates are implemented. Numeric sizing/layout/fitting are still pending.
+Status: accepted core contract data, 2026-12-10; BOX-TABLE-01/02 construction,
+intrinsic measurement and preliminary resolution are implemented. Column
+allocation, geometry and fitting are still pending.
 The [target contract](../../../doc/CSS-Algo-Overview.md#initial-table-contract),
 [typed input](../../../doc/Pass-Signatures.md#table-contract-signatures),
 and [execution stages](../../../doc/Tables-Exec-Roadmap.md) own the semantics.
@@ -23,9 +24,14 @@ paragraph checkpoints or assertions of existing behavior.
 BOX-TABLE-01 runtime evidence is in [table_test.go](../../table_test.go) and
 [table_gates_test.go](../../table_gates_test.go): all five structural cases and
 19 construction-time rejections, plus source/ownership, ancestry, enumeration
-and gate regressions. `nonzero-em-missing-font` is explicitly reserved for
-BOX-TABLE-02 resolution; build preserves unresolved em values. The remaining
-numeric/protocol scenarios still require their owning stages.
+and gate regressions. BOX-TABLE-02 now executes `nonzero-em-missing-font` during
+resolution; build still preserves unresolved em values.
+
+[table_sizing_test.go](../../table_sizing_test.go) executes the intrinsic portions
+of all eight `widths` and seven `tables` fixtures, plus all three `length_resolution`
+fixtures. It also checks pending values, effective fonts, bounds/protocol errors,
+overflow, cache ownership, retries and concurrent reuse. These tests do not yet
+certify selected column widths, heights, geometry or fit traces.
 
 ## Conventions and services
 

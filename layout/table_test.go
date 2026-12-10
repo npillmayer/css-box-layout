@@ -338,7 +338,19 @@ func TestTableRejectionFixtures(t *testing.T) {
 			case "infinite-spacing":
 				n.Style.Table.BorderSpacingY.Value = float32(math.Inf(1))
 			case "nonzero-em-missing-font":
-				t.Skip("BOX-TABLE-02 resolves effective source/fallback fonts")
+				n.Style.FontSizePx = 0
+				n.Style.Table.BorderSpacingX = lenEm(1)
+				built := buildGroupFixture(t, n) // Construction keeps the unresolved length.
+				used, err := ResolveUsedValues(built, ResolveContext{})
+				if used != nil || !errors.Is(err, ErrInvalidTable) {
+					t.Fatal(used, err)
+				}
+				calls := 0
+				bounds, err := MeasureIntrinsic(built, ResolveContext{}, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{}, nil }), nil)
+				if bounds != (IntrinsicWidths{}) || !errors.Is(err, ErrInvalidTable) || calls != 0 {
+					t.Fatal(bounds, err, calls)
+				}
+				return
 			case "unequal-row-count":
 				body.ChildrenNodes[0].ChildrenNodes = body.ChildrenNodes[0].ChildrenNodes[:1]
 				at = body.ChildrenNodes[0].ID

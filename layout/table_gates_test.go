@@ -20,7 +20,7 @@ func manualTable() *LayoutNode {
 	return &LayoutNode{BoxID: 1, NodeID: 1, Box: BoxTable, FC: FCTable, EstablishesBFC: true, Style: &s, Children: []*LayoutNode{header}}
 }
 
-func tableExecutionGates(t *testing.T, root *LayoutNode, cause error) {
+func tableExecutionGates(t *testing.T, root *LayoutNode, cause error, sizingSupported bool) {
 	t.Helper()
 	calls := 0
 	inline := resultFunc(func(InlineRequest) (InlineResult, error) { calls++; return InlineResult{}, nil })
@@ -41,17 +41,27 @@ func tableExecutionGates(t *testing.T, root *LayoutNode, cause error) {
 	}
 	ctx := ResolveContext{ContainingBlock: Rect{W: 100}, FontSizePx: 16}
 	used, err := ResolveUsedValues(root, ctx)
-	if used != nil {
-		t.Fatal("published used values")
+	if sizingSupported {
+		if err != nil || len(used) == 0 {
+			t.Fatal("preliminary table resolution", used, err)
+		}
+		if _, err := MeasureIntrinsic(root, ctx, measure, markers); err != nil {
+			t.Fatal("table intrinsic measurement", err)
+		}
+		calls = 0
+	} else {
+		if used != nil {
+			t.Fatal("published used values")
+		}
+		check(err)
+		w, err := MeasureIntrinsic(root, ctx, measure, markers)
+		if w != (IntrinsicWidths{}) {
+			t.Fatal("published widths", w)
+		}
+		check(err)
 	}
-	check(err)
-	w, err := MeasureIntrinsic(root, ctx, measure, markers)
-	if w != (IntrinsicWidths{}) {
-		t.Fatal("published widths", w)
-	}
-	check(err)
 	for _, layout := range []func(*LayoutNode, UsedValuesTable, InlineLayouter, IntrinsicMeasurer, LayoutContext, LayoutOptions) (*LayoutResult, error){FlowLayout, ComputeLayoutWithConstraints} {
-		result, err := layout(root, nil, inline, measure, LayoutContext{}, LayoutOptions{Markers: markers})
+		result, err := layout(root, used, inline, measure, LayoutContext{}, LayoutOptions{Markers: markers})
 		if result != nil {
 			t.Fatal("published geometry")
 		}
@@ -109,7 +119,7 @@ func TestTableExecutionGates(t *testing.T) {
 				root.Children[0].Children[0].Children[0].AllowTextOverflow = true
 			}
 			before := copyTestTree(root)
-			tableExecutionGates(t, root, ErrUnsupportedTable)
+			tableExecutionGates(t, root, ErrUnsupportedTable, true)
 			if !reflect.DeepEqual(root, before) {
 				t.Fatal("gate changed input")
 			}
@@ -212,7 +222,7 @@ func TestTableManualInputValidation(t *testing.T) {
 			case "row-root":
 				root = row
 			}
-			tableExecutionGates(t, root, cause)
+			tableExecutionGates(t, root, cause, false)
 		})
 	}
 }

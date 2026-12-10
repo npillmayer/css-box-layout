@@ -17,6 +17,7 @@ type UsedValues struct {
 	EdgesPending    bool
 	containingWidth float32
 	fontSizePx      float32
+	tableSpacing    tableSpacing // Private, resolved only on a table principal.
 }
 
 type ResolvePolicy struct{}
@@ -162,9 +163,12 @@ func childResolveContext(node *LayoutNode, parent ResolveContext, used UsedValue
 	return ctx
 }
 
-func resolveUsedValues(node *LayoutNode, ctx ResolveContext, table UsedValuesTable) {
+func resolveUsedValues(node *LayoutNode, ctx ResolveContext, table UsedValuesTable) error {
 	if node == nil || node.Box == BoxMarker {
-		return
+		return nil
+	}
+	if node.Box == BoxTable {
+		return resolveTableUsedValues(node, ctx, table)
 	}
 	style := styleOrDefault(node.Style)
 	// em lengths use this element's computed font size, not its parent's.
@@ -196,8 +200,11 @@ func resolveUsedValues(node *LayoutNode, ctx ResolveContext, table UsedValuesTab
 
 	childCtx := childResolveContext(node, ctx, used)
 	for _, child := range node.Children {
-		resolveUsedValues(child, childCtx, table)
+		if err := resolveUsedValues(child, childCtx, table); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // resolveBlockMargins applies the CSS normal-flow width equation for the current

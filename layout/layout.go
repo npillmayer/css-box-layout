@@ -24,7 +24,7 @@ func BuildLayoutTree(renderRoot *RenderNode, opts BuildOptions) (*LayoutNode, er
 // a representational remainder does not become an auto margin. Auto inline-block
 // widths and dependent values remain pending until intrinsic sizing in FlowLayout.
 // Neither the input tree nor its styles are modified.
-// Table execution is pending and returns ErrUnsupportedTable.
+// Table edges/spacing resolve, but shared widths and auto margins remain pending.
 func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, error) {
 	if err := validateNormalFlowParticipants(root); err != nil {
 		return nil, err
@@ -33,7 +33,12 @@ func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, e
 	if root == nil {
 		return used, nil
 	}
-	resolveUsedValues(root, ctx, used)
+	if err := validateTableResolution(root, ctx); err != nil {
+		return nil, err
+	}
+	if err := resolveUsedValues(root, ctx, used); err != nil {
+		return nil, err
+	}
 	return used, nil
 }
 
@@ -58,6 +63,9 @@ func FlowLayout(
 			Geometry: make(LayoutGeometryTable),
 			Markers:  make(MarkerGeometryTable),
 		}, nil
+	}
+	if err := rejectTableExecution(root); err != nil {
+		return nil, err
 	}
 	if err := validateNormalFlowParticipants(root); err != nil {
 		return nil, err

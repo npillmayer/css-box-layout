@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// MeasureIntrinsic returns a normalized block container's intrinsic border-box
+// MeasureIntrinsic returns a normalized block container or table's intrinsic border-box
 // widths in CSS pixels, excluding its own margins. A definite width contributes
 // that width plus padding/borders; auto width recursively measures content.
 // ctx supplies a definite containing width for the root's percentages and a
@@ -31,10 +31,10 @@ func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext
 	if root == nil {
 		return IntrinsicWidths{}, nil
 	}
-	if err := rejectTableExecution(root); err != nil {
+	if _, err := validateTableTree(root); err != nil {
 		return IntrinsicWidths{}, err
 	}
-	if !IsBlockContainer(root.Box) || !finite(ctx.ContainingBlock.W) || ctx.ContainingBlock.W < 0 || !finite(ctx.FontSizePx) || ctx.FontSizePx < 0 {
+	if (!IsBlockContainer(root.Box) && root.Box != BoxTable) || !finite(ctx.ContainingBlock.W) || ctx.ContainingBlock.W < 0 || !finite(ctx.FontSizePx) || ctx.FontSizePx < 0 {
 		return IntrinsicWidths{}, fmt.Errorf("invalid intrinsic root or context")
 	}
 	if err := validateMarkerTrees(root); err != nil {
@@ -44,6 +44,9 @@ func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext
 		return IntrinsicWidths{}, err
 	}
 	if err := validateAtomicWidths(root); err != nil {
+		return IntrinsicWidths{}, err
+	}
+	if err := validateTableResolution(root, ctx); err != nil {
 		return IntrinsicWidths{}, err
 	}
 	metrics := newMarkerMetrics(markers)
@@ -193,8 +196,14 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 	}
 	ctx := ResolveContext{FontSizePx: font, widthUnresolved: true}
 	var w IntrinsicWidths
-	if isInlineOnlyBlockContainer(n) {
-		if p.measure == nil {
+	if n.Box == BoxTable {
+		var err error
+		w, err = p.tableContent(n, font)
+		if err != nil {
+			return IntrinsicWidths{}, err
+		}
+	} else if isInlineOnlyBlockContainer(n) {
+		if nilInterfaceValue(p.measure) {
 			return w, fmt.Errorf("box %d: intrinsic measurer required for auto width", n.BoxID)
 		}
 		group := n.Children[0]
@@ -292,7 +301,9 @@ func (pass *intrinsicPass) finalizeAutoWidths(root *LayoutNode, input UsedValues
 			return nil
 		}
 		if refresh {
-			resolveUsedValues(n, ctx, used)
+			if err := resolveUsedValues(n, ctx, used); err != nil {
+				return err
+			}
 		}
 		u := used[n.BoxID]
 		if u.EdgesPending {

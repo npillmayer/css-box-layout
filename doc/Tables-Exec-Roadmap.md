@@ -1,9 +1,9 @@
 # GFM tables: staged implementation roadmap
 
-Status: BOX-TABLE-00 and BOX-TABLE-01 complete, 2026-12-10. BOX-TABLE-02–05 are **not started**;
+Status: BOX-TABLE-00–02 complete, 2026-12-10. BOX-TABLE-03–05 are **not started**;
 BOX-TABLE-06 consumer work is **deferred** while implementation proceeds bottom
-up. Typed table construction, provenance and enumeration are implemented;
-measurement, used values, geometry and fitting still reject tables. This document turns
+up. Typed construction, provenance, enumeration, intrinsic measurement and
+preliminary used values are implemented; geometry and fitting still reject tables. This document turns
 [Tables-Initial-Design.md](Tables-Initial-Design.md) into staged work.
 
 This is the table-specific task list, not a second decision log. Record frozen
@@ -37,7 +37,7 @@ content. Existing suppressed-subtree behavior remains intact.
 | --- | --- | --- | --- |
 | BOX-TABLE-00 (complete) | Contracts and numeric acceptance fixtures | Design | None; documented expectations only |
 | BOX-TABLE-01 (complete) | Typed structure, normalization and enumeration | 00 | Build, provenance and inline-group enumeration |
-| BOX-TABLE-02 | Intrinsic measurement and pending used values | 01 | Standalone measurement and preliminary used-value resolution |
+| BOX-TABLE-02 (complete) | Intrinsic measurement and pending used values | 01 | Standalone measurement and preliminary used-value resolution |
 | BOX-TABLE-03 | Column allocation and final width resolution | 02 | Width helpers verified; `FlowLayout` still rejects tables |
 | BOX-TABLE-04 | Whole-tree table layout and geometry | 03 | Complete layout, including finite overflowing results |
 | BOX-TABLE-05 | Indivisible structural fitting | 04 | Finite fitting, completion, whole-table scopes and resumption |
@@ -175,8 +175,8 @@ from the implementation under test.
 [shared validation and execution gates](../layout/table.go),
 [construction/fixture tests](../layout/table_test.go), and
 [manual-input/gate tests](../layout/table_gates_test.go). All five structural
-fixtures and 19 construction-time rejection fixtures execute; the missing-font
-case deliberately waits for BOX-TABLE-02 length resolution. Further regressions
+fixtures and 19 construction-time rejection fixtures execute; at this stage the
+missing-font case remained reserved for BOX-TABLE-02 length resolution. Further regressions
 cover source-aware errors, spacing/style snapshots, empty cells, ancestry before
 split/diversion, whitespace and suppression provenance, stable identities,
 repeatable/concurrent enumeration and the outside-marker barrier.
@@ -189,24 +189,25 @@ owned snapshots. The style-only fixed-geometry API also rejects Table metadata.
 `go test ./... -count=1`, `go test -race ./... -count=1`, `go build ./...` and
 `go vet ./...` pass. No sibling-module or consumer changes were needed.
 
-## BOX-TABLE-02 — intrinsic measurement and pending widths
+<a id="table-stage-02"></a>
+## BOX-TABLE-02 — intrinsic measurement and pending widths — complete 2026-12-10
 
 **Main surfaces:** [intrinsic.go](../layout/intrinsic.go),
 [used_values.go](../layout/used_values.go),
-[flow_validation.go](../layout/flow_validation.go), and shared table validation.
+[table_sizing.go](../layout/table_sizing.go), and shared table validation.
 
 **Tasks**
 
-- [ ] Extend the existing recursive intrinsic pass with table aggregation:
+- [x] Extend the existing recursive intrinsic pass with table aggregation:
   cell content bounds plus its edges, maxima per column, then summed columns
   plus table edges and `(columnCount + 1)` spacing gaps.
-- [ ] Expose these bounds through `MeasureIntrinsic` for a table root and for
+- [x] Expose these bounds through `MeasureIntrinsic` for a table root and for
   tables inside supported ordinary containers. Reuse invocation-local scratch;
   do not call the public measurement API afresh for every cell.
-- [ ] Resolve definite edges/spacing in `ResolveUsedValues`; leave table/cell
+- [x] Resolve definite edges/spacing in `ResolveUsedValues`; leave table/cell
   widths and dependent descendant widths explicitly pending. Keep preliminary
   zero storage distinct from a resolved zero width.
-- [ ] Validate nonnegative finite spacing/edges, ordered finite intrinsic
+- [x] Validate nonnegative finite spacing/edges, ordered finite intrinsic
   bounds, effective fonts for em lengths and required services. Preserve the
   existing prohibition on unknown-auto percentage dependencies.
 
@@ -221,6 +222,25 @@ owned snapshots. The style-only fixed-geometry API also rejects Table metadata.
 4. Pending values cannot be consumed as final receivers. Published input trees
    and earlier used-value/measurement results remain unchanged on later calls.
 5. Complete `FlowLayout` and finite fitting still reject tables explicitly.
+
+**Evidence:** [runtime sizing tests](../layout/table_sizing_test.go) execute the
+intrinsic portions of all eight width and seven content fixtures, plus all three
+spacing/font fixtures. The remaining resolution rejection fixture now executes
+in [table_test.go](../layout/table_test.go). Bounds include the `170/370` family,
+late/header column maxima, empty groups, images, cell/table edges and fractional
+published-grid enclosure. Further tests cover font inheritance through groups
+and rows, atomic margins once, ordinary/list/flow-root ancestry, cache reuse,
+typed-nil services, invalid bounds, late callback failure, cancellation,
+overflow, concurrent reuse and immutable earlier results.
+
+Preliminary records retain resolved edges and private spacing while table/grid
+and non-replaced inline widths remain pending. Sized replaced widths are
+definite; horizontal auto table margins remain provisional with `EdgesPending`.
+Resolution checks all table lengths before measurement, including below definite
+ancestors. Pending tables still fail flow/fixed/fitting gates before callbacks.
+No allocated column widths, heights, geometry or paragraph output are produced by this stage.
+`go test ./... -count=1`, `go test -race ./... -count=1`, `go build ./...` and
+`go vet ./...` pass. No sibling-module or consumer changes were needed.
 
 ## BOX-TABLE-03 — column allocation and width finalization
 

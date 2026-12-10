@@ -84,7 +84,9 @@ func FixedLayout(
 			ContainingBlock: viewport, FontSizePx: sizing.Used.fontSizePx,
 		}, sizing.Used)
 		for _, child := range root.Children {
-			resolveUsedValues(child, ctx, used)
+			if err := resolveUsedValues(child, ctx, used); err != nil {
+				return nil, err
+			}
 		}
 		used, err = pass.finalizeAutoWidths(root, used)
 		if err != nil {

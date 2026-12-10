@@ -18,7 +18,12 @@ This is a planning artifact, not the algorithm contract.
   (2026-12-10). Structural/rejection fixtures and manual-input regressions pass,
   along with full tests, race tests, build and vet. See
   [stage evidence](Tables-Exec-Roadmap.md#table-stage-01).
-- [ ] BOX-TABLE-02–05: intrinsic sizing through indivisible core fitting, in
+- [x] BOX-TABLE-02: recursive table intrinsics, resolved px/em edges/spacing and
+  explicitly pending grid/cell widths (2026-12-10). Intrinsic portions of all
+  width/content fixtures and all spacing fixtures pass, with resolution, failure,
+  ownership and concurrent-reuse regressions. Full tests, race tests, build and
+  vet pass. See [stage evidence](Tables-Exec-Roadmap.md#table-stage-02).
+- [ ] BOX-TABLE-03–05: column allocation through indivisible core fitting, in
   [stage order](Tables-Exec-Roadmap.md). Consumer stage 06 is deferred while core
   work proceeds bottom up; no `w3c-dom` or adapter work is required for 00–05.
 

@@ -1,12 +1,13 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-TABLE-00/01 (2026-12-10) freeze the
+BOX-TABLE-00–02 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
 [typed input](Pass-Signatures.md#table-contract-signatures) and
 [acceptance fixtures](../layout/testdata/tables/README.md), and implement table
-construction, provenance and enumeration. Table measurement, used values,
-geometry and fitting remain **unimplemented** and explicitly reject table input.
-BOX-TABLE-02–05 are the pending core sequence; consumer
+construction, provenance, enumeration, intrinsic measurement and preliminary
+used values. Column allocation, geometry and fitting remain **unimplemented**;
+flow/fixed/fitting paths explicitly reject table input.
+BOX-TABLE-03–05 are the pending core sequence; consumer
 integration is deferred while core work proceeds bottom up.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07): markerless items retain
@@ -733,10 +734,10 @@ Intrinsic measurement (implemented bounded 2B/3B design):
 ---
 
 <a id="initial-table-contract"></a>
-## Initial table contract — BOX-TABLE-01 construction complete
+## Initial table contract — BOX-TABLE-01/02 construction and measurement complete
 
-Construction and validation below are implemented by BOX-TABLE-01. Sizing,
-geometry and fitting remain accepted targets for their corresponding
+Construction/validation and intrinsic/preliminary resolution below are implemented
+by BOX-TABLE-01/02. Column allocation, geometry and fitting remain targets for their
 [execution stages](Tables-Exec-Roadmap.md). The scope is a caption-free, static block table with one
 header group containing one row and an optional nonempty body group. Every row
 has the same positive cell count. Cells have one inline group and may contain
@@ -792,6 +793,27 @@ placement. A first-child table stops an outside-list-marker baseline search,
 using the existing item-start fallback instead of a cell's first line.
 
 ### Sizing and cell layout
+
+BOX-TABLE-02 implements intrinsic measurement and preliminary resolution only.
+The same recursive pass/cache measures cell groups and sized atomic leaves;
+table/group/row nodes never request paragraphs. Fonts inherit through structural
+roles before each cell's own override. Ordinary definite-width ancestors retain
+their existing prescribed-width shortcut, after table input validation.
+
+Preflight resolves every table subtree's px/em edges and spacing before any
+measurement callback. Nonzero em needs positive effective font context; zero em
+does not. Reject nonfinite resolution and unknown-auto percentage edges, including
+zero percentages in cell descendants. Invalid table lengths cannot reach an
+earlier cell's or sibling's measurer. Service failures retain their cause and
+return zero public bounds. Nil/typed-nil measurers fail when a cell needs measurement.
+
+`ResolveUsedValues` publishes fresh records without running measurements.
+Table/group/row/cell and non-replaced inline records retain zero storage with
+`WidthPending=true`; sized replaced leaves already have definite content widths.
+Padding/borders and specified margins are resolved; horizontal auto table margins
+remain provisional, marked by `EdgesPending`. Resolved spacing is private value
+data on the table record. Ordinary auto-block fill and margin correction do not
+run on the table. Pending storage never becomes a final paragraph receiver.
 
 Measure all cell content min/max bounds before final layout, adding its own
 horizontal edges once. Use column-wise maxima, then sum columns, outer table
@@ -876,10 +898,10 @@ the cell allocation. No new public geometry table is needed.
 
 ### Entry-point and fitting boundaries
 
-BOX-TABLE-01 enables build/provenance/enumeration only; 02 enables intrinsic
-measurement and pending used values; 03 finalizes widths privately; 04 enables
-FlowLayout (including its forwarding entry point). All earlier execution paths
-return `ErrUnsupportedTable` before callbacks. Fixed layout never admits this
+BOX-TABLE-01 build/provenance/enumeration and BOX-TABLE-02 intrinsic measurement
+and pending used values are implemented. Stage 03 finalizes widths privately;
+04 enables FlowLayout (including its forwarding entry point). Pending execution
+paths return `ErrUnsupportedTable` before callbacks. Fixed layout never admits this
 profile. All fit constructors, rebinding and scope paths reject table programs
 with `ErrUnsupportedFit` until BOX-TABLE-05.
 
@@ -903,8 +925,9 @@ permissions and deferred-vertical composition validation remain unchanged.
 
 All passes own fresh scratch/results. Snapshot table metadata and clone fitter
 payloads; retain no mutable caller nodes/services in continuations. Publish
-complete results only. Construction and gate tests execute the BOX-TABLE-01
-fixtures; numeric and fitting data await later runtime tests.
+complete results only. Construction, resolution, intrinsic and gate tests execute
+the corresponding BOX-TABLE-00 fixtures; allocation/geometry/fitting data await
+later runtime tests.
 
 ## 6) Explicit deferrals (not yet)
 

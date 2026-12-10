@@ -54,7 +54,9 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 	// The program was validated and owns its snapshot. A paragraph envelope
 	// may retain an inside occurrence whose principal is outside this scope.
 	used := UsedValuesTable{}
-	resolveUsedValues(p.tree, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: f.options.FontSizePx}, used)
+	if err := resolveUsedValues(p.tree, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: f.options.FontSizePx}, used); err != nil {
+		return FitFailed, &FitError{p.root, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+	}
 	for _, a := range c.locked {
 		maps.Copy(used, a.used)
 	}

@@ -27,8 +27,8 @@ implicit defaults or viewport blockification. Block flow-root stays a normal
 outer block and records independent interior containment in EstablishesBFC.
 BOX-TABLE-01 adds direct table construction with the
 [bounded shape and input rules](CSS-Algo-Overview.md#initial-table-contract).
-Its source-ancestry checks run before split/hoist or fixed diversion. Table
-measurement/layout/fitting remain gated; this does not enable later passes.
+Its source-ancestry checks run before split/hoist or fixed diversion. BOX-TABLE-02
+adds intrinsic measurement and preliminary values; allocation/layout/fitting remain gated.
 
 ```text
 BuildLayoutTree(root):
@@ -121,6 +121,15 @@ remain active; empty flow-roots separate leading and trailing groups.
 | Styles and identity | Preserved source style/NodeID, unique BoxIDs |
 
 ## Pass 2: ResolveUsedValues
+
+For table subtrees, BOX-TABLE-02 preflights px/em edges and spacing, then publishes
+resolved edges with pending grid/cell/inline receiver widths. Sized replaced
+leaves retain definite widths; auto table margins remain provisional. Table
+dispatch bypasses ordinary fill-width resolution. Intrinsic measurement uses
+the existing cell/atomic pass, takes column maxima and encloses published column
+origins plus gaps before adding table edges. See the
+[table contract](CSS-Algo-Overview.md#initial-table-contract); final column
+selection remains BOX-TABLE-03.
 
 ```text
 ResolveUsedValues(root, ctx):

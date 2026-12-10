@@ -1,17 +1,18 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02; list/fitting contracts updated
-2026-12-07; table construction signatures implemented 2026-12-10.
+2026-12-07; table construction and intrinsic/pending-value support implemented 2026-12-10.
 Signatures below describe the current Go API; they are not a claim that
 implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="table-contract-signatures"></a>
-## Table input — BOX-TABLE-01 construction complete
+## Table input — BOX-TABLE-01/02 construction and measurement complete
 
-These types are exported and used by build/provenance/enumeration. Table used
-values, measurement, layout and fitting remain gated until BOX-TABLE-02–05. See the
+These types support build/provenance/enumeration, `MeasureIntrinsic` and
+preliminary `ResolveUsedValues`. Column allocation, layout and fitting await
+BOX-TABLE-03–05. See the
 [target contract](CSS-Algo-Overview.md#initial-table-contract) and
 [stage gates](Tables-Exec-Roadmap.md). Existing paragraph interfaces stay unchanged.
 
@@ -44,8 +45,8 @@ principal and nil everywhere else, including anonymous groups. `DefaultComputedS
 continues to leave it nil. `&TableStyle{}` explicitly requests zero px spacing on
 both axes; no CSS inheritance/defaulting is done here. Only finite nonnegative
 px/em spacing is accepted. Build copies the pointed-to value and preserves
-unresolved lengths. BOX-TABLE-02 will resolve em with the effective source/fallback
-font, requiring positive context for nonzero em. Never cache resolution on input.
+unresolved lengths. BOX-TABLE-02 resolves em with the effective source/fallback
+font, requiring positive context for nonzero em. Resolution never edits input.
 
 Box kinds include `BoxTable`, `BoxTableHeaderGroup`, `BoxTableRowGroup` (body),
 `BoxTableRow`, `BoxTableCell`, with formatting context `FCTable`. Separate header
@@ -75,9 +76,14 @@ unsupported table input with `ErrUnsupportedFit`, preserving the table cause.
 Existing paragraph/service failures keep their original causes; no table text
 service or new callback protocol is introduced.
 
-For BOX-TABLE-02–04, resolved spacing and shared track allocations will be private
-invocation data. `UsedValuesTable` will expose cell `ContentWidth`, padding/borders and
-pending flags. Do not recover a cell's allocated border width by recomposing its
+`UsedValuesTable` now exposes resolved table/cell edges and pending flags;
+resolved spacing is private value data on the table's record. Table/group/row/cell
+and non-replaced inline records have `ContentWidth=0, WidthPending=true` until
+allocation. Explicitly sized replaced leaves retain definite widths. Horizontal
+auto table margins remain zero/provisional with `EdgesPending=true`; specified
+px/em margins are preserved. No new public sizing API or paragraph interface was
+added. Shared tracks remain private data for BOX-TABLE-03. Do not recover a cell's
+eventual allocated border width by recomposing its
 inward-rounded content width; table layout retains the shared track width.
 `LayoutGeometry` remains unchanged and carries the allocated frame. The precise
 [publication rule](CSS-Algo-Overview.md#table-publication) distinguishes allocation
