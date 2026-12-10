@@ -10,6 +10,9 @@ Open changes are tracked in `doc/Current-Checklist.md`.
 <a id="table-contract-signatures"></a>
 ## Table input — BOX-TABLE-01–05 core profile complete
 
+BOX-TABLE-06 adds external GFM continuous-flow evidence without changing these
+core signatures; see the [consumer audit](Tables-Exec-Roadmap.md#table-stage-06).
+
 These types support build/provenance/enumeration, `MeasureIntrinsic` and
 preliminary `ResolveUsedValues`, followed by private column/receiver finalization
 and public `FlowLayout` (also `ComputeLayoutWithConstraints`), plus indivisible

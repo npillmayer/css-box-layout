@@ -1,9 +1,10 @@
 # GFM tables: staged implementation roadmap
 
-Status: BOX-TABLE-00–05 complete, 2026-12-10. BOX-TABLE-06 consumer work is
-**deferred**. Typed construction, provenance, enumeration, intrinsic measurement,
-preliminary used values, width finalization, whole-tree geometry and indivisible
-structural fitting are implemented. The core profile is complete. This document turns
+Status: BOX-TABLE-00–06 complete, 2026-12-10. The bounded GFM continuous-flow
+consumer proof and release audit are complete. Typed construction, provenance,
+enumeration, intrinsic measurement, preliminary used values, width finalization,
+whole-tree geometry and indivisible structural fitting are implemented. The core
+profile is complete. This document turns
 [Tables-Initial-Design.md](Tables-Initial-Design.md) into staged work.
 
 This is the table-specific task list, not a second decision log. Record frozen
@@ -41,11 +42,12 @@ content. Existing suppressed-subtree behavior remains intact.
 | BOX-TABLE-03 (complete) | Column allocation and final width resolution | 02 | Width helpers verified; `FlowLayout` still rejects tables |
 | BOX-TABLE-04 (complete) | Whole-tree table layout and geometry | 03 | Complete layout, including finite overflowing results |
 | BOX-TABLE-05 (complete) | Indivisible structural fitting | 04 | Finite fitting, completion, whole-table scopes and resumption |
-| BOX-TABLE-06 (deferred) | GFM integration and release audit | 05 | Initial profile validated through an owning consumer |
+| BOX-TABLE-06 (complete) | GFM integration and release audit | 05 | Initial profile validated through an owning consumer |
 
 Execute core stages in order. BOX-TABLE-04 is a useful whole-tree milestone;
-BOX-TABLE-05 completes the core profile. Consumer integration remains separate
-deferred work in 06 and must not block core stages. During intermediate stages,
+BOX-TABLE-05 completes the core profile. BOX-TABLE-06 separately validates the
+owning continuous-flow consumer, without adding consumer dependencies to core.
+During intermediate stages,
 unimplemented entry points reject table-bearing input explicitly before service
 callbacks or partial result publication. Adding enum values must not accidentally
 enable generic block processing of table roles.
@@ -434,13 +436,15 @@ example covering unequal columns, wrapping at two widths, an empty header cell,
 intrinsic measurement and an indivisible height retry. This delivers the core
 example and core audit/release checks listed in stage 06. Full tests, race tests,
 build, vet and the independent fixture checker pass. Real GFM projection,
-typography and painting remain deferred consumer evidence.
+typography and painting are validated separately in stage 06 below.
 
-## BOX-TABLE-06 — GFM integration and release audit — deferred
+<a id="table-stage-06"></a>
+## BOX-TABLE-06 — GFM integration and release audit — complete 2026-12-10
 
-Deferred at the user's request to work bottom up. BOX-TABLE-05 delivers the core
-example, audit and release checks below; consumer tasks and real-GFM proof do not
-gate the completed core implementation.
+The owning consumer is tytui's existing continuous-flow `documentlayout` path.
+BOX-TABLE-05 delivered the core example and audit; this stage connects real GFM,
+checked DOM values, real fonts and retained SVG output. Pagelayout's content
+loader and PDF pagination are not enabled by this proof.
 
 **Main surfaces:** public examples and regressions in `layout/`, the owning
 HTML/CSS and paragraph/painting adapters, and the existing contract documents.
@@ -449,20 +453,20 @@ HTML/CSS and paragraph/painting adapters, and the existing contract documents.
 
 - [x] Add a runnable public core example using deterministic services and the
   actual public build/measurement/layout/fitting entry points.
-- [ ] In the owning consumer, add a real GFM source fixture through Markdown,
+- [x] In the owning consumer, add a real GFM source fixture through Markdown,
   HTML/CSS projection, typography, geometry and rendering. Supply the supported
   separate-border/top-alignment stylesheet; preserve header typography and
   left/center/right alignment. Size images before core projection.
-- [ ] Add adapter rejection examples for spans, collapsed borders and other
+- [x] Add adapter rejection examples for spans, collapsed borders and other
   deferred styles, plus core malformed-input examples. Prove neither adapter
   projection nor normalization quietly drops unsupported material.
 - [x] Audit core public entry points and snapshot/replay paths for consistent
   eligibility. Reconcile implemented contracts, signatures, README usage,
   and roadmap evidence; remove intermediate rejection claims
   only where their replacement is implemented.
-- [ ] Reconcile consumer integration notes with the real-GFM proof.
+- [x] Reconcile consumer integration notes with the real-GFM proof.
 - [x] Run the core release checks below; results are recorded in stage 05.
-- [ ] Run the release checks below and record core and consumer results
+- [x] Run the release checks below and record core and consumer results
   separately, including the inspected rendering artifact and known limitations.
 
 **Acceptance criteria**
@@ -491,6 +495,36 @@ HTML/CSS and paragraph/painting adapters, and the existing contract documents.
 6. Every completed stage has its concrete test/example evidence attached here;
    no deferred feature is advertised as supported.
 
+**Completion evidence**
+
+- [Consumer fixture and commands](../../tytui/demo/testdata/tables/README.md),
+  [wide SVG](../../tytui/demo/testdata/tables/table-wide.svg) and
+  [narrow SVG](../../tytui/demo/testdata/tables/table-narrow.svg): Goldmark GFM,
+  explicit CSS and local fonts/images, inspected at 460px and 300px. The long cell
+  wraps from two lines to four; all 15 cell owners, styled headers, alignment,
+  separate borders/backgrounds and the sized image survive the complete path.
+- [GFM integration tests](../../tytui/demo/tables_test.go) cover parser short/excess
+  rows, links/emphasis/code, real font identities, source associations and frozen
+  output across resize. [Adapter tests](../../tytui/documentlayout/table_test.go)
+  cover both breakers, empty cells, unsupported spans/styles/ancestry, malformed
+  structure and a later-cell failure that preserves the prior result.
+- Shared [DOM grammar](../../w3c-dom/style/table.go) and
+  [cascade/default tests](../../w3c-dom/style/css/table_test.go) supply checked
+  spacing and table/alignment vocabulary. The adapter owns typed projection and
+  rejection; core acquires no DOM, Markdown, font or painting dependency.
+- Core and w3c-dom: full ordinary/race tests, build and vet pass. Tytui:
+  `go test ./documentlayout ./htmlinput ./demo/... -count=1`, the same suite with
+  `-race`, and `go build ./...` / `go vet ./...` pass. The independent core fixture
+  checker verifies 70 cases, including 23 numeric/geometry oracles.
+
+The consumer accepts absolute border spacing, its existing px box edges,
+CSS cell alignment and separate solid borders. Legacy presentational attributes
+and authored spans other than literal `1` fail explicitly. Source coordinates
+refer to decoded generated HTML, not Markdown offsets. The explicit local font
+fixtures are licensed and documented with hashes. Core finite fitting remains
+covered by stage 05; consumer pagination, row splitting and repeated headers
+remain future work.
+
 ## Validation and completion discipline
 
 Use focused table tests while developing a stage, alongside affected ordinary
@@ -503,5 +537,5 @@ or real fonts to deterministic core tests.
 Mark a stage complete only when its tasks and acceptance criteria pass. Record
 evidence beside the stage, keeping unimplemented public entry points explicit.
 The core gate is BOX-TABLE-05, including the core release checks; BOX-TABLE-06
-later certifies real-GFM integration. Row-boundary pagination, repeated headers,
-spans and border collapse remain separate future plans.
+certifies bounded continuous-flow real-GFM integration. Row-boundary pagination,
+repeated headers, spans and border collapse remain separate future plans.

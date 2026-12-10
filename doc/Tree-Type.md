@@ -30,7 +30,8 @@ BuildLayoutTree still accepts the local RenderNode projection. It now carries:
   retain source identity. Cells own one anonymous inline group, even when empty;
   other table roles have no paragraph. Construction/provenance/enumeration,
   intrinsic measurement, allocation, whole-tree layout and indivisible fitting
-  are implemented. Fixed tables and consumer integration remain deferred. See the
+  are implemented. BOX-TABLE-06 validates external GFM projection through tytui;
+  fixed tables and consumer pagination remain unsupported. See the
   [table profile](CSS-Algo-Overview.md#initial-table-contract).
 - `Display.ListItem` with `Style.List`: static non-replaced block-flow items
   accept explicit `ListMarkerNone` with Inside or Outside position, and

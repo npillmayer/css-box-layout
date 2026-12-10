@@ -5,8 +5,9 @@ construction, provenance, enumeration, intrinsic measurement and pending used
 values, column allocation, width finalization, whole-tree table geometry and
 indivisible structural fitting. See the
 [frozen choices](#initial-table-decisions) and
-[staged roadmap](Tables-Exec-Roadmap.md). The core profile is complete;
-sibling-module and consumer integration remain deferred.
+[staged roadmap](Tables-Exec-Roadmap.md). BOX-TABLE-06 adds the bounded real-GFM
+continuous-flow proof in w3c-dom/tytui, including retained SVG decoration. Core
+and consumer evidence are complete; consumer pagination remains future work.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07). Markerless static block-flow items
 retain ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square
@@ -603,8 +604,15 @@ and core audit/release checks pass, without sibling-module changes. See
   consume nothing; zero-height tables make structural progress. Source
   provenance inside a table never implies a legal fragmentation boundary.
 
-The core delivery gate, BOX-TABLE-05, is complete. BOX-TABLE-06's consumer/real-GFM proof is
-retained as deferred integration work, not a prerequisite for core stages.
+The core delivery gate, BOX-TABLE-05, is complete. BOX-TABLE-06 completes the
+real-GFM proof through tytui's continuous-flow document adapter. Goldmark owns
+Markdown normalization; w3c-dom owns shared table/alignment grammar and defaults;
+tytui owns source eligibility, explicit local typography, paragraph side-skip
+alignment and retained table/cell decoration. No new core API or dependency is
+needed. The consumer requires absolute spacing, px box edges, CSS alignment and
+solid separate borders; authored spans must be absent or literal `1`. Source
+coordinates address generated HTML. This does not enable pagelayout/content or
+PDF table pagination. See [stage 06 evidence](Tables-Exec-Roadmap.md#table-stage-06).
 Record future representation changes here rather than adding a decision log.
 
 ## 3) Define pass boundaries and signatures

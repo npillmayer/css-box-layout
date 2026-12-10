@@ -6,7 +6,9 @@ geometry, plus indivisible structural fitting, are implemented.
 The [target contract](../../../doc/CSS-Algo-Overview.md#initial-table-contract),
 [typed input](../../../doc/Pass-Signatures.md#table-contract-signatures),
 and [execution stages](../../../doc/Tables-Exec-Roadmap.md) own the semantics.
-Consumer, `w3c-dom`, real-font and painting work is deferred.
+Separate BOX-TABLE-06 [consumer evidence](../../../doc/Tables-Exec-Roadmap.md#table-stage-06)
+covers GFM, w3c-dom, real fonts and retained SVG painting. These core fixtures
+remain independent of those modules and resources.
 
 `box-table-00.json` contains literal expected results, independent of production
 layout code. `verify.py` checks schema, arithmetic, published float32 values and
@@ -58,7 +60,7 @@ cell/image output and copied/concurrent ownership.
 failure, stop, cancellation, work-limit, marker, font and overflow-policy cases.
 The [public example](../../table_example_test.go) demonstrates measurement,
 wrapping and indivisible fitting with deterministic services. Real typography
-and painting remain deferred.
+and painting are covered by the separate consumer proof linked above.
 
 ## Conventions and services
 
@@ -138,5 +140,5 @@ separate cases. JSON strings `NaN` and `+Inf` denote injected nonfinite input.
 | `entrypoint_gates` | BOX-TABLE-01–05: temporary rejection and eventual support, including hand-built trees |
 
 The structural scenario symbols describe typed roles, not HTML parsing.
-Adapter preconditions are documented for future consumers, but their tests and
-CSS property resolution are not BOX-TABLE-00 deliverables.
+Adapter preconditions are exercised in BOX-TABLE-06; their tests and CSS
+property resolution remain outside these BOX-TABLE-00 core fixtures.

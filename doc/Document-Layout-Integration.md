@@ -1,5 +1,10 @@
 # Document Layout Integration
 
+BOX-TABLE-06 update (2026-12-10): real GFM tables are verified through the bounded
+w3c-dom/tytui continuous-flow adapter, including real fonts and retained SVG
+decoration. See [table integration evidence](#8-gfm-table-integration-evidence).
+The pagelayout content loader and PDF pagination remain outside this profile.
+
 Implementation update: tasks 2A/3A and bounded auto-width tasks 2B/3B are
 implemented. Core measures nested intrinsic bounds, selects auto content widths,
 resolves descendants privately, then performs final layout. Fixed pixel widths
@@ -496,3 +501,40 @@ new font resources or test-output baselines were introduced.
 
 The [roadmap review map](Exec-Roadmap.md#margin-collapse-review-groups) groups
 contracts/summaries, placement/geometry, and adapter/docs for review.
+
+## 8. GFM table integration evidence
+
+BOX-TABLE-06 is complete, 2026-12-10. The existing tytui `documentlayout` consumer
+provides the real GFM proof; the finite-fitting contract remains covered by the
+core's public example and BOX-TABLE-05 regressions.
+
+Goldmark converts [the Markdown fixture](../../tytui/demo/testdata/tables/table.md)
+without raw HTML into HTML5 tables. It pads short rows, discards excess cells and
+emits CSS alignment. W3c-dom provides checked table/alignment keywords, spacing
+syntax, defaults and inheritance. Tytui projects supported source roles into
+core, retains one paragraph owner per cell and rejects unsupported attributes,
+styles, structure and table/positioned/atomic ancestry. Each cell's physical
+alignment is set in paragraph side skips before freezing, including its final
+line. Core owns shared widths, row heights and structural geometry.
+
+Explicit local fonts supply regular, bold and italic glyphs; explicit CSS sizes
+the local image before projection. Tytui retains source associations and table/
+cell background and solid-border paint. Its SVG writer reads complete retained
+output, without resolving DOM styles or reshaping. A failed later cell publishes
+no replacement result; a resize leaves the previous geometry and SVG unchanged.
+
+The [owning proof notes](../../tytui/demo/testdata/tables/README.md) link the
+inspected 460px/300px SVGs, font provenance and runnable commands. Real-parser
+and typography tests are in [demo/tables_test.go](../../tytui/demo/tables_test.go);
+[adapter regressions](../../tytui/documentlayout/table_test.go) cover both
+breakers, physical alignment, empty cells, rejection and failed-cell publication.
+Core and w3c-dom full tests/race/build/vet pass. Tytui's affected documentlayout,
+htmlinput and demo suites pass ordinarily and under the race detector; its full
+build and vet pass. The core fixture checker verifies 70 cases/23 numeric oracles.
+
+This consumer uses absolute spacing, px box edges, CSS alignment and solid
+separate borders. It rejects legacy table attributes and spans other than
+absent/literal `1`. Source positions refer to decoded generated HTML, not Markdown
+byte offsets. No table support is added to pagelayout/content, constrained
+pagination or the PDF demo; row splitting and repeated headers remain future
+work. Core gains no DOM, Markdown, typography or rendering dependency.

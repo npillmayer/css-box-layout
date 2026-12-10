@@ -45,6 +45,9 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 The runnable [table example](table_example_test.go) uses the public build,
 intrinsic, flow and fitting entry points with deterministic services. It shows
 unequal columns, wrapping at two widths, an empty cell and a height retry.
+The separate [GFM consumer proof](../../tytui/demo/testdata/tables/README.md)
+exercises real Markdown, DOM/CSS, typography and retained SVG decoration through
+tytui continuous flow. It adds no core dependency or consumer pagination support.
 
 Minimal build of the layout tree (structural pass only):
 

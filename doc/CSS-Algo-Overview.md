@@ -9,7 +9,8 @@ used values, column/receiver finalization, whole-tree table geometry and
 indivisible structural fitting.
 `FlowLayout` supports the initial profile, including finite overflowing results.
 Finite fitting consumes a complete table or leaves it unconsumed. Fixed table
-layout remains unsupported; consumer integration remains deferred.
+layout remains unsupported. BOX-TABLE-06 validates the bounded continuous-flow
+GFM consumer in w3c-dom/tytui; consumer pagination remains future work.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07): markerless items retain
 ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square markers
@@ -984,8 +985,10 @@ payloads; retain no mutable caller nodes/services in continuations. Publish
 complete table results only. Runtime tests execute the BOX-TABLE-00 construction,
 resolution, intrinsic, allocation, geometry, fitting and scope cases. The
 [public core example](../layout/table_example_test.go) exercises measurement,
-wrapping and indivisible retries with deterministic services; real GFM projection,
-typography and painting remain consumer work.
+wrapping and indivisible retries with deterministic services. Real GFM projection,
+typography and retained SVG decoration are exercised by the external
+[continuous-flow consumer proof](Tables-Exec-Roadmap.md#table-stage-06). That proof
+adds no core semantics or dependencies and does not enable consumer pagination.
 
 ## 6) Explicit deferrals (not yet)
 

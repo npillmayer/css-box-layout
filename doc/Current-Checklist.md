@@ -41,9 +41,12 @@ This is a planning artifact, not the algorithm contract.
   error/limit/cancellation and ownership regressions pass. The public core example,
   full tests, race tests, build, vet and fixture checker pass. See
   [stage evidence](Tables-Exec-Roadmap.md#table-stage-05).
-- [ ] BOX-TABLE-06: consumer GFM/typography/rendering proof remains deferred;
-  the core example and audit are complete. No `w3c-dom` or adapter work was
-  required for 00–05.
+- [x] BOX-TABLE-06: real GFM continuous-flow proof through w3c-dom and tytui
+  (2026-12-10), with checked shared CSS values, adapter rejection, real fonts,
+  cell alignment, retained decoration and inspected SVGs at two widths. Core/DOM
+  full release checks and affected consumer ordinary/race tests, build and vet
+  pass. Core gains no sibling dependency; consumer pagination remains outside
+  this profile. See [stage evidence](Tables-Exec-Roadmap.md#table-stage-06).
 
 - [x] BOX-SHIP-01: detached normalization boundaries and explicit omission dispositions; split/hoist, empty, suppressed, text and lifetime tests.
 - [x] BOX-SHIP-02: structural finite-height alternatives and exact open-container/paragraph continuation; synthetic conservation, changed-width, zero-height, stop/limit/failure and payload-lifetime tests.
