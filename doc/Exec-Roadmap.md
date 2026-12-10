@@ -1,5 +1,11 @@
 # Execution Roadmap
 
+BOX-TABLE-00 (2026-12-10) freezes the bounded table contract and numeric fixture
+data. No table Go API or runtime support is implemented. See the
+[frozen choices](#initial-table-decisions) and
+[staged roadmap](Tables-Exec-Roadmap.md). Work is bottom up: core stages 01–05
+come next; sibling-module and consumer integration remain deferred.
+
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07). Markerless static block-flow items
 retain ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square
 markers now have generated identity, external metrics, first-line/fallback
@@ -503,6 +509,62 @@ still have defined logical progress and occupied height.
 Completion requires pure fake-service tests in this repository. Real glyph
 appearance, HTML/CSS projection, default spacing and renderer proofs remain
 separate integration work; passing core tests alone does not establish those.
+
+<a id="initial-table-decisions"></a>
+## 2.4) Initial GFM table decisions — BOX-TABLE-00
+
+The [target contract](CSS-Algo-Overview.md#initial-table-contract),
+[future signatures](Pass-Signatures.md#table-contract-signatures), and
+[fixtures/checker](../layout/testdata/tables/README.md) complete this contract
+stage. These are frozen implementation targets, not claims of runtime support.
+Only documentation and acceptance data change in BOX-TABLE-00.
+
+- Add `DisplayInternal`/`TableRole` and `InnerTable`. Internal values have no
+  outer/inner pair or list flag; only block table is executable. Use distinct
+  `BoxTableHeaderGroup` and `BoxTableRowGroup` kinds to retain group identity
+  without an extra node field. `BoxTable` is block-level with `FCTable` and a
+  containment boundary; cells are independent inline-content owners, not outer
+  block-level siblings. Rows/groups have no ordinary block layout dispatch.
+- Require a copied `ComputedStyle.Table *TableStyle` only on the table. The
+  two spacing lengths are explicit px/em values; the zero struct means zero px.
+  Defaults do not implicitly supply Table. Zero em needs no source font;
+  nonzero em resolves with the effective source/fallback font. Add no public
+  column vectors, row heights, span metadata, wrapper or generalized table API.
+- The typed profile fixes auto layout, separate borders, show empty cells and
+  top alignment. One header row and an optional nonempty body form a rectangular
+  positive-column grid. Source spans other than one are an adapter rejection
+  precondition; core does not read HTML attributes. General CSS syntax, cascade,
+  header typography and painting remain external and are not prerequisites for
+  exercising the typed core contract.
+- Retain empty cell groups and source identities. Suppression precedes visible
+  shape checks; only collapsible interstitial whitespace disappears. No table
+  fixup or split/hoist rescues unsupported cell content. Reject table nesting,
+  block cell children, positioned/atomic ancestry and deferred dimensions.
+- Distinguish invalid table structure/metadata (`ErrInvalidTable`) from valid
+  unsupported semantics or pending execution stages (`ErrUnsupportedTable`).
+  Preserve BuildError locations, fitting categories and callback causes. Until
+  their implementing stage, all execution paths reject before callbacks.
+- Measure all cells, aggregate columns, select widths, then call final layout
+  once per cell. Shared tracks are authoritative cell border allocations;
+  inward paragraph receivers do not determine their frames by recomposition.
+  The published-grid enclosure is included in intrinsic bounds and checked
+  again after allocation. Retain any actual finite overflow. No source-edge
+  mutation, artificial auto margin, epsilon fit check or ordinary-flow
+  arithmetic change is permitted. The precise equations and float32 oracles
+  are in the target contract and fixtures.
+- Cell content is top-aligned within the common row allocation; actual paragraph
+  extent remains separate. Table/group/row/cell geometry uses structural
+  parent-content references. Only the table's outer margins participate in
+  surrounding collapse. The table is a barrier for outside-marker anchor search.
+- BOX-TABLE-05 treats the table as one indivisible block operation, with only
+  before/after cuts. Table roots and immediate whole-table child scopes work;
+  row/cell/paragraph extraction from that operation does not. Rejected trials
+  consume nothing; zero-height tables make structural progress. Source
+  provenance inside a table never implies a legal fragmentation boundary.
+
+The core delivery gate is BOX-TABLE-05. BOX-TABLE-06's consumer/real-GFM proof is
+retained as deferred integration work, not a prerequisite for core stages.
+Record future representation changes here rather than adding a decision log.
 
 ## 3) Define pass boundaries and signatures
 

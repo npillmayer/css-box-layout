@@ -8,6 +8,15 @@ This is a planning artifact, not the algorithm contract.
 `doc/CSS-Algo-Overview.md` is authoritative; frozen decisions are recorded in
 `doc/Exec-Roadmap.md`. Unchecked tasks below remain open.
 
+- [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
+  validation and stage gates; 70 acceptance cases and an independent checker
+  (2026-12-10). No table runtime API is implemented. See the
+  [stage evidence](Tables-Exec-Roadmap.md#table-stage-00)
+  and [fixtures](../layout/testdata/tables/README.md).
+- [ ] BOX-TABLE-01–05: typed construction through indivisible core fitting, in
+  [stage order](Tables-Exec-Roadmap.md). Consumer stage 06 is deferred while core
+  work proceeds bottom up; no `w3c-dom` or adapter work is required for 00–05.
+
 - [x] BOX-SHIP-01: detached normalization boundaries and explicit omission dispositions; split/hoist, empty, suppressed, text and lifetime tests.
 - [x] BOX-SHIP-02: structural finite-height alternatives and exact open-container/paragraph continuation; synthetic conservation, changed-width, zero-height, stop/limit/failure and payload-lifetime tests.
 - [x] BOX-SHIP-03: used geometry, signed margin/edge handling, inline atomics and fragment paint in finite-height fitting.

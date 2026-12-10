@@ -1,5 +1,12 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
+BOX-TABLE-00 (2026-12-10) freezes the
+[initial table target contract](#initial-table-contract),
+[future input types](Pass-Signatures.md#table-contract-signatures) and
+[acceptance fixtures](../layout/testdata/tables/README.md). Table runtime support
+is **not implemented**. BOX-TABLE-01–05 are the pending core sequence; consumer
+integration is deferred while core work proceeds bottom up.
+
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07): markerless items retain
 ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square markers
 have generated identity, external metrics, first-line/fallback placement and
@@ -716,6 +723,171 @@ Intrinsic measurement (implemented bounded 2B/3B design):
   No speculative-layout acceptance protocol is introduced in 2B/3B.
 
 ---
+
+<a id="initial-table-contract"></a>
+## Initial table target contract — BOX-TABLE-00, not implemented
+
+This accepted target applies only when the corresponding
+[execution stage](Tables-Exec-Roadmap.md) is implemented. It does not expand any
+current Go entry point. The scope is a caption-free, static block table with one
+header group containing one row and an optional nonempty body group. Every row
+has the same positive cell count. Cells have one inline group and may contain
+the existing inline/text nodes and explicitly sized replaced inline leaves.
+Table nesting, block cell children and non-replaced inline atomics are unsupported.
+
+Typed roles, spacing and copied box styles are supplied by the caller. Core
+does not interpret HTML names/attributes, cascade CSS, or invent header fonts.
+One slot per cell is implicit; rejecting source row/column spans other than one
+(including rowspan zero) is an adapter precondition. Source `table-layout`,
+`border-collapse`, `empty-cells` and vertical alignment must project as auto,
+separate, show and top. No upstream module work is required to exercise this
+contract with typed inputs.
+
+### Construction and validation
+
+- The table is a block-level participant with an independent interior and one
+  identified grid principal; no separate caption wrapper exists in this profile.
+  Header/body groups, rows and cells retain their source IDs and copied styles.
+  Cells own paragraphs; rows/groups/table never receive synthetic paragraphs.
+- After ordinary display-none suppression, require the visible rectangular
+  structure above. A removed body group is allowed; a removed header or cell
+  that breaks the profile is rejected. Suppressed descendants are not inspected.
+  Discard only collapsible inter-element whitespace in structural positions;
+  preserved whitespace or non-whitespace there is unsupported. Do not perform
+  anonymous-table repair or split/hoist unsupported cell children out of a table.
+- Table and internal-role widths are auto. Cells have zero margins; rows/groups
+  have zero margin/padding/border. Table/cell padding and borders are finite
+  nonnegative px/em; table margins use finite px/em, with horizontal auto
+  permitted and vertical auto resolving to zero. Zero em needs no font scale;
+  nonzero em requires a positive effective source font. Percentages, including
+  zero percentages, are outside this first profile.
+- Table/internal roles have no list marker, replaced payload or fixed style.
+  The table is allowed as a supplied root or under ordinary block flow, including
+  list-item bodies. A table inside a positioned or inline-atomic subtree is
+  unsupported. Internal roles are not independent build/layout/measurement roots.
+  `AllowTextOverflow` may belong to a cell under the existing exact-owner policy;
+  it does not affect table intrinsics or permit structural allocation overflow.
+- Validate all visible input before measurement/layout callbacks, including
+  hand-built trees. Invalid shape, missing table metadata, stray metadata,
+  nonfinite/negative spacing and nonzero row/group edges are `ErrInvalidTable`.
+  Nested tables, block cell content, explicit widths, percentage values and
+  unsupported placement are `ErrUnsupportedTable`. Preserve source locations
+  and existing error causes; do not identify categories by parsing error text.
+- On table participants, raw layout strings for table-layout, border-collapse,
+  border-spacing, empty-cells and vertical-align are invalid typed input. Existing
+  raw-box-style rejection continues. Paint/text metadata remains external.
+
+The table and each cell are containment boundaries: no internal margin collapse
+and no collapse-through. The table's own margins retain ordinary outer-flow
+placement. A first-child table stops an outside-list-marker baseline search,
+using the existing item-start fallback instead of a cell's first line.
+
+### Sizing and cell layout
+
+Measure all cell content min/max bounds before final layout, adding its own
+horizontal edges once. Use column-wise maxima, then sum columns, outer table
+edges and `columnCount+1` spacing gaps. The table's own margins are excluded from
+its intrinsic bounds. Use the same recursive pass/cache as other boxes.
+
+With `E` the table edges plus all horizontal gaps, `lo=sum(columnMin)` and
+`hi=sum(columnMax)`, choose `T=max(MIN,min(A,MAX))`, where `A` subtracts specified
+outer margins (auto counts as zero) from the containing width and is floored at
+zero. Interpolate column min/max vectors with
+`t=(T-E-lo)/(hi-lo)`, handling `hi==lo` directly. Only representational excess
+at the bounds is discarded by constraining `t` to `[0,1]`; never clamp actual
+intrinsic overflow. The publication rules below make the scalar sketch precise.
+
+Resolve all final cell/descendant widths privately before final paragraph calls.
+Each cell group has one accepted whole-tree layout call at its inward content
+receiver; sized atomic placements follow the existing contract. Row natural
+height is the maximum of cell paragraph height plus vertical edges. Allocate
+that height to every cell, keep content top-aligned and preserve the original
+paragraph extent. Empty groups have no invented strut. Total height includes
+`rowCount+1` vertical gaps and the table's vertical edges.
+
+<a id="table-publication"></a>
+### Float32 allocation and geometry publication
+
+`down`/`up` mean existing directed narrowing, `near` means one nearest float32
+publication, and all sums below use float64. Reject nonfinite results; no epsilon
+fit allowance is introduced. This rule is specific to table allocations and
+does not change ordinary flow's `borderBoxWidth` calculation.
+
+1. Publish resolved edges/spacing using existing length resolution. Column
+   intrinsic bounds are `up(contentBound + cellEdges)`. For any candidate column
+   vector, publish cell x positions within a row as
+   `near(sum(previousWidths) + columnIndex*sx)`. Row width is the outward bound
+   of these published cell frames. Table content requirement is
+   `up(sx + rowWidth + sx)`. Its border requirement is
+   `up(tableHorizontalEdges + contentRequirement)`. Use these enclosing values
+   for table MIN/MAX so placement rounding is included in intrinsic bounds.
+2. Select `T` from those bounds and `down(A)`. Interpolate as above and publish
+   each track width inward; it cannot fall below its representable column
+   minimum. Do not distribute leftover fractional space to individual cells.
+3. Enclose the chosen published tracks with the same rule as step 1. Final table
+   border allocation is `max(T, enclosingRequirement)`. If placement rounding
+   makes it exceed the receiver, retain that finite overflow for strict fitting;
+   never enlarge a paragraph receiver or excuse the overflow. Resolve outer
+   auto margins against this final allocation, excluding root placement.
+4. Every cell in a column uses exactly the shared track width as `Frame.W`.
+   Its content receiver is `down(trackWidth - cellHorizontalEdges)`. These are
+   two views of a definite allocation: do not reconstruct `Frame.W` from the
+   narrowed receiver. The nonnegative representational remainder stays inside
+   the allocation; it is not padding, a margin, new text width or a style edit.
+   The same rule supplies inward content height after row allocation.
+5. Natural cell heights use one nearest publication of paragraph height plus
+   vertical edges. Row height must also enclose its paragraph and edges; use an
+   outward allocation where nearest narrowing would exclude them. Publish row
+   origins from float64 prefix sums, and enclose published rows plus both outer
+   gaps before selecting the table's final vertical allocation.
+
+For example, a 20px shared track with a resolved left inset
+`float32(0.3)=0.30000001192092896` receives content width
+`19.69999885559082`. Recomposition by ordinary block arithmetic would produce
+`19.999998092651367`; the table cell's authoritative frame remains 20. Another
+cell with a 0.25px inset receives 19.75 while retaining the same frame width.
+Both content receivers fit strictly inside their shared allocation. This is
+allocation rounding, not a change to the computed edge values.
+
+Geometry covers table/group/row/cell allocations. `RelativeTo` is the structural
+parent: group to table, row to group, cell to row. Group bounds enclose their
+published rows without an extra group gap. Columns have the same x/width in all
+rows; content origins include each cell's own edges. For content origin
+publication, use one nearest conversion of frame origin plus leading edges and
+floor the receiver by both its local inset budget and its remaining published
+far-edge budget. This can only narrow the receiver. Validate physical boxes and
+retained text bounds in the same float32 coordinate domain as existing fitting.
+
+Rows/groups have no layout edges; their Frame and Content coincide. Cell Frame
+is its track/row allocation and Content is the inward receiver inside it. Thus
+the ordinary recomposition equality is not used to shrink allocated table-cell
+frames. A table's own Content excludes its supplied edges and contains the grid.
+Keep natural paragraph extent in the adapter's retained result, separately from
+the cell allocation. No new public geometry table is needed.
+
+### Entry-point and fitting boundaries
+
+BOX-TABLE-01 enables build/provenance/enumeration only; 02 enables intrinsic
+measurement and pending used values; 03 finalizes widths privately; 04 enables
+FlowLayout (including its forwarding entry point). All earlier execution paths
+return `ErrUnsupportedTable` before callbacks. Fixed layout never admits this
+profile. All fit constructors, rebinding and scope paths reject table programs
+with `ErrUnsupportedFit` until BOX-TABLE-05.
+
+In BOX-TABLE-05 a table is one indivisible structural operation, never an inline
+atomic. Only before-table and after-table are legal fit cuts. Table roots and
+immediate whole-table BlockChild scopes are supported; internal row/cell or
+cell-paragraph scopes are rejected. Complete every cell through the existing
+complete-paragraph protocol and freeze selected output. Non-fit consumes nothing;
+retrying before a table at a new width recomputes all columns. Resuming after it
+never repeats the table. Zero-height tables still advance structural position.
+Complete mode retains finite overflow. Normal finite bounds, text-only overflow
+permissions and deferred-vertical composition validation remain unchanged.
+
+All passes own fresh scratch/results. Snapshot table metadata and clone fitter
+payloads; retain no mutable caller nodes/services in continuations. Publish
+complete results only. The fixtures are acceptance data for later runtime tests,
+not evidence that these future paths already execute.
 
 ## 6) Explicit deferrals (not yet)
 

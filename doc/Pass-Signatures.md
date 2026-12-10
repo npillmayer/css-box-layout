@@ -1,10 +1,87 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02; list/fitting contracts updated
-2026-12-07. Signatures below describe the current Go API;
-they are not a claim that implementation meets every requirement.
+2026-12-07; the explicitly marked table target was accepted 2026-12-10.
+Other signatures below describe the current Go API; they are not a claim that
+implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
+
+<a id="table-contract-signatures"></a>
+## Accepted table input — BOX-TABLE-00, not implemented
+
+These additions are frozen target signatures, not current exports. BOX-TABLE-01
+will add them; BOX-TABLE-02–05 add execution. See the
+[target contract](CSS-Algo-Overview.md#initial-table-contract) and
+[stage gates](Tables-Exec-Roadmap.md). Existing paragraph interfaces stay unchanged.
+
+```go
+type TableRole uint8
+const (
+    TableRoleNone TableRole = iota
+    TableRoleHeaderGroup
+    TableRoleBodyGroup
+    TableRoleRow
+    TableRoleCell
+)
+
+type TableStyle struct {
+    BorderSpacingX Length
+    BorderSpacingY Length
+}
+```
+
+Add `DisplayInternal` to `DisplayKind`, `InnerTable` to `DisplayInner`, and
+`Internal TableRole` to `Display`. An ordinary display pair requires
+`Internal == TableRoleNone`. An internal display requires `OuterNone`,
+`InnerNone`, a nonzero valid role, and no list-item flag. `DisplayNone` also
+requires no internal role. Structural validation accepts the ordinary outer
+values with `InnerTable`; the executable profile accepts only `OuterBlock`.
+Unknown enum values remain invalid display, not an implicit table default.
+
+Add `Table *TableStyle` to `ComputedStyle`. It is required only on a table
+principal and nil everywhere else, including anonymous groups. `DefaultComputedStyle`
+continues to leave it nil. `&TableStyle{}` explicitly requests zero px spacing on
+both axes; no CSS inheritance/defaulting is done here. Only finite nonnegative
+px/em spacing is accepted. Resolve em with the table's effective source font;
+nonzero em requires a positive font context. Copy the pointed-to value at build
+and fitter snapshot boundaries, and never cache resolved spacing on that input.
+
+Add box kinds `BoxTable`, `BoxTableHeaderGroup`, `BoxTableRowGroup` (body),
+`BoxTableRow`, `BoxTableCell`, and formatting context `FCTable`. Separate header
+and body box kinds retain the group role without another node field. Add no
+span, caption, column or table-wrapper fields in this profile.
+
+| Box | FC | EstablishesBFC | Block-level | Block-container helper eligibility |
+| --- | --- | --- | --- | --- |
+| Table | FCTable | true | yes | no; table dispatch |
+| Header/body group | FCNone | false | no | no |
+| Row | FCNone | false | no | no |
+| Cell | FCInline | true | no | yes; exactly one anonymous inline group |
+
+Table cells' group/atomic descriptors use their existing BoxIDs and cell owner.
+`RenderNode` and `LayoutNode` need no other table metadata. A cell role means one
+grid slot; effective HTML spans other than one must be rejected before projection.
+Mode invariants are auto layout, separate borders, show empty cells and top
+alignment. They are not new configurable enums. Consumers must not project other
+modes as these invariants. `text-align` stays paragraph-side data.
+
+Planned error exports are `ErrInvalidTable` (inconsistent structure/metadata or
+invalid table values) and `ErrUnsupportedTable` (valid semantics outside the
+profile or a table execution path not implemented yet). Build wraps errors in
+the existing source-located `BuildError`; internal-role roots additionally retain
+`ErrInvalidRoot`. Fitting wraps malformed table input with `ErrInvalidFit` and
+unsupported table input with `ErrUnsupportedFit`, preserving the table cause.
+Existing paragraph/service failures keep their original causes; no table text
+service or new callback protocol is introduced.
+
+Resolved spacing and shared track allocations are private invocation data.
+`UsedValuesTable` continues to expose cell `ContentWidth`, padding/borders and
+pending flags. Do not recover a cell's allocated border width by recomposing its
+inward-rounded content width; table layout retains the shared track width.
+`LayoutGeometry` remains unchanged and carries the allocated frame. The precise
+[publication rule](CSS-Algo-Overview.md#table-publication) distinguishes allocation
+from an inward content receiver without modifying computed edges.
 
 <a id="list-contract-signatures"></a>
 ## List contracts — BOX-LIST-00 through BOX-LIST-05 complete
