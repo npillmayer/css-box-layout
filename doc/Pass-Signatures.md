@@ -1,19 +1,19 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02; list/fitting contracts updated
-2026-12-07; table construction, intrinsics and whole-tree layout implemented 2026-12-10.
+2026-12-07; table construction, intrinsics, layout and fitting implemented 2026-12-10.
 Signatures below describe the current Go API; they are not a claim that
 implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="table-contract-signatures"></a>
-## Table input — BOX-TABLE-01–04 whole-tree layout complete
+## Table input — BOX-TABLE-01–05 core profile complete
 
 These types support build/provenance/enumeration, `MeasureIntrinsic` and
 preliminary `ResolveUsedValues`, followed by private column/receiver finalization
-and public `FlowLayout` (also `ComputeLayoutWithConstraints`). Fitting awaits
-BOX-TABLE-05; fixed table layout remains unsupported. See the
+and public `FlowLayout` (also `ComputeLayoutWithConstraints`), plus indivisible
+structural fitting. Fixed table layout remains unsupported. See the
 [target contract](CSS-Algo-Overview.md#initial-table-contract) and
 [stage gates](Tables-Exec-Roadmap.md). Existing paragraph interfaces stay unchanged.
 
@@ -98,6 +98,26 @@ Images use existing `RealizedAtomicsView` and cell-content-relative placements.
 No new callback or public result table is added. The precise
 [publication rule](CSS-Algo-Overview.md#table-publication) distinguishes allocation
 from an inward content receiver without modifying computed edges.
+
+`NewStructuralFitterWithOptions` accepts table roots and tables in ordinary flow;
+its `Intrinsic` service is required when an unconsumed table is sized. Construction,
+scope extraction and rebinding call no services. Each cell receives the existing
+`ParagraphFitRequest` with `Complete=true`, zero `Height` and its final content
+width. The stable first complete result is frozen, as for atomic interiors.
+There is no new table callback, paragraph checkpoint or `ParagraphAtomic` for the
+table itself. `FitAlternative.Paragraphs()` includes the complete cell paragraphs;
+`Containers()` includes table/group/row/cell records with `First` and `Last` true.
+`Atomics()` contains consumed cell images; `Geometry()` and `UsedValues()` expose
+copied allocation facts. Replay uses frozen output and never calls cell services.
+
+`Boundary` exposes only before/after cuts for a table. An unconsumed immediate
+table is eligible for `FitContinuation.BlockChild`; internal group/row/cell and
+cell-paragraph extraction are unsupported. Scope intrinsic measurement includes
+the complete unconsumed table and excludes it after consumption. A retry before
+the table recomputes widths; a continuation after it does not repeat it. Zero-height
+tables still make progress. Finite requests reject oversized physical allocations,
+including the table's own height under `DeferVerticalBounds`; `Complete` retains
+finite overflow. See the [public example](../layout/table_example_test.go).
 
 <a id="list-contract-signatures"></a>
 ## List contracts — BOX-LIST-00 through BOX-LIST-05 complete

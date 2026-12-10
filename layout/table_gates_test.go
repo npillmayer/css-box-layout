@@ -90,15 +90,27 @@ func tableExecutionGates(t *testing.T, root *LayoutNode, cause error, sizingSupp
 		}
 	}
 	f, err := NewStructuralFitter(root, paragraphs)
-	if f != nil {
-		t.Fatal("published fitter")
+	if sizingSupported {
+		if f == nil || err != nil {
+			t.Fatal("table fitting constructor", f, err)
+		}
+	} else {
+		if f != nil {
+			t.Fatal("published fitter")
+		}
+		fitCheck(err)
 	}
-	fitCheck(err)
 	f, err = NewStructuralFitterWithOptions(root, paragraphs, StructuralFitOptions{FontSizePx: 16, Intrinsic: measure, Markers: markers})
-	if f != nil {
-		t.Fatal("published fitter")
+	if sizingSupported {
+		if f == nil || err != nil {
+			t.Fatal("table fitting constructor", f, err)
+		}
+	} else {
+		if f != nil {
+			t.Fatal("published fitter")
+		}
+		fitCheck(err)
 	}
-	fitCheck(err)
 	c, err := NewParagraphContinuation(root)
 	if c.Valid() {
 		t.Fatal("published paragraph scope")

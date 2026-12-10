@@ -316,7 +316,7 @@ func TestTablePendingUsedValues(t *testing.T) {
 	}
 	// BOX-TABLE-03 privately finalizes these values without changing resolution's
 	// pending records. BOX-TABLE-04 flow consumes the private finalized copy;
-	// fixed/fitting gates remain covered in table_gates_test.go.
+	// fixed-layout and detached-paragraph gates remain in table_gates_test.go.
 	calls := 0
 	final, err := finalizeAutoWidths(table, first, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{36, 36}, nil }), newMarkerMetrics(nil))
 	if err != nil || calls == 0 || final[table.BoxID].WidthPending || final[table.BoxID].EdgesPending || !reflect.DeepEqual(first, saved) {

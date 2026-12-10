@@ -28,6 +28,9 @@ func (c FitContinuation) ParagraphChild(child BoxID) (FitContinuation, error) {
 		return FitContinuation{}, fitError(child, ErrInvalidFit, "block continuation required")
 	}
 	p := c.program
+	if p.tree.Box == BoxTable {
+		return FitContinuation{}, fitError(child, ErrUnsupportedFit, "table cell paragraphs cannot be detached")
+	}
 	if len(p.tree.Children) != 1 || p.tree.Children[0].BoxID != child || p.tree.Children[0].Box != BoxAnonymousInline {
 		return FitContinuation{}, fitError(child, ErrInvalidFit, "immediate paragraph group required")
 	}

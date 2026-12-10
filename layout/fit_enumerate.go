@@ -72,6 +72,7 @@ type fitState struct {
 	cursor     fitCursor
 	paragraphs []ParagraphFragment
 	containers []ContainerFragment
+	tables     []*fitTableFragment // Frozen only for the current fragment, never a partial cursor.
 	progress   bool
 }
 
@@ -80,6 +81,7 @@ func (s fitState) fork() fitState {
 	s.cursor.consumedMarkers = maps.Clone(s.cursor.consumedMarkers)
 	s.paragraphs = slices.Clone(s.paragraphs)
 	s.containers = slices.Clone(s.containers)
+	s.tables = slices.Clone(s.tables)
 	return s
 }
 
@@ -172,19 +174,17 @@ func (r *fitRun) explore(base fitState, offer bool) {
 	if !r.check(op.box, true) {
 		return
 	}
+	if op.kind == fitTable {
+		r.exploreTable(base, s, op, offer)
+		return
+	}
 	choices := r.paragraphs(s, op)
 	if r.status != FitExhausted {
 		return
 	}
 	for _, choice := range choices {
 		next := s.fork()
-		for i := range next.cursor.open {
-			frame := &next.cursor.open[i]
-			if slices.IndexFunc(next.containers, func(c ContainerFragment) bool { return c.Box == frame.Box }) < 0 {
-				next.containers = append(next.containers, ContainerFragment{Box: frame.Box, First: frame.OpeningPending})
-			}
-			frame.OpeningPending = false
-		}
+		consumeOpenContainers(&next)
 		next.paragraphs = append(next.paragraphs, ParagraphFragment{
 			Group: op.box, Owner: op.owner, From: s.cursor.point, To: choice.End,
 			Complete: choice.Complete, Extent: choice.Extent, TextBounds: *choice.TextBounds, AllowTextOverflow: p.nodes[op.owner].AllowTextOverflow, Output: choice.Output,
@@ -206,25 +206,8 @@ func (r *fitRun) explore(base fitState, offer bool) {
 			next.cursor.locked = choice.locked
 			r.publish(next)
 		} else {
-			next.cursor.index++
-			next.cursor.point, next.cursor.checkpoint = ParagraphPosition{}, nil
-			next.cursor.locked = nil
-			next.cursor.open[len(next.cursor.open)-1].NextChild++
-			// Closing ancestors belong to the last consumed child, never to a
-			// later page containing only closing edges.
-			for next.cursor.index < len(p.ops) && p.ops[next.cursor.index].kind == fitExit {
-				exit := p.ops[next.cursor.index]
-				if !r.check(exit.box, true) {
-					return
-				}
-				if i := slices.IndexFunc(next.containers, func(c ContainerFragment) bool { return c.Box == exit.box }); i >= 0 {
-					next.containers[i].Last = true
-				}
-				next.cursor.open = next.cursor.open[:len(next.cursor.open)-1]
-				if len(next.cursor.open) > 0 {
-					next.cursor.open[len(next.cursor.open)-1].NextChild++
-				}
-				next.cursor.index++
+			if !r.finishChild(&next) {
+				return
 			}
 			r.explore(next, true)
 		}
@@ -235,6 +218,42 @@ func (r *fitRun) explore(base fitState, offer bool) {
 	if offer {
 		r.publish(base)
 	}
+}
+
+func consumeOpenContainers(s *fitState) {
+	for i := range s.cursor.open {
+		frame := &s.cursor.open[i]
+		if slices.IndexFunc(s.containers, func(c ContainerFragment) bool { return c.Box == frame.Box }) < 0 {
+			s.containers = append(s.containers, ContainerFragment{Box: frame.Box, First: frame.OpeningPending})
+		}
+		frame.OpeningPending = false
+	}
+}
+
+// Closing ancestors belong to the last consumed child, never to an edge-only
+// later fragment. A table root is already a complete operation with no open stack.
+func (r *fitRun) finishChild(s *fitState) bool {
+	p := r.fitter.program
+	s.cursor.index++
+	s.cursor.point, s.cursor.checkpoint, s.cursor.locked = ParagraphPosition{}, nil, nil
+	if len(s.cursor.open) > 0 {
+		s.cursor.open[len(s.cursor.open)-1].NextChild++
+	}
+	for s.cursor.index < len(p.ops) && p.ops[s.cursor.index].kind == fitExit {
+		exit := p.ops[s.cursor.index]
+		if !r.check(exit.box, true) {
+			return false
+		}
+		if i := slices.IndexFunc(s.containers, func(c ContainerFragment) bool { return c.Box == exit.box }); i >= 0 {
+			s.containers[i].Last = true
+		}
+		s.cursor.open = s.cursor.open[:len(s.cursor.open)-1]
+		if len(s.cursor.open) > 0 {
+			s.cursor.open[len(s.cursor.open)-1].NextChild++
+		}
+		s.cursor.index++
+	}
+	return true
 }
 
 func (r *fitRun) paragraphs(s fitState, op fitOp) []fitChoice {

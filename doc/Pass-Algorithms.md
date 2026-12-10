@@ -27,8 +27,11 @@ implicit defaults or viewport blockification. Block flow-root stays a normal
 outer block and records independent interior containment in EstablishesBFC.
 BOX-TABLE-01 adds direct table construction with the
 [bounded shape and input rules](CSS-Algo-Overview.md#initial-table-contract).
-Its source-ancestry checks run before split/hoist or fixed diversion. BOX-TABLE-02
-adds intrinsic measurement and preliminary values; allocation/layout/fitting remain gated.
+Its source-ancestry checks run before split/hoist or fixed diversion. BOX-TABLE-02–05
+implement intrinsic measurement, preliminary values, shared column allocation,
+whole-tree geometry and indivisible structural fitting. See the
+[table stage evidence](Tables-Exec-Roadmap.md#table-stage-05); fixed table layout
+remains unsupported.
 
 ```text
 BuildLayoutTree(root):

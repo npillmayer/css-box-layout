@@ -1,12 +1,12 @@
 # Execution Roadmap
 
-BOX-TABLE-00–04 (2026-12-10) freeze the bounded table contract and implement typed
+BOX-TABLE-00–05 (2026-12-10) freeze the bounded table contract and implement typed
 construction, provenance, enumeration, intrinsic measurement and pending used
-values, column allocation, width finalization and whole-tree table geometry.
-Table fitting remains pending. See the
+values, column allocation, width finalization, whole-tree table geometry and
+indivisible structural fitting. See the
 [frozen choices](#initial-table-decisions) and
-[staged roadmap](Tables-Exec-Roadmap.md). Work is bottom up: core stage 05
-comes next; sibling-module and consumer integration remain deferred.
+[staged roadmap](Tables-Exec-Roadmap.md). The core profile is complete;
+sibling-module and consumer integration remain deferred.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07). Markerless static block-flow items
 retain ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square
@@ -548,8 +548,17 @@ receivers. Flattened row origins are rebased onto their groups; both published
 rows and groups contribute to outward enclosure without an extra group gap.
 Ordinary BFC barriers prevent internal collapse and cell marker targeting;
 outer table margins still join ordinary flow. Finite overflow stays visible,
-and failures return no partial layout. Fixed/fitting gates remain; indivisible
-fitting is BOX-TABLE-05. See [stage 04 evidence](Tables-Exec-Roadmap.md#table-stage-04).
+and failures return no partial layout. Fixed layout remains unsupported. See
+[stage 04 evidence](Tables-Exec-Roadmap.md#table-stage-04).
+BOX-TABLE-05 now executes one indivisible structural operation per table, with
+complete cell requests and frozen geometry/output replay. Only before/after cuts
+are exposed; whole-table child scopes and exact remaining intrinsics work.
+Retries remeasure unconsumed tables; accepted tables never repeat after resume.
+Physical allocation/image checks remain strict, including the table's own height
+under deferred vertical checking. Protocol failures, stops, cancellation and work
+limits remain distinct from exhaustive non-fit. The public deterministic example
+and core audit/release checks pass, without sibling-module changes. See
+[stage 05 evidence](Tables-Exec-Roadmap.md#table-stage-05).
 
 - Add `DisplayInternal`/`TableRole` and `InnerTable`. Internal values have no
   outer/inner pair or list flag; only block table is executable. Use distinct
@@ -594,7 +603,7 @@ fitting is BOX-TABLE-05. See [stage 04 evidence](Tables-Exec-Roadmap.md#table-st
   consume nothing; zero-height tables make structural progress. Source
   provenance inside a table never implies a legal fragmentation boundary.
 
-The core delivery gate is BOX-TABLE-05. BOX-TABLE-06's consumer/real-GFM proof is
+The core delivery gate, BOX-TABLE-05, is complete. BOX-TABLE-06's consumer/real-GFM proof is
 retained as deferred integration work, not a prerequisite for core stages.
 Record future representation changes here rather than adding a decision log.
 

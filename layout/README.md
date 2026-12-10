@@ -6,8 +6,9 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - BuildLayoutTree: structural box tree construction (anonymous boxes, split+hoist).
 - Bounded GFM table construction, source provenance and cell-group enumeration;
   intrinsic bounds, column allocation, cell layout and shared row geometry.
-  Complete flow retains finite overflow. Table fitting remains pending; fixed
-  tables are outside the profile. See the [table roadmap](../doc/Tables-Exec-Roadmap.md).
+  Structural fitting consumes whole tables, supports retries and whole-table
+  child scopes. Complete layout retains finite overflow; fixed tables are outside
+  the profile. See the [table roadmap](../doc/Tables-Exec-Roadmap.md).
 - InlineGroups: pure enumeration of normalized groups, owners and atomic boundaries.
 - Used-values resolution (lengths, padding/border/margins).
 - Standalone intrinsic border-box measurement without final layout or geometry.
@@ -27,6 +28,7 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - `table_sizing.go`: table length preflight, pending used values and intrinsic grid aggregation.
 - `table_widths.go`: private column allocation, cell receivers and final used widths.
 - `table_layout.go`: cell paragraph/image layout, row heights and structural table geometry.
+- `fit_table.go`: indivisible table completion and frozen geometry replay.
 - `groups.go`: read-only normalized group enumeration for preparation/indexing.
 - `layout.go`: public entry points for layout passes.
 - `interfaces.go`: interfaces for inline layout and intrinsic measurement.
@@ -39,6 +41,10 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - This package currently contains stubs while interfaces and adapters are finalized.
 
 ## Usage examples
+
+The runnable [table example](table_example_test.go) uses the public build,
+intrinsic, flow and fitting entry points with deterministic services. It shows
+unequal columns, wrapping at two widths, an empty cell and a height retry.
 
 Minimal build of the layout tree (structural pass only):
 
@@ -807,6 +813,23 @@ Projection shares only immutable structure/checkpoint data, and new receiving
 widths resolve remaining used values normally. See the
 [child-scope regressions](fit_child_test.go).
 
+An unconsumed immediate table child can be projected and rebound in the same way.
+A table is one operation: its only fit cuts are before and after the entire grid.
+Internal groups, rows, cells and cell paragraphs cannot be detached. Before-table
+retries recompute column widths using `StructuralFitOptions.Intrinsic`; after-table
+continuations skip the accepted table. Exact remaining-scope intrinsics include
+the whole unconsumed grid and exclude it after consumption.
+
+Each cell uses the complete-paragraph protocol at its assigned content width.
+Core freezes the stable first complete result, including cell images, and replays
+the allocated geometry without more service calls. `Paragraphs()` includes the
+complete cell outputs; `Containers()` includes table/group/row/cell facts with
+`First` and `Last` true. Tables are not `ParagraphAtomic` occurrences. Finite fits
+check physical allocation and image bounds even with text-overflow permission;
+`DeferVerticalBounds` cannot admit a table taller than the receiver. A zero-height
+table still advances once. Complete mode retains finite overflow. See the
+[table fitting tests](fit_table_test.go).
+
 `NewParagraphContinuation(owner)` snapshots the whole group of a normalized
 normal-flow owner with exactly one anonymous inline group.
 `selected.Continuation().ParagraphChild(groupID)` extracts that group's exact
@@ -852,7 +875,7 @@ margin collapse.
 
 Use `fitter.Boundary(boxID, edge)` for an optional `FitRequest.Stop`. Block and
 anonymous-group boundaries are supported; cuts inside inline material return
-`ErrUnsupportedFit`. A trailing child's after-cut includes closing ancestors.
+`ErrUnsupportedFit`, as do table-internal cuts. A trailing child's after-cut includes closing ancestors.
 Boundaries and continuations belong to exactly one fitter, even when another
 fitter has the same numerical BoxIDs. `End().Compare` compares progress only
 within that identity; positions are not continuation authority.
@@ -862,5 +885,6 @@ A false visitor or voluntary service stop returns `FitStopped`. Context errors,
 `FitFailed` with an error. Only `FitExhausted` certifies full enumeration; an empty
 exhaustive result is ordinary non-fit. `FitError` identifies the box and preserves
 causes for `errors.Is`/`errors.As`. Limits and cancellation are cooperative between
-structural steps and paragraph yields/calls. Results retain a private structural
+structural steps, table cell measurements/completion requests and paragraph
+yields/calls. Results retain a private structural
 snapshot, never caller nodes or execution services. Concurrent use requires concurrency-safe paragraph/intrinsic services.

@@ -36,9 +36,12 @@ func (c FitContinuation) BlockChild(child BoxID) (FitContinuation, error) {
 	start := p.cuts[fitEdge{child, BoundaryBefore}].index
 	// Public after-cuts include adjoining ancestor exits. Find this block's own
 	// exit so the projected program cannot execute any of those parent edges.
+	// An indivisible table consists of one operation and has no separate exit.
 	end := start + 1
-	for end <= len(p.ops) && (p.ops[end-1].kind != fitExit || p.ops[end-1].box != child) {
-		end++
+	if node.Box != BoxTable {
+		for end <= len(p.ops) && (p.ops[end-1].kind != fitExit || p.ops[end-1].box != child) {
+			end++
+		}
 	}
 	if end > len(p.ops) || c.cursor.index >= end {
 		return FitContinuation{}, fitError(child, ErrInvalidFit, "child is unavailable")

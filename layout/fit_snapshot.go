@@ -3,7 +3,7 @@ package layout
 import "fmt"
 
 // Own the structure as well as the styles: continuations must survive edits to
-// the caller's input. Atomic interiors get provenance, but no resumable cuts.
+// the caller's input. Atomic/table interiors get provenance, but no resumable cuts.
 func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, error) {
 	return snapshotFitProgramWithDetached(root, fallbackFont, nil)
 }
@@ -15,8 +15,8 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 	descriptors := map[*MarkerOccurrence]*MarkerOccurrence{}
 	p := &fitProgram{root: root.BoxID, fontSizePx: fallbackFont, cuts: map[fitEdge]fitCut{}, all: map[fitEdge]StructuralBoundary{}, nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{}, markerFonts: map[BoxID]float32{}}
 	var order uint64
-	var walk func(*LayoutNode, BoxID, BoxID, bool, float32) (*LayoutNode, error)
-	walk = func(src *LayoutNode, owner, group BoxID, interior bool, font float32) (*LayoutNode, error) {
+	var walk func(*LayoutNode, BoxID, BoxID, bool, bool, float32) (*LayoutNode, error)
+	walk = func(src *LayoutNode, owner, group BoxID, interior, inTable bool, font float32) (*LayoutNode, error) {
 		if src == nil || src.BoxID == 0 || p.nodes[src.BoxID] != nil {
 			return nil, fitError(0, ErrInvalidFit, "nil, duplicate or zero box identity")
 		}
@@ -37,7 +37,10 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 		if style.FontSizePx > 0 {
 			font = style.FontSizePx
 		}
-		if font == 0 && fixedStyleUsesEm(style) {
+		inTable = inTable || src.Box == BoxTable
+		// Table length preflight already checked its source-font chain and
+		// permits zero-em edges without a font. Keep ordinary fitting's policy.
+		if !inTable && font == 0 && fixedStyleUsesEm(style) {
 			return nil, fitError(n.BoxID, ErrInvalidFit, "em length requires a positive font size")
 		}
 		style = cloneComputedStyle(style)
@@ -66,12 +69,12 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 			}
 			return &n, nil // generated leaves have no public source boundaries
 		}
-		block, atomic := IsBlockLevel(n.Box), n.Box == BoxInlineBlock
+		block, atomic, table := IsBlockLevel(n.Box), n.Box == BoxInlineBlock, n.Box == BoxTable
 		if atomic {
 			p.atomics[group] = append(p.atomics[group], n.BoxID)
 			interior = true
 		}
-		if block || atomic {
+		if block || atomic || n.Box == BoxTableCell {
 			owner = n.BoxID
 		}
 		if n.Box == BoxAnonymousInline {
@@ -86,9 +89,15 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 			if block {
 				kind = fitEnter
 			}
+			if table {
+				kind = fitTable
+			}
 			p.ops = append(p.ops, fitOp{kind, n.BoxID, owner})
 		}
 		switch {
+		case isTableBox(n.Box):
+			// The complete profile was validated before snapshotting. Structural
+			// table children do not follow the ordinary block normalization rule.
 		case block || atomic:
 			if n.Replaced == nil && len(src.Children) == 0 {
 				return nil, fitError(n.BoxID, ErrInvalidFit, "normalized container needs an empty group")
@@ -117,13 +126,13 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 			childGroup = 0
 		}
 		for _, c := range src.Children {
-			child, err := walk(c, owner, childGroup, interior, font)
+			child, err := walk(c, owner, childGroup, interior || table, inTable, font)
 			if err != nil {
 				return nil, err
 			}
 			n.Children = append(n.Children, child)
 		}
-		if block && !interior {
+		if block && !table && !interior {
 			p.ops = append(p.ops, fitOp{fitExit, n.BoxID, owner})
 		}
 		order++
@@ -135,7 +144,7 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 		return &n, nil
 	}
 	var err error
-	p.tree, err = walk(root, 0, 0, false, fallbackFont)
+	p.tree, err = walk(root, 0, 0, false, false, fallbackFont)
 	if err != nil {
 		return nil, err
 	}

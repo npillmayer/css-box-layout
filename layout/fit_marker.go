@@ -17,12 +17,15 @@ type fitOutsideMarker struct {
 	metrics    MarkerMetrics
 }
 
-func firstFitParagraph(n *LayoutNode) BoxID {
+func firstFitContent(n *LayoutNode) BoxID {
+	if n.Box == BoxTable {
+		return n.BoxID
+	}
 	if isInlineOnlyBlockContainer(n) {
 		return n.Children[0].BoxID
 	}
 	if len(n.Children) > 0 {
-		return firstFitParagraph(n.Children[0])
+		return firstFitContent(n.Children[0])
 	}
 	return 0
 }
@@ -34,7 +37,7 @@ func (p *fitProgram) initMarkers() {
 	walk = func(n *LayoutNode) {
 		if n.Marker != nil && n.Box != BoxMarker && n.Marker.Position == ListPositionOutside {
 			target := outsideTarget(n)
-			group := firstFitParagraph(n)
+			group := firstFitContent(n)
 			if target != 0 {
 				group = p.nodes[target].Children[0].BoxID
 			}

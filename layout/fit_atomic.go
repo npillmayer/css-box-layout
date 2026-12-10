@@ -156,7 +156,7 @@ func (r *fitRun) realizeAtomic(id BoxID, base UsedValuesTable) (*fitAtomic, erro
 	if err := markers.measure(used, r.fitter.options.Markers); err != nil {
 		return nil, err
 	}
-	collector := fitAtomicInline{run: r, used: used, geometry: LayoutGeometryTable{}, markers: markers}
+	collector := fitCompleteInline{run: r, used: used, geometry: LayoutGeometryTable{}, markers: markers}
 	_, err = layoutBlockContainer(node, used, collector.geometry, &collector, r.fitter.options.Intrinsic, false, markers)
 	if err != nil {
 		return nil, fmt.Errorf("%w: atomic %d: %w", ErrInvalidFit, id, err)
@@ -164,20 +164,28 @@ func (r *fitRun) realizeAtomic(id BoxID, base UsedValuesTable) (*fitAtomic, erro
 	return r.snapshotAtomic(id, used, collector.geometry, collector.paragraphs, markers)
 }
 
-// Core recursively completes inner atomics before invoking this adapter. Thus
-// the enclosing callback sees definite dimensions and matching frozen output.
-type fitAtomicInline struct {
+// Complete atomic interiors or table cells through the paragraph protocol.
+// Core realizes contained atomics first, so callbacks see definite dimensions
+// and matching frozen output.
+type fitCompleteInline struct {
 	run        *fitRun
 	used       UsedValuesTable
 	geometry   LayoutGeometryTable
 	paragraphs []ParagraphFragment
 	markers    *markerPass
+	tableCells bool
 }
 
-func (c *fitAtomicInline) LayoutInline(req InlineRequest) (InlineResult, error) {
+func (c *fitCompleteInline) LayoutInline(req InlineRequest) (InlineResult, error) {
 	r := c.run
+	if c.tableCells && !r.check(req.OwnerID, true) {
+		return InlineResult{}, fmt.Errorf("table cell completion interrupted")
+	}
 	var items []*fitAtomic
 	for _, id := range r.fitter.program.atomics[req.Group.BoxID] {
+		if c.tableCells && !r.check(id, true) {
+			return InlineResult{}, fmt.Errorf("table image completion interrupted")
+		}
 		a, err := r.snapshotAtomic(id, c.used, c.geometry, c.paragraphs, c.markers)
 		if err != nil {
 			return InlineResult{}, err
@@ -188,10 +196,10 @@ func (c *fitAtomicInline) LayoutInline(req InlineRequest) (InlineResult, error) 
 	if r.status != FitExhausted {
 		// The run already records Stopped or Failed. This internal error only
 		// unwinds FlowLayout; it must not turn voluntary interruption into failure.
-		return InlineResult{}, fmt.Errorf("atomic interior enumeration interrupted")
+		return InlineResult{}, fmt.Errorf("complete interior enumeration interrupted")
 	}
 	if len(choices) == 0 || !choices[0].Complete {
-		return InlineResult{}, fmt.Errorf("%w: atomic interior requires a complete paragraph", ErrFitProtocol)
+		return InlineResult{}, fmt.Errorf("%w: interior requires a complete paragraph", ErrFitProtocol)
 	}
 	a := choices[0]
 	c.paragraphs = append(c.paragraphs, ParagraphFragment{Group: req.Group.BoxID, Owner: req.OwnerID, To: a.End, Complete: true, Extent: a.Extent, TextBounds: *a.TextBounds, AllowTextOverflow: req.AllowTextOverflow, Output: a.Output, allowsMarginCollapse: a.AllowsMarginCollapse, atomics: a.accepted, firstLine: a.FirstLine, markers: a.inside, placements: a.Markers})

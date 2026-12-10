@@ -5,10 +5,19 @@ import (
 	"math"
 )
 
+// Fitting can supply a previously completed table without repeating its cell
+// services or sizing. Ordinary whole-tree layout has no replay implementation.
+type tableGeometryReplay interface {
+	replayTable(*LayoutNode, UsedValuesTable, LayoutGeometryTable) (blockMarginSummary, error)
+}
+
 // Whole-table coordination starts only after every width in the invocation has
 // been finalized. Each cell uses the ordinary inline/image contract exactly
 // once. All geometry is private invocation scratch until FlowLayout succeeds.
 func layoutTable(node *LayoutNode, used UsedValuesTable, geom LayoutGeometryTable, inline InlineLayouter, intrinsic IntrinsicMeasurer, markers *markerPass) (blockMarginSummary, error) {
+	if replay, ok := inline.(tableGeometryReplay); ok {
+		return replay.replayTable(node, used, geom)
+	}
 	u := used[node.BoxID]
 	sy := float64(u.tableSpacing.y)
 	var prefix, gridFar, groupFar float64

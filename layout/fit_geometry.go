@@ -38,12 +38,15 @@ func cloneFitParagraphs(input []ParagraphFragment) []ParagraphFragment {
 	return out
 }
 
-// Replay only already frozen paragraphs. Pruning atomic descendants prevents
-// FlowLayout from re-realizing them; accepted interior geometry is merged below.
-type fitReplay map[BoxID]ParagraphFragment
+// Replay only frozen paragraphs and table geometry. Pruning atomic descendants
+// prevents FlowLayout from re-realizing them; accepted interiors are merged below.
+type fitReplay struct {
+	paragraphs map[BoxID]ParagraphFragment
+	tables     map[BoxID]*fitTableFragment
+}
 
 func (p fitReplay) LayoutInline(req InlineRequest) (InlineResult, error) {
-	a, ok := p[req.Group.BoxID]
+	a, ok := p.paragraphs[req.Group.BoxID]
 	if !ok {
 		return InlineResult{}, fmt.Errorf("%w: missing selected paragraph", ErrFitProtocol)
 	}
@@ -59,14 +62,21 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 	for _, c := range s.containers {
 		containers[c.Box] = c
 	}
-	paragraphs := fitReplay{}
+	paragraphs := fitReplay{paragraphs: map[BoxID]ParagraphFragment{}, tables: map[BoxID]*fitTableFragment{}}
 	for _, p := range s.paragraphs {
-		paragraphs[p.Group] = p
+		paragraphs.paragraphs[p.Group] = p
+	}
+	for _, table := range s.tables {
+		paragraphs.tables[table.box] = table
 	}
 	var prune func(*LayoutNode) *LayoutNode
 	prune = func(n *LayoutNode) *LayoutNode {
+		if table := paragraphs.tables[n.BoxID]; table != nil {
+			maps.Copy(result.used, table.used)
+			return n // Immutable full structure; replay consumes frozen geometry.
+		}
 		c, block := containers[n.BoxID]
-		_, group := paragraphs[n.BoxID]
+		_, group := paragraphs.paragraphs[n.BoxID]
 		if !block && !group {
 			return nil
 		}
@@ -104,6 +114,12 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 	g.Content.X += u.Margin.Left
 	g.Content.Y += u.Margin.Top
 	result.geometry[root.BoxID] = g
+	if root.Box == BoxTable {
+		if err := placeTableContent(root.BoxID, u, result.geometry); err != nil {
+			return nil, false, fmt.Errorf("%w: %w", ErrInvalidFit, err)
+		}
+		g = result.geometry[root.BoxID]
+	}
 	var err error
 	result.markers, err = markers.geometry(result.used, result.geometry)
 	if err != nil {

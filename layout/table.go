@@ -261,8 +261,7 @@ func validateTableTree(root *LayoutNode) (bool, error) {
 	return found, err
 }
 
-// Fixed layout and fitting still gate tables; ordinary FlowLayout validates and
-// dispatches the supported profile directly.
+// Fixed layout and detached paragraph scopes reject table-bearing input.
 func rejectTableExecution(root *LayoutNode) error {
 	found, err := validateTableTree(root)
 	if err != nil {
@@ -275,7 +274,11 @@ func rejectTableExecution(root *LayoutNode) error {
 }
 
 func rejectTableFit(root *LayoutNode) error {
-	if err := rejectTableExecution(root); err != nil {
+	return tableFitError(root, rejectTableExecution(root))
+}
+
+func tableFitError(root *LayoutNode, err error) error {
+	if err != nil {
 		kind := ErrInvalidFit
 		if errors.Is(err, ErrUnsupportedTable) {
 			kind = ErrUnsupportedFit

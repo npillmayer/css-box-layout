@@ -1,14 +1,15 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-TABLE-00–04 (2026-12-10) freeze the
+BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
 [typed input](Pass-Signatures.md#table-contract-signatures) and
 [acceptance fixtures](../layout/testdata/tables/README.md), and implement table
 construction, provenance, enumeration, intrinsic measurement, preliminary
-used values, column/receiver finalization and whole-tree table geometry.
+used values, column/receiver finalization, whole-tree table geometry and
+indivisible structural fitting.
 `FlowLayout` supports the initial profile, including finite overflowing results.
-Table fitting remains **unimplemented**; fixed/fitting paths reject table input.
-BOX-TABLE-05 is the next core stage; consumer integration remains deferred.
+Finite fitting consumes a complete table or leaves it unconsumed. Fixed table
+layout remains unsupported; consumer integration remains deferred.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07): markerless items retain
 ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square markers
@@ -734,11 +735,11 @@ Intrinsic measurement (implemented bounded 2B/3B design):
 ---
 
 <a id="initial-table-contract"></a>
-## Initial table contract — BOX-TABLE-01/02 construction and measurement complete
+## Initial table contract — BOX-TABLE-01–05 core profile complete
 
-Construction/validation and intrinsic/preliminary resolution below are implemented
-by BOX-TABLE-01/02. Column allocation, geometry and fitting remain targets for their
-[execution stages](Tables-Exec-Roadmap.md). The scope is a caption-free, static block table with one
+Construction, validation, measurement, allocation, geometry and indivisible
+fitting below are implemented; see the [stage evidence](Tables-Exec-Roadmap.md).
+The scope is a caption-free, static block table with one
 header group containing one row and an optional nonempty body group. Every row
 has the same positive cell count. Cells have one inline group and may contain
 the existing inline/text nodes and explicitly sized replaced inline leaves.
@@ -940,36 +941,51 @@ the cell allocation. No new public geometry table is needed.
 
 ### Entry-point and fitting boundaries
 
-BOX-TABLE-01 build/provenance/enumeration, BOX-TABLE-02 intrinsic measurement
-and pending used values, BOX-TABLE-03 width finalization and BOX-TABLE-04 whole-tree
-layout are implemented. `FlowLayout` and `ComputeLayoutWithConstraints` accept
-the initial profile and publish only complete results. Fixed layout never admits this
-profile. All fit constructors, rebinding and scope paths reject table programs
-with `ErrUnsupportedFit` until BOX-TABLE-05.
+BOX-TABLE-01–05 implement build/provenance/enumeration, intrinsic measurement,
+pending used values, width finalization, whole-tree layout and structural fitting.
+`FlowLayout` and `ComputeLayoutWithConstraints` accept the initial profile and
+publish only complete results. Fixed layout never admits this profile.
 
 Current guards validate table structure/metadata, including hand-built trees,
-before generic layout callbacks or publication. Paragraph-scope construction
-checks the original owner before removing decoration. Rebinding, enumeration and
-child scopes cannot acquire table programs through the gated constructors;
-their owned snapshots also exclude subsequent source edits. Standalone internal
+before generic layout callbacks or publication. Fitter construction snapshots
+the complete table and validates its effective font context without invoking
+services. Paragraph-scope construction checks the original owner before removing
+decoration. Rebinding and child scopes share only owned immutable snapshots,
+excluding subsequent source edits. Standalone internal
 roles are invalid roots. `InlineGroups` remains a pure traversal of normalized
 input, not a validator for arbitrary trees.
 
-In BOX-TABLE-05 a table is one indivisible structural operation, never an inline
+BOX-TABLE-05 represents a table as one indivisible structural operation, never an inline
 atomic. Only before-table and after-table are legal fit cuts. Table roots and
 immediate whole-table BlockChild scopes are supported; internal row/cell or
 cell-paragraph scopes are rejected. Complete every cell through the existing
-complete-paragraph protocol and freeze selected output. Non-fit consumes nothing;
+complete-paragraph protocol (`Complete=true`, zero height), choosing the stable
+first complete result as for atomic interiors. Freeze cell payloads, image
+placements, final used values and allocated geometry. Replay never measures or
+lays out the accepted cells again. Non-fit consumes nothing;
 retrying before a table at a new width recomputes all columns. Resuming after it
 never repeats the table. Zero-height tables still advance structural position.
-Complete mode retains finite overflow. Normal finite bounds, text-only overflow
-permissions and deferred-vertical composition validation remain unchanged.
+Exact remaining-scope intrinsics include the whole unconsumed grid and exclude
+it after consumption. Outside list markers use the table barrier's fallback and
+are consumed with the table, without requesting a cell's first line.
+
+Complete mode retains finite overflow. Finite fitting checks allocated table
+and structural frames, cell paragraph allocations, images and unpermitted text,
+including surrounding margins and pending ancestor edges. Text-overflow permission
+does not enlarge the cell receiver or excuse structural/image overflow.
+`DeferVerticalBounds` may defer external vertical placement/margins, but cannot
+admit a table whose own allocated height exceeds the receiver. Final composition
+validation remains the caller's obligation. Callback failures, missing complete
+cell results, provider stops, cancellation and work limits remain distinct from
+exhaustive non-fit; cell measurement/completion work participates in those checks.
 
 All passes own fresh scratch/results. Snapshot table metadata and clone fitter
 payloads; retain no mutable caller nodes/services in continuations. Publish
-complete results only. Construction, resolution, intrinsic and gate tests execute
-the corresponding BOX-TABLE-00 fixtures; allocation/geometry/fitting data await
-later runtime tests.
+complete table results only. Runtime tests execute the BOX-TABLE-00 construction,
+resolution, intrinsic, allocation, geometry, fitting and scope cases. The
+[public core example](../layout/table_example_test.go) exercises measurement,
+wrapping and indivisible retries with deterministic services; real GFM projection,
+typography and painting remain consumer work.
 
 ## 6) Explicit deferrals (not yet)
 

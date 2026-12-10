@@ -427,7 +427,7 @@ func TestTextOverflowExplicitPolicyAndFlow(t *testing.T) {
 			t.Fatal("flow allocation", out, err)
 		}
 		// Selected replay preserves the copied report without a paragraph service.
-		frozen := fitReplay{root.Children[0].BoxID: {Extent: InlineExtent{400, 10}, TextBounds: bounds, AllowTextOverflow: allow}}
+		frozen := fitReplay{paragraphs: map[BoxID]ParagraphFragment{root.Children[0].BoxID: {Extent: InlineExtent{400, 10}, TextBounds: bounds, AllowTextOverflow: allow}}}
 		req := InlineRequest{Group: root.Children[0], OwnerID: root.BoxID, AllowTextOverflow: allow}
 		a, err := frozen.LayoutInline(req)
 		if err != nil || *a.TextBounds != bounds {

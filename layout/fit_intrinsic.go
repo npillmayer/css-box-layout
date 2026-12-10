@@ -39,9 +39,13 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 		return IntrinsicWidths{}, nil
 	}
 	groups := map[BoxID]bool{}
+	tables := map[BoxID]bool{}
 	for _, op := range p.ops[c.index:] {
 		if op.kind == fitGroup {
 			groups[op.box] = true
+		}
+		if op.kind == fitTable {
+			tables[op.box] = true
 		}
 	}
 	opened := map[BoxID]bool{}
@@ -60,6 +64,12 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 			return nil, err
 		}
 		if consumed[n.BoxID] || n.Box == BoxMarker && c.consumedMarkers[n.BoxID] {
+			return nil, nil
+		}
+		if n.Box == BoxTable {
+			if tables[n.BoxID] {
+				return n, nil // Whole unconsumed grid; never prune individual cells.
+			}
 			return nil, nil
 		}
 		if n.Box == BoxInlineBlock {

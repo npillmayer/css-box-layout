@@ -1,10 +1,9 @@
 # GFM tables: staged implementation roadmap
 
-Status: BOX-TABLE-00–04 complete, 2026-12-10. BOX-TABLE-05 is **not started**;
-BOX-TABLE-06 consumer work is **deferred** while implementation proceeds bottom
-up. Typed construction, provenance, enumeration, intrinsic measurement and
-preliminary used values, width finalization and whole-tree geometry are
-implemented; fitting still rejects tables. This document turns
+Status: BOX-TABLE-00–05 complete, 2026-12-10. BOX-TABLE-06 consumer work is
+**deferred**. Typed construction, provenance, enumeration, intrinsic measurement,
+preliminary used values, width finalization, whole-tree geometry and indivisible
+structural fitting are implemented. The core profile is complete. This document turns
 [Tables-Initial-Design.md](Tables-Initial-Design.md) into staged work.
 
 This is the table-specific task list, not a second decision log. Record frozen
@@ -41,7 +40,7 @@ content. Existing suppressed-subtree behavior remains intact.
 | BOX-TABLE-02 (complete) | Intrinsic measurement and pending used values | 01 | Standalone measurement and preliminary used-value resolution |
 | BOX-TABLE-03 (complete) | Column allocation and final width resolution | 02 | Width helpers verified; `FlowLayout` still rejects tables |
 | BOX-TABLE-04 (complete) | Whole-tree table layout and geometry | 03 | Complete layout, including finite overflowing results |
-| BOX-TABLE-05 | Indivisible structural fitting | 04 | Finite fitting, completion, whole-table scopes and resumption |
+| BOX-TABLE-05 (complete) | Indivisible structural fitting | 04 | Finite fitting, completion, whole-table scopes and resumption |
 | BOX-TABLE-06 (deferred) | GFM integration and release audit | 05 | Initial profile validated through an owning consumer |
 
 Execute core stages in order. BOX-TABLE-04 is a useful whole-tree milestone;
@@ -358,34 +357,36 @@ ordinary siblings. Table layout reuses the existing inline/image path, assigns
 row heights once and publishes structural geometry without retained paragraph
 payloads or source edits. Ordinary BFC rules supply the margin and marker
 barriers. Finite overflow remains visible; nonfinite results fail transactionally.
-Fixed layout and all fitting constructors remain gated, with their existing
-table/fit error causes. Full tests, race tests, build, vet and the independent
+Fixed layout remains gated; stage 05 below replaces the fitting gate. Full tests,
+race tests, build, vet and the independent
 fixture checker pass. No sibling-module or consumer changes were needed.
 
-## BOX-TABLE-05 — indivisible structural fitting
+<a id="table-stage-05"></a>
+## BOX-TABLE-05 — indivisible structural fitting — complete 2026-12-10
 
 **Main surfaces:** [fit.go](../layout/fit.go),
 [fit_snapshot.go](../layout/fit_snapshot.go),
 [fit_enumerate.go](../layout/fit_enumerate.go),
 [fit_geometry.go](../layout/fit_geometry.go),
 [fit_intrinsic.go](../layout/fit_intrinsic.go),
-[fit_child.go](../layout/fit_child.go), and paragraph completion/replay helpers.
+[fit_child.go](../layout/fit_child.go), [fit_table.go](../layout/fit_table.go),
+and paragraph completion/replay helpers.
 
 **Tasks**
 
-- [ ] Add a dedicated indivisible table operation to the structural program.
+- [x] Add a dedicated indivisible table operation to the structural program.
   Snapshot the complete table but expose cuts only before and after it; internal
   source boundaries remain provenance, not fit opportunities.
-- [ ] Reuse table sizing and geometry with complete cell-paragraph requests.
+- [x] Reuse table sizing and geometry with complete cell-paragraph requests.
   Collect frozen paragraph/atomic output and accept the operation only as a
   whole. Replay selected output without asking the backend to re-layout it.
-- [ ] Integrate outer margins, pending ancestor edges, receiver bounds and
+- [x] Integrate outer margins, pending ancestor edges, receiver bounds and
   logical progress. Distinguish ordinary non-fit from callback/protocol errors,
   cancellation, work limits and interrupted enumeration.
-- [ ] Extend complete mode, table-root fitting, immediate table `BlockChild`
+- [x] Extend complete mode, table-root fitting, immediate table `BlockChild`
   projection/rebinding and scope intrinsic measurement. Prevent detached row,
   cell or cell-paragraph cuts from escaping this indivisible scope contract.
-- [ ] Preserve the existing text-overflow and `DeferVerticalBounds` contracts:
+- [x] Preserve the existing text-overflow and `DeferVerticalBounds` contracts:
   neither grants ordinary acceptance to an oversized table allocation; deferred
   vertical checking remains subject to final composition validation.
 
@@ -410,18 +411,43 @@ fixture checker pass. No sibling-module or consumer changes were needed.
    sizing under deterministic services. Exact remaining-scope intrinsics include
    an unconsumed table and exclude it after consumption.
 
+**Completion evidence:** [fit_table_test.go](../layout/fit_table_test.go) executes
+all seven table fixtures through finite and complete fitting and covers the
+`fit_traces`/`scope` scenarios: exact/too-small receivers, earlier prefixes,
+changed-width retries, before/after cuts, zero-height progress, child rebinding
+and exact remaining intrinsics. It verifies all structural paint records, image
+placement, natural cell output, copied inspection, source mutation and concurrent
+reuse. [fit_table_protocol_test.go](../layout/fit_table_protocol_test.go) checks
+callback causes, missing completion, provider/visitor stops, cancellation, work
+limits, marker fallback/consumption, em context and strict image/text/allocation
+bounds, including deferred vertical composition.
+
+The structural snapshot contains one table operation and no interior cuts.
+Completion uses the existing paragraph protocol and the same stable first
+complete choice as atomic interiors. Frozen used values and allocated geometry
+are replayed without repeating measurements or cell callbacks. Results expose
+existing paragraph, container and image facts; no public table-specific fitting
+API or sibling-module dependency was added.
+
+[table_example_test.go](../layout/table_example_test.go) is a runnable public
+example covering unequal columns, wrapping at two widths, an empty header cell,
+intrinsic measurement and an indivisible height retry. This delivers the core
+example and core audit/release checks listed in stage 06. Full tests, race tests,
+build, vet and the independent fixture checker pass. Real GFM projection,
+typography and painting remain deferred consumer evidence.
+
 ## BOX-TABLE-06 — GFM integration and release audit — deferred
 
-Deferred at the user's request to work bottom up. The core release checks below
-also apply when BOX-TABLE-05 completes; consumer tasks and real-GFM proof do not
-gate the core implementation.
+Deferred at the user's request to work bottom up. BOX-TABLE-05 delivers the core
+example, audit and release checks below; consumer tasks and real-GFM proof do not
+gate the completed core implementation.
 
 **Main surfaces:** public examples and regressions in `layout/`, the owning
 HTML/CSS and paragraph/painting adapters, and the existing contract documents.
 
 **Tasks**
 
-- [ ] Add a runnable public core example using deterministic services and the
+- [x] Add a runnable public core example using deterministic services and the
   actual public build/measurement/layout/fitting entry points.
 - [ ] In the owning consumer, add a real GFM source fixture through Markdown,
   HTML/CSS projection, typography, geometry and rendering. Supply the supported
@@ -430,10 +456,12 @@ HTML/CSS and paragraph/painting adapters, and the existing contract documents.
 - [ ] Add adapter rejection examples for spans, collapsed borders and other
   deferred styles, plus core malformed-input examples. Prove neither adapter
   projection nor normalization quietly drops unsupported material.
-- [ ] Audit every public entry point and snapshot/replay path for consistent
+- [x] Audit core public entry points and snapshot/replay paths for consistent
   eligibility. Reconcile implemented contracts, signatures, README usage,
-  integration notes and roadmap evidence; remove intermediate rejection claims
+  and roadmap evidence; remove intermediate rejection claims
   only where their replacement is implemented.
+- [ ] Reconcile consumer integration notes with the real-GFM proof.
+- [x] Run the core release checks below; results are recorded in stage 05.
 - [ ] Run the release checks below and record core and consumer results
   separately, including the inspected rendering artifact and known limitations.
 

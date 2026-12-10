@@ -33,11 +33,17 @@ This is a planning artifact, not the algorithm contract.
   geometry (2026-12-10). Complete table/geometry fixtures, margin and marker
   barriers, fractional publication, resize/failure and concurrent ownership
   regressions pass. Full tests, race tests, build and vet pass; public flow is
-  enabled, fixed/fitting gates remain. See
+  enabled; fixed layout remains unsupported and fitting follows below. See
   [stage evidence](Tables-Exec-Roadmap.md#table-stage-04).
-- [ ] BOX-TABLE-05: indivisible core fitting, in
-  [stage order](Tables-Exec-Roadmap.md). Consumer stage 06 is deferred while core
-  work proceeds bottom up; no `w3c-dom` or adapter work is required for 00–05.
+- [x] BOX-TABLE-05: indivisible core fitting, complete cell output and frozen
+  geometry replay (2026-12-10). Before/after cuts, strict bounds, changed-width
+  retries, whole-table scopes, exact remaining intrinsics, marker consumption,
+  error/limit/cancellation and ownership regressions pass. The public core example,
+  full tests, race tests, build, vet and fixture checker pass. See
+  [stage evidence](Tables-Exec-Roadmap.md#table-stage-05).
+- [ ] BOX-TABLE-06: consumer GFM/typography/rendering proof remains deferred;
+  the core example and audit are complete. No `w3c-dom` or adapter work was
+  required for 00–05.
 
 - [x] BOX-SHIP-01: detached normalization boundaries and explicit omission dispositions; split/hoist, empty, suppressed, text and lifetime tests.
 - [x] BOX-SHIP-02: structural finite-height alternatives and exact open-container/paragraph continuation; synthetic conservation, changed-width, zero-height, stop/limit/failure and payload-lifetime tests.

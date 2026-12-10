@@ -29,8 +29,8 @@ BuildLayoutTree still accepts the local RenderNode projection. It now carries:
   is copied and never inherited. Internal header/body groups, rows and cells
   retain source identity. Cells own one anonymous inline group, even when empty;
   other table roles have no paragraph. Construction/provenance/enumeration,
-  intrinsic measurement and preliminary used values are implemented; final
-  allocation/layout/fitting remain pending. See the
+  intrinsic measurement, allocation, whole-tree layout and indivisible fitting
+  are implemented. Fixed tables and consumer integration remain deferred. See the
   [table profile](CSS-Algo-Overview.md#initial-table-contract).
 - `Display.ListItem` with `Style.List`: static non-replaced block-flow items
   accept explicit `ListMarkerNone` with Inside or Outside position, and

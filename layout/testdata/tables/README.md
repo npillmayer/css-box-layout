@@ -1,8 +1,8 @@
 # BOX-TABLE-00 acceptance data
 
-Status: accepted core contract data, 2026-12-10; BOX-TABLE-01–04 construction,
+Status: accepted core contract data, 2026-12-10; BOX-TABLE-01–05 construction,
 intrinsic measurement, preliminary resolution, width finalization and whole-tree
-geometry are implemented. Fitting is still pending.
+geometry, plus indivisible structural fitting, are implemented.
 The [target contract](../../../doc/CSS-Algo-Overview.md#initial-table-contract),
 [typed input](../../../doc/Pass-Signatures.md#table-contract-signatures),
 and [execution stages](../../../doc/Tables-Exec-Roadmap.md) own the semantics.
@@ -16,10 +16,9 @@ scenario coverage without importing or calling core. Run:
 python3 layout/testdata/tables/verify.py
 ```
 
-This verifies the design data only. BOX-TABLE-01–05 must execute the relevant
-cases through public APIs and check callback requests, identities, error causes
-and immutable lifetimes. Scenario records are test specifications, not runnable
-paragraph checkpoints or assertions of existing behavior.
+This verifies the design data only. The runtime evidence below separately checks
+callback requests, identities, error causes and immutable lifetimes. Scenario
+records are test specifications, not runnable paragraph checkpoints.
 
 BOX-TABLE-01 runtime evidence is in [table_test.go](../../table_test.go) and
 [table_gates_test.go](../../table_gates_test.go): all five structural cases and
@@ -38,7 +37,8 @@ certify heights, geometry or fit traces.
 `tables` fixtures through private finalization. Additional tests cover margin
 budgets, font/descendant resolution, finite interpolation-enclosure overflow,
 maximum-finite spacing, cache reuse, failure/cancellation and copied/concurrent
-ownership. BOX-TABLE-04 now enables public flow; fixed/fitting gates remain.
+ownership. BOX-TABLE-04 enables public flow and BOX-TABLE-05 enables fitting;
+fixed tables remain unsupported.
 
 [table_layout_test.go](../../table_layout_test.go) executes the complete seven
 `tables` fixtures and nine-record `geometry` oracle through public flow, including
@@ -48,6 +48,17 @@ bodies, zero spacing/separate borders, margin and marker barriers, fractional
 height/placement budgets, overflow, service/protocol errors, resize and concurrent
 ownership. Real typography, painting and indivisible fit traces remain unverified
 by this whole-tree milestone.
+
+[fit_table_test.go](../../fit_table_test.go) executes the seven table fixtures in
+finite and complete fitting and the six `fit_traces` plus scope scenarios. It
+checks before/after cuts, whole-table child rebinding, exact remaining intrinsics,
+changed-width retries, zero-height progress, strict physical bounds, retained
+cell/image output and copied/concurrent ownership.
+[fit_table_protocol_test.go](../../fit_table_protocol_test.go) adds completion
+failure, stop, cancellation, work-limit, marker, font and overflow-policy cases.
+The [public example](../../table_example_test.go) demonstrates measurement,
+wrapping and indivisible fitting with deterministic services. Real typography
+and painting remain deferred.
 
 ## Conventions and services
 

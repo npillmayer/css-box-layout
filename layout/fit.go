@@ -117,6 +117,7 @@ const (
 	fitEnter fitOpKind = iota
 	fitGroup
 	fitExit
+	fitTable // One indivisible operation; its internal boundaries are provenance only.
 )
 
 type fitOp struct {
@@ -165,7 +166,7 @@ type StructuralFitter struct {
 	options    StructuralFitOptions
 }
 
-// StructuralFitOptions supplies intrinsic measurement for auto-width atomics,
+// StructuralFitOptions supplies intrinsic measurement for auto-width atomics/tables,
 // visible-marker metrics and a source-font fallback. Services never enter results.
 type StructuralFitOptions struct {
 	Intrinsic  IntrinsicMeasurer
@@ -174,8 +175,8 @@ type StructuralFitOptions struct {
 }
 
 // NewStructuralFitter snapshots normalized static flow. It supports resolved
-// CSS widths/edges, margin collapse and indivisible inline atomics. Use
-// NewStructuralFitterWithOptions for auto-atomic intrinsics or visible markers.
+// CSS widths/edges, margin collapse, indivisible inline atomics and GFM tables. Use
+// NewStructuralFitterWithOptions for auto-width intrinsics or visible markers.
 func NewStructuralFitter(root *LayoutNode, paragraphs ParagraphFitter) (*StructuralFitter, error) {
 	return NewStructuralFitterWithOptions(root, paragraphs, StructuralFitOptions{})
 }
@@ -183,8 +184,8 @@ func NewStructuralFitter(root *LayoutNode, paragraphs ParagraphFitter) (*Structu
 // NewStructuralFitterWithOptions supplies optional intrinsic/marker measurement
 // and a source-font fallback. Em lengths and visible markers need a positive font.
 func NewStructuralFitterWithOptions(root *LayoutNode, paragraphs ParagraphFitter, options StructuralFitOptions) (*StructuralFitter, error) {
-	if err := rejectTableFit(root); err != nil {
-		return nil, err
+	if _, err := validateTableTree(root); err != nil {
+		return nil, tableFitError(root, err)
 	}
 	if root == nil || !IsBlockLevel(root.Box) || nilInterfaceValue(paragraphs) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
 		return nil, fitError(0, ErrInvalidFit, "block root, paragraph service and valid font size required")
@@ -194,6 +195,9 @@ func NewStructuralFitterWithOptions(root *LayoutNode, paragraphs ParagraphFitter
 	}
 	if nilInterfaceValue(options.Markers) {
 		options.Markers = nil
+	}
+	if err := validateTableResolution(root, ResolveContext{FontSizePx: options.FontSizePx}); err != nil {
+		return nil, tableFitError(root, err)
 	}
 	p, err := snapshotFitProgram(root, options.FontSizePx)
 	if err != nil {
@@ -219,7 +223,7 @@ func (f *StructuralFitter) Boundary(box BoxID, edge BoundaryEdge) (FitBoundary, 
 		return FitBoundary{f.program, cut}, nil
 	}
 	if _, ok := f.program.all[fitEdge{box, edge}]; ok {
-		return FitBoundary{}, fitError(box, ErrUnsupportedFit, "cut inside inline material")
+		return FitBoundary{}, fitError(box, ErrUnsupportedFit, "cut inside indivisible material")
 	}
 	return FitBoundary{}, fitError(box, ErrInvalidFit, "unknown boundary")
 }
@@ -313,14 +317,15 @@ type FitRequest struct {
 	Continuation FitContinuation
 	Stop         FitBoundary
 	IncludeEmpty bool
-	// Zero means no local cap. Each structural/atomic step and paragraph alternative
-	// counts; caller cancellation is checked between steps and after callbacks.
+	// Zero means no local cap. Structural/atomic steps, table cell measurements
+	// and completion requests, and paragraph alternatives count. Cancellation is
+	// checked between steps and after callbacks.
 	MaxSteps uint64
 	// DeferVerticalBounds retains finite fragment geometry whose standalone
 	// vertical bounds exceed the receiver. Use only when composing independently
 	// rooted fragments in one receiver: adjoining margins can change their final
 	// placement. Check the complete composition before accepting it. Horizontal
-	// bounds and paragraph height ceilings remain checked.
+	// bounds, paragraph height ceilings and indivisible table heights remain checked.
 	DeferVerticalBounds bool
 }
 
