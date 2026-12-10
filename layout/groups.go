@@ -4,7 +4,7 @@ import "iter"
 
 // InlineGroup describes one normalized horizontal group and its structural
 // relationships. Group is a BoxAnonymousInline; Owner is its nearest block
-// container, including anonymous blocks and inline-blocks. Atomics lists the
+// container, including table cells, anonymous blocks and inline-blocks. Atomics lists the
 // group's immediate BoxInlineBlock boundaries in inline order, including
 // replaced leaves, but never their interiors. ParentAtomic is the nearest
 // enclosing inline-block within the enumerated tree, or nil.
@@ -27,7 +27,7 @@ type InlineGroup struct {
 // Ordinary inline nodes are not separate groups. An outer group is yielded
 // before entering its atomic interiors; a replaced leaf has no interior group.
 //
-// root must be a normalized block-container tree (or subtree), such as a result
+// root must be a normalized flow/table tree (or subtree), such as a result
 // of BuildLayoutTree. Nil yields nothing. Ancestors outside root are not part of
 // the enumeration; an inline-block root encloses its own interior groups.
 // This is a traversal, not a validator for malformed trees or cycles.

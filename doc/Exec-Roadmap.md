@@ -1,9 +1,10 @@
 # Execution Roadmap
 
-BOX-TABLE-00 (2026-12-10) freezes the bounded table contract and numeric fixture
-data. No table Go API or runtime support is implemented. See the
+BOX-TABLE-00/01 (2026-12-10) freeze the bounded table contract and implement typed
+construction, provenance and enumeration. Table sizing/layout/fitting remain
+explicitly gated. See the
 [frozen choices](#initial-table-decisions) and
-[staged roadmap](Tables-Exec-Roadmap.md). Work is bottom up: core stages 01–05
+[staged roadmap](Tables-Exec-Roadmap.md). Work is bottom up: core stages 02–05
 come next; sibling-module and consumer integration remain deferred.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07). Markerless static block-flow items
@@ -514,10 +515,17 @@ separate integration work; passing core tests alone does not establish those.
 ## 2.4) Initial GFM table decisions — BOX-TABLE-00
 
 The [target contract](CSS-Algo-Overview.md#initial-table-contract),
-[future signatures](Pass-Signatures.md#table-contract-signatures), and
+[typed signatures](Pass-Signatures.md#table-contract-signatures), and
 [fixtures/checker](../layout/testdata/tables/README.md) complete this contract
 stage. These are frozen implementation targets, not claims of runtime support.
 Only documentation and acceptance data change in BOX-TABLE-00.
+
+BOX-TABLE-01 now implements the typed input, copied metadata, direct structural
+construction, cell groups and source mappings below. It rejects unsupported
+ancestry/content before split/hoist or fixed diversion. Shared table validation
+guards all pending execution entry points; fitting constructors preserve both
+fit and table causes. See [stage evidence](Tables-Exec-Roadmap.md#table-stage-01).
+Numeric sizing, geometry and indivisible fitting remain BOX-TABLE-02–05 targets.
 
 - Add `DisplayInternal`/`TableRole` and `InnerTable`. Internal values have no
   outer/inner pair or list flag; only block table is executable. Use distinct

@@ -1,8 +1,9 @@
 # GFM tables: staged implementation roadmap
 
-Status: BOX-TABLE-00 complete, 2026-12-10. BOX-TABLE-01–05 are **not started**;
+Status: BOX-TABLE-00 and BOX-TABLE-01 complete, 2026-12-10. BOX-TABLE-02–05 are **not started**;
 BOX-TABLE-06 consumer work is **deferred** while implementation proceeds bottom
-up. No table Go API or runtime support is implemented. This document turns
+up. Typed table construction, provenance and enumeration are implemented;
+measurement, used values, geometry and fitting still reject tables. This document turns
 [Tables-Initial-Design.md](Tables-Initial-Design.md) into staged work.
 
 This is the table-specific task list, not a second decision log. Record frozen
@@ -35,7 +36,7 @@ content. Existing suppressed-subtree behavior remains intact.
 | Stage | Deliverable | Depends on | Public table capability after completion |
 | --- | --- | --- | --- |
 | BOX-TABLE-00 (complete) | Contracts and numeric acceptance fixtures | Design | None; documented expectations only |
-| BOX-TABLE-01 | Typed structure, normalization and enumeration | 00 | Build, provenance and inline-group enumeration |
+| BOX-TABLE-01 (complete) | Typed structure, normalization and enumeration | 00 | Build, provenance and inline-group enumeration |
 | BOX-TABLE-02 | Intrinsic measurement and pending used values | 01 | Standalone measurement and preliminary used-value resolution |
 | BOX-TABLE-03 | Column allocation and final width resolution | 02 | Width helpers verified; `FlowLayout` still rejects tables |
 | BOX-TABLE-04 | Whole-tree table layout and geometry | 03 | Complete layout, including finite overflowing results |
@@ -93,11 +94,12 @@ stage 06 tracks their integration evidence separately.
 
 **Evidence:** [frozen choices](Exec-Roadmap.md#initial-table-decisions),
 [target contract](CSS-Algo-Overview.md#initial-table-contract),
-[future signatures](Pass-Signatures.md#table-contract-signatures), and
+[typed signatures](Pass-Signatures.md#table-contract-signatures), and
 [fixture data/checker](../layout/testdata/tables/README.md). There are 70 unique
 cases: 23 numeric/geometry oracles verified independently of core, and 47
-structural/protocol/ownership/gating scenarios whose runtime tests remain future
-work. The checker validates their schema/coverage, not runtime behavior.
+structural/protocol/ownership/gating scenarios. At stage 00 none executed through
+core; stage 01 evidence below records the first runtime coverage. The independent
+checker validates their schema/coverage, not runtime behavior.
 
 The contract separates shared cell allocation from inward paragraph receivers;
 it also includes published-grid enclosure in intrinsic sizing. This resolves the
@@ -128,7 +130,8 @@ paragraph extents and cell edges. Add header-only, fully empty, unequal-inset,
 sized-image and late-widest-cell variants rather than deriving every expectation
 from the implementation under test.
 
-## BOX-TABLE-01 — typed structure and normalization
+<a id="table-stage-01"></a>
+## BOX-TABLE-01 — typed structure and normalization — complete 2026-12-10
 
 **Main surfaces:** [display.go](../layout/display.go),
 [render.go](../layout/render.go), [box.go](../layout/box.go),
@@ -138,18 +141,18 @@ from the implementation under test.
 
 **Tasks**
 
-- [ ] Add executable table, group, row and cell roles and typed spacing input.
+- [x] Add executable table, group, row and cell roles and typed spacing input.
   Snapshot their metadata with existing styles and retain source associations.
-- [ ] Dispatch table construction before ordinary child normalization. Preserve
+- [x] Dispatch table construction before ordinary child normalization. Preserve
   the group/row/cell tree, require equal positive column counts, and give every
   cell one inline group, including an empty cell.
-- [ ] Reject nested tables and unsupported cell content before split/hoist can
+- [x] Reject nested tables and unsupported cell content before split/hoist can
   move it out of the cell. Reject incompatible parents/roots and forbidden
   positioned or atomic ancestry. Preserve normal subtree suppression.
-- [ ] Extend inline-group enumeration and normalization provenance. Separate
+- [x] Extend inline-group enumeration and normalization provenance. Separate
   the table's outer block participation from its internal formatting rules;
   preserve cells as paragraph owners and containment boundaries.
-- [ ] Add explicit guards to unsupported measurement, flow, fixed-layout and
+- [x] Add explicit guards to unsupported measurement, flow, fixed-layout and
   fitting paths. Apply equivalent checks to manually constructed layout trees.
 
 **Acceptance criteria**
@@ -167,6 +170,24 @@ from the implementation under test.
    with unwrap-compatible causes. No malformed subtree is repaired into a
    superficially supported table. Existing non-table construction still passes.
 5. Unsupported execution paths fail before callbacks, including hand-built trees.
+
+**Evidence:** [table construction](../layout/table_build.go),
+[shared validation and execution gates](../layout/table.go),
+[construction/fixture tests](../layout/table_test.go), and
+[manual-input/gate tests](../layout/table_gates_test.go). All five structural
+fixtures and 19 construction-time rejection fixtures execute; the missing-font
+case deliberately waits for BOX-TABLE-02 length resolution. Further regressions
+cover source-aware errors, spacing/style snapshots, empty cells, ancestry before
+split/diversion, whitespace and suppression provenance, stable identities,
+repeatable/concurrent enumeration and the outside-marker barrier.
+
+Used-value, intrinsic, flow/forwarding, fixed-forest and fit-construction gates
+reject before callbacks and publish no partial result. Paragraph-scope creation
+checks before stripping owner styles. Rebinding and child scopes can only use
+programs from gated constructors; source edits cannot inject a table into their
+owned snapshots. The style-only fixed-geometry API also rejects Table metadata.
+`go test ./... -count=1`, `go test -race ./... -count=1`, `go build ./...` and
+`go vet ./...` pass. No sibling-module or consumer changes were needed.
 
 ## BOX-TABLE-02 — intrinsic measurement and pending widths
 

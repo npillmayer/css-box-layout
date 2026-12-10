@@ -41,6 +41,9 @@ var (
 // nothing is retained, so independent calls may share immutable styles safely.
 // This API defines no clipping, overlap, painting, or positive-receiver policy.
 func ResolveFixedGeometry(style ComputedStyle, viewport Rect, opts FixedLayoutOptions) (LayoutGeometry, error) {
+	if style.Table != nil {
+		return LayoutGeometry{}, fmt.Errorf("%w: fixed table geometry", ErrUnsupportedTable)
+	}
 	invalid := func(err error) (LayoutGeometry, error) {
 		return LayoutGeometry{}, fmt.Errorf("%w: %w", ErrInvalidFixedGeometry, err)
 	}

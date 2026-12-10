@@ -1,17 +1,17 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02; list/fitting contracts updated
-2026-12-07; the explicitly marked table target was accepted 2026-12-10.
-Other signatures below describe the current Go API; they are not a claim that
+2026-12-07; table construction signatures implemented 2026-12-10.
+Signatures below describe the current Go API; they are not a claim that
 implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="table-contract-signatures"></a>
-## Accepted table input — BOX-TABLE-00, not implemented
+## Table input — BOX-TABLE-01 construction complete
 
-These additions are frozen target signatures, not current exports. BOX-TABLE-01
-will add them; BOX-TABLE-02–05 add execution. See the
+These types are exported and used by build/provenance/enumeration. Table used
+values, measurement, layout and fitting remain gated until BOX-TABLE-02–05. See the
 [target contract](CSS-Algo-Overview.md#initial-table-contract) and
 [stage gates](Tables-Exec-Roadmap.md). Existing paragraph interfaces stay unchanged.
 
@@ -31,25 +31,25 @@ type TableStyle struct {
 }
 ```
 
-Add `DisplayInternal` to `DisplayKind`, `InnerTable` to `DisplayInner`, and
-`Internal TableRole` to `Display`. An ordinary display pair requires
+`DisplayKind` includes `DisplayInternal`, `DisplayInner` includes `InnerTable`,
+and `Display` has `Internal TableRole`. An ordinary display pair requires
 `Internal == TableRoleNone`. An internal display requires `OuterNone`,
 `InnerNone`, a nonzero valid role, and no list-item flag. `DisplayNone` also
 requires no internal role. Structural validation accepts the ordinary outer
 values with `InnerTable`; the executable profile accepts only `OuterBlock`.
 Unknown enum values remain invalid display, not an implicit table default.
 
-Add `Table *TableStyle` to `ComputedStyle`. It is required only on a table
+`ComputedStyle.Table *TableStyle` is required only on a table
 principal and nil everywhere else, including anonymous groups. `DefaultComputedStyle`
 continues to leave it nil. `&TableStyle{}` explicitly requests zero px spacing on
 both axes; no CSS inheritance/defaulting is done here. Only finite nonnegative
-px/em spacing is accepted. Resolve em with the table's effective source font;
-nonzero em requires a positive font context. Copy the pointed-to value at build
-and fitter snapshot boundaries, and never cache resolved spacing on that input.
+px/em spacing is accepted. Build copies the pointed-to value and preserves
+unresolved lengths. BOX-TABLE-02 will resolve em with the effective source/fallback
+font, requiring positive context for nonzero em. Never cache resolution on input.
 
-Add box kinds `BoxTable`, `BoxTableHeaderGroup`, `BoxTableRowGroup` (body),
-`BoxTableRow`, `BoxTableCell`, and formatting context `FCTable`. Separate header
-and body box kinds retain the group role without another node field. Add no
+Box kinds include `BoxTable`, `BoxTableHeaderGroup`, `BoxTableRowGroup` (body),
+`BoxTableRow`, `BoxTableCell`, with formatting context `FCTable`. Separate header
+and body box kinds retain the group role without another node field. There are no
 span, caption, column or table-wrapper fields in this profile.
 
 | Box | FC | EstablishesBFC | Block-level | Block-container helper eligibility |
@@ -66,7 +66,7 @@ Mode invariants are auto layout, separate borders, show empty cells and top
 alignment. They are not new configurable enums. Consumers must not project other
 modes as these invariants. `text-align` stays paragraph-side data.
 
-Planned error exports are `ErrInvalidTable` (inconsistent structure/metadata or
+Error exports are `ErrInvalidTable` (inconsistent structure/metadata or
 invalid table values) and `ErrUnsupportedTable` (valid semantics outside the
 profile or a table execution path not implemented yet). Build wraps errors in
 the existing source-located `BuildError`; internal-role roots additionally retain
@@ -75,8 +75,8 @@ unsupported table input with `ErrUnsupportedFit`, preserving the table cause.
 Existing paragraph/service failures keep their original causes; no table text
 service or new callback protocol is introduced.
 
-Resolved spacing and shared track allocations are private invocation data.
-`UsedValuesTable` continues to expose cell `ContentWidth`, padding/borders and
+For BOX-TABLE-02–04, resolved spacing and shared track allocations will be private
+invocation data. `UsedValuesTable` will expose cell `ContentWidth`, padding/borders and
 pending flags. Do not recover a cell's allocated border width by recomposing its
 inward-rounded content width; table layout retains the shared track width.
 `LayoutGeometry` remains unchanged and carries the allocated frame. The precise

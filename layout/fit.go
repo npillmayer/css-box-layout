@@ -183,6 +183,9 @@ func NewStructuralFitter(root *LayoutNode, paragraphs ParagraphFitter) (*Structu
 // NewStructuralFitterWithOptions supplies optional intrinsic/marker measurement
 // and a source-font fallback. Em lengths and visible markers need a positive font.
 func NewStructuralFitterWithOptions(root *LayoutNode, paragraphs ParagraphFitter, options StructuralFitOptions) (*StructuralFitter, error) {
+	if err := rejectTableFit(root); err != nil {
+		return nil, err
+	}
 	if root == nil || !IsBlockLevel(root.Box) || nilInterfaceValue(paragraphs) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
 		return nil, fitError(0, ErrInvalidFit, "block root, paragraph service and valid font size required")
 	}

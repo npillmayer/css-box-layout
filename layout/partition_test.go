@@ -28,6 +28,10 @@ func copyRenderProjection(n *RenderNode) *RenderNode {
 			f := *s.Fixed
 			s.Fixed = &f
 		}
+		if s.Table != nil {
+			table := *s.Table
+			s.Table = &table
+		}
 		c.Style = &s
 	}
 	if n.Text != nil {

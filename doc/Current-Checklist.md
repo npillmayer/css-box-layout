@@ -10,10 +10,15 @@ This is a planning artifact, not the algorithm contract.
 
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker
-  (2026-12-10). No table runtime API is implemented. See the
+  (2026-12-10). This stage added no runtime API. See the
   [stage evidence](Tables-Exec-Roadmap.md#table-stage-00)
   and [fixtures](../layout/testdata/tables/README.md).
-- [ ] BOX-TABLE-01–05: typed construction through indivisible core fitting, in
+- [x] BOX-TABLE-01: typed table construction, strict shape/content validation,
+  copied spacing metadata, cell groups, provenance and pending-execution gates
+  (2026-12-10). Structural/rejection fixtures and manual-input regressions pass,
+  along with full tests, race tests, build and vet. See
+  [stage evidence](Tables-Exec-Roadmap.md#table-stage-01).
+- [ ] BOX-TABLE-02–05: intrinsic sizing through indivisible core fitting, in
   [stage order](Tables-Exec-Roadmap.md). Consumer stage 06 is deferred while core
   work proceeds bottom up; no `w3c-dom` or adapter work is required for 00–05.
 

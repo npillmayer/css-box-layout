@@ -1,10 +1,12 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-TABLE-00 (2026-12-10) freezes the
+BOX-TABLE-00/01 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
-[future input types](Pass-Signatures.md#table-contract-signatures) and
-[acceptance fixtures](../layout/testdata/tables/README.md). Table runtime support
-is **not implemented**. BOX-TABLE-01–05 are the pending core sequence; consumer
+[typed input](Pass-Signatures.md#table-contract-signatures) and
+[acceptance fixtures](../layout/testdata/tables/README.md), and implement table
+construction, provenance and enumeration. Table measurement, used values,
+geometry and fitting remain **unimplemented** and explicitly reject table input.
+BOX-TABLE-02–05 are the pending core sequence; consumer
 integration is deferred while core work proceeds bottom up.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07): markerless items retain
@@ -338,7 +340,7 @@ Outputs:
 Responsibilities:
 - Require explicit typed `RenderNode.Display`; reject legacy display strings
   and missing/malformed element values. Text nodes carry no display property.
-- Accept a non-replaced block flow or block flow-root element root;
+- Accept a non-replaced block flow, block flow-root or block table element root;
   nil or display:none yields no tree. Reject other roots instead of blockifying them. The supplied subtree
   root retains its existing containment boundary, not viewport semantics.
 - Support block flow, block flow-root, inline flow and inline flow-root (atomic
@@ -355,6 +357,9 @@ Responsibilities:
   paragraphs produce no line height in the inline service.
 - Split + hoist when inline elements contain blocks.
 - Represent inline-block as atomic inline with internal block container.
+- Build the [bounded table hierarchy](#initial-table-contract) directly, before
+  ordinary block normalization. Table principals participate as outer blocks;
+  cells own inline groups. Rows/groups are structural, not ordinary block containers.
 - Enforce structural invariants B1-B4 (see below).
 
 ### Phase 2: ResolveUsedValues (E -> E + used values)
@@ -612,6 +617,9 @@ B1. Block-container normalization
 - Empty containers use the inline-only shape with an empty BoxAnonymousInline.
 - Block-container capability is distinct from outer block-level participation:
   BoxInlineBlock is atomic inline, even though it is a block container internally.
+- BoxTableCell is a paragraph owner restricted to the inline-only shape.
+  BoxTable is block-level but uses its own group/row/cell hierarchy; it and its
+  groups/rows are not ordinary block containers.
 
 B2. Inline formatting contexts are explicit
 - Inline formatting always starts at BoxAnonymousInline.
@@ -725,11 +733,11 @@ Intrinsic measurement (implemented bounded 2B/3B design):
 ---
 
 <a id="initial-table-contract"></a>
-## Initial table target contract — BOX-TABLE-00, not implemented
+## Initial table contract — BOX-TABLE-01 construction complete
 
-This accepted target applies only when the corresponding
-[execution stage](Tables-Exec-Roadmap.md) is implemented. It does not expand any
-current Go entry point. The scope is a caption-free, static block table with one
+Construction and validation below are implemented by BOX-TABLE-01. Sizing,
+geometry and fitting remain accepted targets for their corresponding
+[execution stages](Tables-Exec-Roadmap.md). The scope is a caption-free, static block table with one
 header group containing one row and an optional nonempty body group. Every row
 has the same positive cell count. Cells have one inline group and may contain
 the existing inline/text nodes and explicitly sized replaced inline leaves.
@@ -759,7 +767,8 @@ contract with typed inputs.
   have zero margin/padding/border. Table/cell padding and borders are finite
   nonnegative px/em; table margins use finite px/em, with horizontal auto
   permitted and vertical auto resolving to zero. Zero em needs no font scale;
-  nonzero em requires a positive effective source font. Percentages, including
+  nonzero em requires a positive effective source font at resolution, beginning
+  in BOX-TABLE-02. Construction retains unresolved em lengths. Percentages, including
   zero percentages, are outside this first profile.
 - Table/internal roles have no list marker, replaced payload or fixed style.
   The table is allowed as a supplied root or under ordinary block flow, including
@@ -777,7 +786,7 @@ contract with typed inputs.
   border-spacing, empty-cells and vertical-align are invalid typed input. Existing
   raw-box-style rejection continues. Paint/text metadata remains external.
 
-The table and each cell are containment boundaries: no internal margin collapse
+The table and each cell record containment boundaries for later layout: no internal margin collapse
 and no collapse-through. The table's own margins retain ordinary outer-flow
 placement. A first-child table stops an outside-list-marker baseline search,
 using the existing item-start fallback instead of a cell's first line.
@@ -874,6 +883,14 @@ return `ErrUnsupportedTable` before callbacks. Fixed layout never admits this
 profile. All fit constructors, rebinding and scope paths reject table programs
 with `ErrUnsupportedFit` until BOX-TABLE-05.
 
+Current guards validate table structure/metadata, including hand-built trees,
+before generic layout callbacks or publication. Paragraph-scope construction
+checks the original owner before removing decoration. Rebinding, enumeration and
+child scopes cannot acquire table programs through the gated constructors;
+their owned snapshots also exclude subsequent source edits. Standalone internal
+roles are invalid roots. `InlineGroups` remains a pure traversal of normalized
+input, not a validator for arbitrary trees.
+
 In BOX-TABLE-05 a table is one indivisible structural operation, never an inline
 atomic. Only before-table and after-table are legal fit cuts. Table roots and
 immediate whole-table BlockChild scopes are supported; internal row/cell or
@@ -886,8 +903,8 @@ permissions and deferred-vertical composition validation remain unchanged.
 
 All passes own fresh scratch/results. Snapshot table metadata and clone fitter
 payloads; retain no mutable caller nodes/services in continuations. Publish
-complete results only. The fixtures are acceptance data for later runtime tests,
-not evidence that these future paths already execute.
+complete results only. Construction and gate tests execute the BOX-TABLE-01
+fixtures; numeric and fitting data await later runtime tests.
 
 ## 6) Explicit deferrals (not yet)
 

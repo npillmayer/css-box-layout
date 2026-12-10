@@ -19,7 +19,7 @@ type LayoutNode struct {
 	// EstablishesBFC records an independent internal block formatting context.
 	// An in-flow flow-root's own margins still participate in outer flow;
 	// fixed roots do not participate there. The supplied root is separately contained.
-	// Build sets this for non-replaced flow-root containers and fixed roots;
+	// Build sets this for tables, cells, non-replaced flow-root containers and fixed roots;
 	// ordinary and anonymous block containers leave it false.
 	EstablishesBFC bool
 	// AllowTextOverflow permits horizontal text bounds outside this exact block
@@ -48,12 +48,18 @@ const (
 	BoxAnonymousInline
 	BoxInlineBlock // atomic inline, lays out children with block rules
 	BoxMarker      // generated inside-marker leaf; metrics replace ordinary box sizing
+	BoxTable
+	BoxTableHeaderGroup
+	BoxTableRowGroup // body group
+	BoxTableRow
+	BoxTableCell
 )
 
-// IsBlockContainer describes internal layout, independent of outer participation.
+// IsBlockContainer describes ordinary block/paragraph ownership, independent of
+// outer participation. Cells own inline groups; table principals dispatch separately.
 func IsBlockContainer(kind BoxKind) bool {
 	switch kind {
-	case BoxBlock, BoxAnonymousBlock, BoxInlineBlock:
+	case BoxBlock, BoxAnonymousBlock, BoxInlineBlock, BoxTableCell:
 		return true
 	default:
 		return false
@@ -62,7 +68,7 @@ func IsBlockContainer(kind BoxKind) bool {
 
 // IsBlockLevel excludes inline-blocks, which participate atomically in inline flow.
 func IsBlockLevel(kind BoxKind) bool {
-	return kind == BoxBlock || kind == BoxAnonymousBlock
+	return kind == BoxBlock || kind == BoxAnonymousBlock || kind == BoxTable
 }
 
 type FormattingContextKind uint8
@@ -72,6 +78,7 @@ const (
 	// FCBlock identifies internal block layout, not establishment of a new BFC.
 	FCBlock
 	FCInline
+	FCTable
 )
 
 type Rect struct{ X, Y, W, H float32 }

@@ -5,7 +5,7 @@ import "fmt"
 // BuildLayoutTree builds normal-flow input. Use BuildLayoutTrees when fixed
 // boxes may occur: this entry point returns ErrFixedLayoutRequired rather than
 // silently discarding that branch. A static root must be a non-replaced block
-// flow or block flow-root element. Nil/display:none input returns (nil, nil).
+// flow, block flow-root or block table element. Nil/display:none returns (nil, nil).
 // Errors are *BuildError values and retain errors.Is/errors.As causes. BoxIDs
 // are scoped to this build; qualify them with the caller's tree identity.
 func BuildLayoutTree(renderRoot *RenderNode, opts BuildOptions) (*LayoutNode, error) {
@@ -24,6 +24,7 @@ func BuildLayoutTree(renderRoot *RenderNode, opts BuildOptions) (*LayoutNode, er
 // a representational remainder does not become an auto margin. Auto inline-block
 // widths and dependent values remain pending until intrinsic sizing in FlowLayout.
 // Neither the input tree nor its styles are modified.
+// Table execution is pending and returns ErrUnsupportedTable.
 func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, error) {
 	if err := validateNormalFlowParticipants(root); err != nil {
 		return nil, err
@@ -42,6 +43,7 @@ func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, e
 // Border-box widths use one nearest conversion of content plus padding/borders.
 // Complete layout retains actual overflow; finite-frame fitting checks enclosure
 // separately and does not clamp overflowing material.
+// Table execution is pending and returns ErrUnsupportedTable before callbacks.
 func FlowLayout(
 	root *LayoutNode,
 	used UsedValuesTable,

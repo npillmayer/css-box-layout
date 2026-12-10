@@ -22,6 +22,7 @@ type RenderNode struct {
 	// Style is a complete typed box style. Nil selects defaults and inherits
 	// the source parent's white-space and font size.
 	// List items require explicit Style.List; other nodes must leave it nil.
+	// Table principals require explicit Style.Table; other nodes leave it nil.
 	// FontSizePx == 0 inherits the source parent's size or ResolveContext fallback.
 	Style *ComputedStyle
 	// Text identifies source bytes for a text node. The adapter owns source lookup.

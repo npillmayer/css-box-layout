@@ -33,6 +33,7 @@ type EdgeLengths struct {
 }
 
 type ComputedStyle struct {
+	Table *TableStyle // Required only on a table principal; copied, not inherited.
 	// List is required for list items and nil otherwise. It is resolved by the
 	// adapter, copied during construction, and never inherited by core.
 	List       *ListStyle

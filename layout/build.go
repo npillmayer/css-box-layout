@@ -19,9 +19,10 @@ type LayoutTrees struct {
 
 type treeBuilder struct {
 	*boxIDGen
-	options BuildOptions
-	fixed   []*LayoutNode
-	trace   *normalizationTrace
+	options      BuildOptions
+	fixed        []*LayoutNode
+	trace        *normalizationTrace
+	tableContext tableBuildContext
 }
 
 // BuildLayoutTrees normalizes a render subtree and diverts fixed boxes before
@@ -49,6 +50,9 @@ func buildLayoutTrees(renderRoot *RenderNode, opts BuildOptions, trace *normaliz
 	if renderRoot.Display.Kind == DisplayNone {
 		return &LayoutTrees{}, nil
 	}
+	if renderRoot.Display.Kind == DisplayInternal {
+		return nil, buildError(renderRoot.ID, fmt.Errorf("%w: %w: internal table role cannot be a root", ErrInvalidRoot, ErrInvalidTable))
+	}
 	style, err := buildStyle(renderRoot, 0, text.WhiteSpaceNormal)
 	if err != nil {
 		return nil, err
@@ -56,7 +60,9 @@ func buildLayoutTrees(renderRoot *RenderNode, opts BuildOptions, trace *normaliz
 	gen := &treeBuilder{boxIDGen: newBoxIDGen(), options: opts, trace: trace}
 	rootID := gen.newRoot(renderRoot.ID)
 	var root *LayoutNode
-	if style.Position == PositionFixed {
+	if renderRoot.Display.Inner == InnerTable {
+		root, err = gen.buildTableNode(renderRoot, BoxTable, rootID, style)
+	} else if style.Position == PositionFixed {
 		err = gen.divertFixed(renderRoot, rootID, style)
 	} else {
 		if renderRoot.Replaced != nil || renderRoot.Display.Outer != OuterBlock {

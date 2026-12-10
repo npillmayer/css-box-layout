@@ -31,6 +31,9 @@ func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext
 	if root == nil {
 		return IntrinsicWidths{}, nil
 	}
+	if err := rejectTableExecution(root); err != nil {
+		return IntrinsicWidths{}, err
+	}
 	if !IsBlockContainer(root.Box) || !finite(ctx.ContainingBlock.W) || ctx.ContainingBlock.W < 0 || !finite(ctx.FontSizePx) || ctx.FontSizePx < 0 {
 		return IntrinsicWidths{}, fmt.Errorf("invalid intrinsic root or context")
 	}

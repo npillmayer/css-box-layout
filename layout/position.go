@@ -66,6 +66,9 @@ func validatePosition(style ComputedStyle) error {
 // Protect both public normal-flow entry points, including hand-built input.
 // Run this before resolution, intrinsic measurement or final callbacks.
 func validateNormalFlowParticipants(n *LayoutNode) error {
+	if err := rejectTableExecution(n); err != nil {
+		return err
+	}
 	if err := validateMarkerTrees(n); err != nil {
 		return err
 	}

@@ -43,6 +43,11 @@ func buildBlockContainerWithFont(gen *treeBuilder, r *RenderNode, box BoxKind, b
 }
 
 func buildBlockContainerWithStyle(gen *treeBuilder, r *RenderNode, box BoxKind, boxID BoxID, style *ComputedStyle) (*LayoutNode, error) {
+	previous := gen.tableContext
+	gen.tableContext.inline = false
+	gen.tableContext.forbidden = previous.forbidden || box == BoxInlineBlock || style.Position != PositionStatic
+	gen.tableContext.cell = previous.cell || box == BoxTableCell
+	defer func() { gen.tableContext = previous }()
 	var marker *MarkerOccurrence
 	if style.List != nil && style.List.Type != ListMarkerNone {
 		marker = &MarkerOccurrence{ID: gen.newChild(boxID), Item: boxID, Source: r.ID, Type: style.List.Type, Position: style.List.Position}
@@ -118,6 +123,22 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 		text.NodeID = r.ID
 		return []FlowItem{InlineItem(text)}, nil
 	}
+	if gen.tableContext.cell && (display.Kind != DisplayBox || display.Outer != OuterInline || style.Position != PositionStatic || (display.Inner != InnerFlow && r.Replaced == nil)) {
+		return nil, buildError(r.ID, fmt.Errorf("%w: cells accept inline content and sized replaced leaves only", ErrUnsupportedTable))
+	}
+	if display.Kind == DisplayInternal {
+		return nil, buildError(r.ID, fmt.Errorf("%w: internal role outside its table parent", ErrInvalidTable))
+	}
+	if display.Inner == InnerTable {
+		if gen.tableContext.forbidden || gen.tableContext.inline || gen.tableContext.cell {
+			return nil, buildError(r.ID, fmt.Errorf("%w: table inside inline, positioned or atomic content", ErrUnsupportedTable))
+		}
+		node, err := gen.buildTableNode(r, BoxTable, gen.newChild(parentBoxID), style)
+		if err != nil {
+			return nil, err
+		}
+		return []FlowItem{BlockItem(node)}, nil
+	}
 
 	if style.Position == PositionFixed {
 		if err := gen.divertFixed(r, gen.newChild(parentBoxID), style); err != nil {
@@ -135,6 +156,9 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 	}
 	switch display {
 	case Display{Kind: DisplayBox, Outer: OuterInline, Inner: InnerFlow}:
+		previous := gen.tableContext
+		gen.tableContext.inline = true
+		defer func() { gen.tableContext = previous }()
 		flow := make([]FlowItem, 0, len(r.Children()))
 		for _, child := range r.Children() {
 			items, err := buildInlineFlowWithFont(gen, child, parentBoxID, style.FontSizePx, style.WhiteSpace)

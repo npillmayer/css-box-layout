@@ -57,6 +57,9 @@ func (c FitContinuation) ParagraphChild(child BoxID) (FitContinuation, error) {
 }
 
 func snapshotParagraphProgram(owner *LayoutNode, fallbackFont float32) (*fitProgram, error) {
+	if err := rejectTableFit(owner); err != nil {
+		return nil, err
+	}
 	if owner == nil || !IsBlockLevel(owner.Box) || len(owner.Children) != 1 || owner.Children[0] == nil || owner.Children[0].Box != BoxAnonymousInline {
 		return nil, fitError(0, ErrInvalidFit, "normal-flow owner with one paragraph group required")
 	}

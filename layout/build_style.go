@@ -11,6 +11,10 @@ import (
 func buildStyle(r *RenderNode, inheritedFont float32, inheritedWhitespace text.WhiteSpace) (*ComputedStyle, error) {
 	for _, prop := range slices.Sorted(maps.Keys(r.Styles)) {
 		switch prop {
+		case "table-layout", "border-collapse", "border-spacing", "empty-cells", "vertical-align":
+			if renderTableBox(r.Display) != 0 {
+				return nil, buildError(r.ID, fmt.Errorf("%w: raw %s on a table participant", ErrInvalidTable, prop))
+			}
 		case "list-style", "list-style-type", "list-style-position", "list-style-image":
 			return nil, buildError(r.ID, fmt.Errorf("%w: provide %s through typed RenderNode.Style.List", ErrInvalidList, prop))
 		case "position", "top", "right", "bottom", "left", "inset", "height",
@@ -22,6 +26,9 @@ func buildStyle(r *RenderNode, inheritedFont float32, inheritedWhitespace text.W
 		}
 	}
 	style := styleOrDefault(r.Style)
+	if err := validateRenderTable(r, style); err != nil {
+		return nil, buildError(r.ID, err)
+	}
 	if err := validateRenderList(r, style); err != nil {
 		return nil, buildError(r.ID, err)
 	}
@@ -87,6 +94,10 @@ func validateComputedStyle(style ComputedStyle) error {
 
 // Snapshot pointer-valued style members at structural ownership boundaries.
 func cloneComputedStyle(style ComputedStyle) ComputedStyle {
+	if style.Table != nil {
+		table := *style.Table
+		style.Table = &table
+	}
 	if style.Fixed != nil {
 		fixed := *style.Fixed
 		style.Fixed = &fixed

@@ -4,6 +4,8 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 
 ## Scope
 - BuildLayoutTree: structural box tree construction (anonymous boxes, split+hoist).
+- Bounded GFM table construction, source provenance and cell-group enumeration;
+  table sizing, geometry and fitting are pending and reject before callbacks.
 - InlineGroups: pure enumeration of normalized groups, owners and atomic boundaries.
 - Used-values resolution (lengths, padding/border/margins).
 - Standalone intrinsic border-box measurement without final layout or geometry.
@@ -19,6 +21,7 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - `build_error.go`: structured source/root locations and preserved error causes.
 - `display.go`: typed display values, validation, and supported display profile.
 - `flow.go`: Pass 1 helpers (flow items, normalizeBlockChildren, split+hoist).
+- `table.go`, `table_build.go`: typed table roles, profile validation and direct construction.
 - `groups.go`: read-only normalized group enumeration for preparation/indexing.
 - `layout.go`: public entry points for layout passes.
 - `interfaces.go`: interfaces for inline layout and intrinsic measurement.

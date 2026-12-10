@@ -20,10 +20,17 @@ BuildLayoutTree still accepts the local RenderNode projection. It now carries:
   error. Supplied empty ranges are dropped; reversed ranges are rejected.
   Source-backed text may have empty HTML.Data when a reader is provided; source ID 0 is valid.
 - `Display Display`: explicit `DisplayBox` with `OuterBlock`/`OuterInline` and
-  `InnerFlow`/`InnerFlowRoot`, or `DisplayNone` with neither axis. Elements have
+  `InnerFlow`/`InnerFlowRoot`/`InnerTable`, `DisplayInternal` with a `TableRole`,
+  or `DisplayNone` with neither axes nor internal role. Elements have
   no implicit default; text leaves this field zero. Inline flow-root maps to
   atomic inline-block. Block flow-root maps to `BoxBlock` with
   `LayoutNode.EstablishesBFC` set; it keeps normal block widths and outer margins.
+- `Style.Table`: required only on a block table principal; explicit px/em spacing
+  is copied and never inherited. Internal header/body groups, rows and cells
+  retain source identity. Cells own one anonymous inline group, even when empty;
+  other table roles have no paragraph. Only construction/provenance/enumeration
+  are implemented; execution is gated. See the
+  [table profile](CSS-Algo-Overview.md#initial-table-contract).
 - `Display.ListItem` with `Style.List`: static non-replaced block-flow items
   accept explicit `ListMarkerNone` with Inside or Outside position, and
   Disc/Circle/Square with Inside or Outside position. Other nodes
@@ -52,9 +59,11 @@ BuildLayoutTree still accepts the local RenderNode projection. It now carries:
   item projection. Metadata is not copied into layout styles; use NodeID to join immutable
   external typography/paint data.
 
-The public entry point accepts a non-replaced block flow or block flow-root element root. Nil or
+The public entry point accepts a non-replaced block flow, block flow-root or block table element root. Nil or
 an element with DisplayNone produces no tree; other roots are rejected rather
 than blockified. Suppression prunes the whole subtree before style construction.
+Internal table roles are not independent roots. Structural table whitespace may
+be omitted; unsupported content is rejected before split/hoist or fixed diversion.
 Missing/malformed display reports ErrInvalidDisplay; unsupported roots report
 ErrInvalidRoot. These wrapped errors identify the source NodeID. No CSS parser
 or w3c-dom dependency is introduced. Tytui now projects w3c-dom GetDisplay values into this contract.

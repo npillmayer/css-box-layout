@@ -47,6 +47,11 @@ func FixedLayout(
 	if err := validateFixedContext(viewport, opts.FontSizePx); err != nil {
 		return nil, err
 	}
+	for _, root := range roots {
+		if err := rejectTableExecution(root); err != nil {
+			return nil, err
+		}
+	}
 	if err := validateMarkerTrees(roots...); err != nil {
 		return nil, err
 	}

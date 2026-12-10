@@ -25,6 +25,10 @@ criteria are in `doc/Current-Checklist.md`.
 The entry point validates typed display and the supplied root. It never applies
 implicit defaults or viewport blockification. Block flow-root stays a normal
 outer block and records independent interior containment in EstablishesBFC.
+BOX-TABLE-01 adds direct table construction with the
+[bounded shape and input rules](CSS-Algo-Overview.md#initial-table-contract).
+Its source-ancestry checks run before split/hoist or fixed diversion. Table
+measurement/layout/fitting remain gated; this does not enable later passes.
 
 ```text
 BuildLayoutTree(root):
@@ -32,6 +36,7 @@ BuildLayoutTree(root):
   require root is an element
   validate typed display; reject legacy string input
   if display(root) == none: return nil
+  if display(root) == block table: return buildTable(root)
   require non-replaced block flow or block flow-root root
   return buildBlockContainer(root, BoxBlock)
 
@@ -46,6 +51,9 @@ buildFlow(node):
   require element or text; validate typed display (zero for text)
   reject legacy string input
   if display(node) == none: return []
+  reject unsupported table ancestry/content before ordinary normalization
+  if display(node) == block table: return [FlowBlock(buildTable(node))]
+  if display(node) is an internal table role: return invalid-parent error
   if node is text:
     if textRange(node) is empty: return []
     return [FlowInline(textBox(node))]
@@ -58,6 +66,15 @@ buildFlow(node):
     flows = concatenate(buildFlow(child) for child in node.Children())
     return wrapInlineRunsForElement(node, flows)
   return unsupported-display error
+
+buildTable(node):
+  validate/snapshot typed table and internal-role styles
+  preserve table -> header/body -> row -> cell hierarchy
+  suppress display:none; omit only collapsible structural whitespace
+  require one header row, optional nonempty body and equal positive cell counts
+  build each cell with exactly one anonymous inline group, including empty cells
+  record source boundaries; do not generate table/group/row paragraphs
+  reject unsupported children instead of anonymous-table repair or split/hoist
 
 normalizeBlockChildren(flows):
   if flows is empty: return [BoxAnonymousInline([])]

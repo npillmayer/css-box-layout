@@ -1,8 +1,9 @@
 # BOX-TABLE-00 acceptance data
 
-Status: accepted core contract data, 2026-12-10; no table runtime implementation.
+Status: accepted core contract data, 2026-12-10; BOX-TABLE-01 construction and
+execution gates are implemented. Numeric sizing/layout/fitting are still pending.
 The [target contract](../../../doc/CSS-Algo-Overview.md#initial-table-contract),
-[future input types](../../../doc/Pass-Signatures.md#table-contract-signatures),
+[typed input](../../../doc/Pass-Signatures.md#table-contract-signatures),
 and [execution stages](../../../doc/Tables-Exec-Roadmap.md) own the semantics.
 Consumer, `w3c-dom`, real-font and painting work is deferred.
 
@@ -18,6 +19,13 @@ This verifies the design data only. BOX-TABLE-01–05 must execute the relevant
 cases through public APIs and check callback requests, identities, error causes
 and immutable lifetimes. Scenario records are test specifications, not runnable
 paragraph checkpoints or assertions of existing behavior.
+
+BOX-TABLE-01 runtime evidence is in [table_test.go](../../table_test.go) and
+[table_gates_test.go](../../table_gates_test.go): all five structural cases and
+19 construction-time rejections, plus source/ownership, ancestry, enumeration
+and gate regressions. `nonzero-em-missing-font` is explicitly reserved for
+BOX-TABLE-02 resolution; build preserves unresolved em values. The remaining
+numeric/protocol scenarios still require their owning stages.
 
 ## Conventions and services
 
