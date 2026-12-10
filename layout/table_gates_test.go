@@ -61,6 +61,11 @@ func tableExecutionGates(t *testing.T, root *LayoutNode, cause error, sizingSupp
 		check(err)
 	}
 	for _, layout := range []func(*LayoutNode, UsedValuesTable, InlineLayouter, IntrinsicMeasurer, LayoutContext, LayoutOptions) (*LayoutResult, error){FlowLayout, ComputeLayoutWithConstraints} {
+		// Valid table flow is exercised with real cell/image answers by the
+		// BOX-TABLE-04 layout fixtures. Invalid profiles must still fail early.
+		if sizingSupported {
+			continue
+		}
 		result, err := layout(root, used, inline, measure, LayoutContext{}, LayoutOptions{Markers: markers})
 		if result != nil {
 			t.Fatal("published geometry")

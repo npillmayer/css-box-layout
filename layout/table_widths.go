@@ -5,7 +5,7 @@ import "fmt"
 // Stored by value in the private finalized UsedValuesTable. x and contentX are
 // relative to the structural parent's content origin; root x stays zero. width
 // is the authoritative border allocation, even when inward ContentWidth would
-// recompose to a smaller border box. Heights and final geometry are a later pass.
+// recompose to a smaller border box. Table layout adds heights and final geometry.
 type tableInlineAllocation struct {
 	width, x, contentX float32
 }
@@ -80,6 +80,11 @@ func allocateTableColumns(bounds []IntrinsicWidths, spacing float32, edges BoxEd
 func tableContentReceiver(origin, width float32, padding, border Edges) (contentX, contentWidth float32, err error) {
 	left := float64(padding.Left) + float64(border.Left)
 	right := float64(padding.Right) + float64(border.Right)
+	return tableAxisReceiver(origin, width, left, right)
+}
+
+// The same publication rule applies to the inline and block axes.
+func tableAxisReceiver(origin, width float32, left, right float64) (contentX, contentWidth float32, err error) {
 	contentX = float32(float64(origin) + left)
 	far := float32(float64(origin) + float64(width))
 	contentWidth = min(widthDown(float64(width)-right-left), widthDown(float64(far)-float64(contentX)-right))

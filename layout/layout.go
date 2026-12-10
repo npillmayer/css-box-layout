@@ -45,10 +45,11 @@ func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, e
 // FlowLayout computes fresh geometry without mutating root or used. Callbacks
 // must honor the read-only input contract and keep retained results per invocation.
 // On failure no result is returned; previous results and inputs remain unchanged.
-// Border-box widths use one nearest conversion of content plus padding/borders.
+// Ordinary border widths use one nearest conversion of content plus edges;
+// tables retain shared track allocations separately from inward receivers.
 // Complete layout retains actual overflow; finite-frame fitting checks enclosure
 // separately and does not clamp overflowing material.
-// Table execution is pending and returns ErrUnsupportedTable before callbacks.
+// The initial GFM table profile supports complete layout; fitting stays separate.
 func FlowLayout(
 	root *LayoutNode,
 	used UsedValuesTable,
@@ -63,9 +64,6 @@ func FlowLayout(
 			Geometry: make(LayoutGeometryTable),
 			Markers:  make(MarkerGeometryTable),
 		}, nil
-	}
-	if err := rejectTableExecution(root); err != nil {
-		return nil, err
 	}
 	if err := validateNormalFlowParticipants(root); err != nil {
 		return nil, err
@@ -136,6 +134,9 @@ func layoutBlockContainer(
 	if node == nil {
 		return blockMarginSummary{}, nil
 	}
+	if node.Box == BoxTable {
+		return layoutTable(node, used, geom, inline, intrinsic, markers)
+	}
 	u := used[node.BoxID]
 	content := Rect{
 		X: u.Border.Left + u.Padding.Left,
@@ -186,7 +187,7 @@ func layoutBlockContent(
 		return blockContentResult{Height: node.Replaced.Height}, nil
 	}
 	if isInlineOnlyBlockContainer(node) {
-		if inline == nil {
+		if nilInterfaceValue(inline) {
 			return blockContentResult{}, fmt.Errorf("box %d: inline layouter required", node.BoxID)
 		}
 		inlineRoot := node.Children[0]
@@ -279,6 +280,11 @@ func layoutBlockChildrenVertical(
 		}
 		if err := placeBlockChild(child.BoxID, owner.BoxID, used[child.BoxID].Margin.Left, childY, geom); err != nil {
 			return 0, childMarginSummary{}, err
+		}
+		if child.Box == BoxTable {
+			if err := placeTableContent(child.BoxID, used[child.BoxID], geom); err != nil {
+				return 0, childMarginSummary{}, err
+			}
 		}
 	}
 	// The trailing group is outside an open bottom boundary. If every child

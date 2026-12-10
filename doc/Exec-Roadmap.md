@@ -1,12 +1,12 @@
 # Execution Roadmap
 
-BOX-TABLE-00–03 (2026-12-10) freeze the bounded table contract and implement typed
+BOX-TABLE-00–04 (2026-12-10) freeze the bounded table contract and implement typed
 construction, provenance, enumeration, intrinsic measurement and pending used
-values, plus private column allocation and width finalization. Table layout/fitting
-remain pending. See the
+values, column allocation, width finalization and whole-tree table geometry.
+Table fitting remains pending. See the
 [frozen choices](#initial-table-decisions) and
-[staged roadmap](Tables-Exec-Roadmap.md). Work is bottom up: core stages 04–05
-come next; sibling-module and consumer integration remain deferred.
+[staged roadmap](Tables-Exec-Roadmap.md). Work is bottom up: core stage 05
+comes next; sibling-module and consumer integration remain deferred.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07). Markerless static block-flow items
 retain ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square
@@ -538,9 +538,18 @@ retain value-only border allocations and horizontal origins for later geometry;
 descendants receive the assigned cell content width. Known-width outer margins
 use the allocated border width and never move the root's local origin. Finite
 enclosure overflow remains visible, and failures publish no partial result.
-No new public sizing API or final paragraph callback is introduced. Geometry
-and indivisible fitting remain BOX-TABLE-04–05 targets. See
+No new public sizing API or final paragraph callback is introduced by this pass. See
 [stage 03 evidence](Tables-Exec-Roadmap.md#table-stage-03).
+BOX-TABLE-04 now enables whole-tree flow using the existing inline/image path,
+after finalizing every width. Cells share the row's maximum natural border height
+with top alignment; natural paragraph output stays with the adapter. Geometry
+retains structural parents, separately allocated frames and inward content
+receivers. Flattened row origins are rebased onto their groups; both published
+rows and groups contribute to outward enclosure without an extra group gap.
+Ordinary BFC barriers prevent internal collapse and cell marker targeting;
+outer table margins still join ordinary flow. Finite overflow stays visible,
+and failures return no partial layout. Fixed/fitting gates remain; indivisible
+fitting is BOX-TABLE-05. See [stage 04 evidence](Tables-Exec-Roadmap.md#table-stage-04).
 
 - Add `DisplayInternal`/`TableRole` and `InnerTable`. Internal values have no
   outer/inner pair or list flag; only block table is executable. Use distinct

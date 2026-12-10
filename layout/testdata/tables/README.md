@@ -1,8 +1,8 @@
 # BOX-TABLE-00 acceptance data
 
-Status: accepted core contract data, 2026-12-10; BOX-TABLE-01–03 construction,
-intrinsic measurement, preliminary resolution and private width finalization
-are implemented. Geometry and fitting are still pending.
+Status: accepted core contract data, 2026-12-10; BOX-TABLE-01–04 construction,
+intrinsic measurement, preliminary resolution, width finalization and whole-tree
+geometry are implemented. Fitting is still pending.
 The [target contract](../../../doc/CSS-Algo-Overview.md#initial-table-contract),
 [typed input](../../../doc/Pass-Signatures.md#table-contract-signatures),
 and [execution stages](../../../doc/Tables-Exec-Roadmap.md) own the semantics.
@@ -38,8 +38,16 @@ certify heights, geometry or fit traces.
 `tables` fixtures through private finalization. Additional tests cover margin
 budgets, font/descendant resolution, finite interpolation-enclosure overflow,
 maximum-finite spacing, cache reuse, failure/cancellation and copied/concurrent
-ownership. Width finalization cannot bypass public table layout/fitting gates;
-final paragraph heights and geometry remain BOX-TABLE-04 work.
+ownership. BOX-TABLE-04 now enables public flow; fixed/fitting gates remain.
+
+[table_layout_test.go](../../table_layout_test.go) executes the complete seven
+`tables` fixtures and nine-record `geometry` oracle through public flow, including
+one final call per cell, realized images, natural paragraph heights, shared row
+allocations and composed cell coordinates. Additional regressions cover multirow
+bodies, zero spacing/separate borders, margin and marker barriers, fractional
+height/placement budgets, overflow, service/protocol errors, resize and concurrent
+ownership. Real typography, painting and indivisible fit traces remain unverified
+by this whole-tree milestone.
 
 ## Conventions and services
 

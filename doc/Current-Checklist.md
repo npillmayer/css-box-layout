@@ -27,9 +27,15 @@ This is a planning artifact, not the algorithm contract.
   descendant re-resolution and late table margins (2026-12-10). All width and
   receiver fixtures pass, with fractional enclosure/overflow, cache, failure,
   cancellation and ownership regressions. Full tests, race tests, build and vet
-  pass. Public layout/fitting remain gated. See
+  pass. Public layout followed in BOX-TABLE-04 below. See
   [stage evidence](Tables-Exec-Roadmap.md#table-stage-03).
-- [ ] BOX-TABLE-04–05: whole-tree layout through indivisible core fitting, in
+- [x] BOX-TABLE-04: whole-tree cell layout, shared row heights and structural
+  geometry (2026-12-10). Complete table/geometry fixtures, margin and marker
+  barriers, fractional publication, resize/failure and concurrent ownership
+  regressions pass. Full tests, race tests, build and vet pass; public flow is
+  enabled, fixed/fitting gates remain. See
+  [stage evidence](Tables-Exec-Roadmap.md#table-stage-04).
+- [ ] BOX-TABLE-05: indivisible core fitting, in
   [stage order](Tables-Exec-Roadmap.md). Consumer stage 06 is deferred while core
   work proceeds bottom up; no `w3c-dom` or adapter work is required for 00–05.
 

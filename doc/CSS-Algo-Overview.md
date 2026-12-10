@@ -1,14 +1,14 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-TABLE-00–03 (2026-12-10) freeze the
+BOX-TABLE-00–04 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
 [typed input](Pass-Signatures.md#table-contract-signatures) and
 [acceptance fixtures](../layout/testdata/tables/README.md), and implement table
 construction, provenance, enumeration, intrinsic measurement, preliminary
-used values and private column/receiver finalization. Geometry and fitting remain **unimplemented**;
-flow/fixed/fitting paths explicitly reject table input.
-BOX-TABLE-04–05 are the pending core sequence; consumer
-integration is deferred while core work proceeds bottom up.
+used values, column/receiver finalization and whole-tree table geometry.
+`FlowLayout` supports the initial profile, including finite overflowing results.
+Table fitting remains **unimplemented**; fixed/fitting paths reject table input.
+BOX-TABLE-05 is the next core stage; consumer integration remains deferred.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07): markerless items retain
 ordinary geometry, intrinsics and fitting. Outside Disc/Circle/Square markers
@@ -795,7 +795,8 @@ using the existing item-start fallback instead of a cell's first line.
 ### Sizing and cell layout
 
 BOX-TABLE-02 implements intrinsic measurement and preliminary resolution;
-BOX-TABLE-03 adds private column allocation and width finalization.
+BOX-TABLE-03 adds private column allocation and width finalization, followed by
+BOX-TABLE-04 whole-tree cell layout and structural geometry.
 The same recursive pass/cache measures cell groups and sized atomic leaves;
 table/group/row nodes never request paragraphs. Fonts inherit through structural
 roles before each cell's own override. Ordinary definite-width ancestors retain
@@ -829,9 +830,9 @@ never change; failures return no finalized table.
 Known-width LTR outer margins use the final allocated table border width, not
 recomposition from its inward content width. Auto margins distribute positive
 free space; overflow preserves the left margin and solves the right margin.
-The table's local origin stays zero; parent placement will apply its outer
-margin, while a supplied root remains anchored. No final paragraph service,
-height calculation or public table geometry is enabled by width finalization.
+The table's local origin stays zero; parent placement applies its outer
+margin, while a supplied root remains anchored. Width finalization itself
+does not call final paragraph services or calculate heights/geometry.
 
 Measure all cell content min/max bounds before final layout, adding its own
 horizontal edges once. Use column-wise maxima, then sum columns, outer table
@@ -853,6 +854,13 @@ height is the maximum of cell paragraph height plus vertical edges. Allocate
 that height to every cell, keep content top-aligned and preserve the original
 paragraph extent. Empty groups have no invented strut. Total height includes
 `rowCount+1` vertical gaps and the table's vertical edges.
+
+BOX-TABLE-04 implements this coordination in normal flow. Cell layout reuses the
+ordinary inline request/atomic realization path, including exact owner overflow
+policy, paragraph validation and cell-content-relative image placements. There
+are no synthetic paragraphs for tables, groups or rows. Final callbacks run only
+after widths across the whole invocation are ready. Natural paragraph output
+stays adapter-owned; expanding a cell to its row height never causes relayout.
 
 <a id="table-publication"></a>
 ### Float32 allocation and geometry publication
@@ -890,6 +898,12 @@ does not change ordinary flow's `borderBoxWidth` calculation.
    origins from float64 prefix sums, and enclose published rows plus both outer
    gaps before selecting the table's final vertical allocation.
 
+Vertical allocation also checks the inward receiver after publishing its leading
+edge. If an extreme edge/content ratio loses a deficit in float64 addition but
+exposes it during subtraction, advance the allocation one float32 step outward
+and recheck strict enclosure. Nonfinite allocation still fails; no fit tolerance
+or enlarged paragraph receiver is introduced.
+
 For example, a 20px shared track with a resolved left inset
 `float32(0.3)=0.30000001192092896` receives content width
 `19.69999885559082`. Recomposition by ordinary block arithmetic would produce
@@ -907,6 +921,16 @@ floor the receiver by both its local inset budget and its remaining published
 far-edge budget. This can only narrow the receiver. Validate physical boxes and
 retained text bounds in the same float32 coordinate domain as existing fitting.
 
+Publish flattened row starts as `near(sum(previousHeights) + rowIndex*sy)`.
+A group's table-content origin is `near(sy + firstRowStart)`; each row's local
+origin is `near(rowStart - firstRowStart)`. Enclose these local row frames in the
+group, and include both flattened-grid and published-group envelopes in the
+table's height. Any extra enclosure is representational remainder, not another
+header/body gap. After outer block placement, re-publish table content from the
+final frame origin and narrow its receivers if required by the published far
+edges. Child frames and natural paragraphs remain intact, retaining finite
+overflow rather than certifying a fit.
+
 Rows/groups have no layout edges; their Frame and Content coincide. Cell Frame
 is its track/row allocation and Content is the inward receiver inside it. Thus
 the ordinary recomposition equality is not used to shrink allocated table-cell
@@ -917,9 +941,9 @@ the cell allocation. No new public geometry table is needed.
 ### Entry-point and fitting boundaries
 
 BOX-TABLE-01 build/provenance/enumeration, BOX-TABLE-02 intrinsic measurement
-and pending used values, and BOX-TABLE-03 private width finalization are implemented;
-04 enables FlowLayout (including its forwarding entry point). Pending execution
-paths return `ErrUnsupportedTable` before callbacks. Fixed layout never admits this
+and pending used values, BOX-TABLE-03 width finalization and BOX-TABLE-04 whole-tree
+layout are implemented. `FlowLayout` and `ComputeLayoutWithConstraints` accept
+the initial profile and publish only complete results. Fixed layout never admits this
 profile. All fit constructors, rebinding and scope paths reject table programs
 with `ErrUnsupportedFit` until BOX-TABLE-05.
 

@@ -6,9 +6,9 @@ Status: initial design, 2026-12-10. BOX-TABLE-00 has now frozen the
 [numeric fixtures](../layout/testdata/tables/README.md); those resolve the
 representation and float32 details of this sketch. The target is tables generated
 by GitHub Flavored Markdown (GFM), with a deliberately small supported CSS profile.
-BOX-TABLE-01–03 now implement construction, provenance, cell-group enumeration,
+BOX-TABLE-01–04 now implement construction, provenance, cell-group enumeration,
 intrinsic measurement, preliminary used values and private column/receiver
-finalization; layout and fitting remain pending. The implemented contract
+finalization and whole-tree layout/geometry; fitting remains pending. The implemented contract
 remains [CSS-Algo-Overview.md](CSS-Algo-Overview.md); frozen implementation
 decisions belong in [Exec-Roadmap.md](Exec-Roadmap.md).
 

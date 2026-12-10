@@ -385,13 +385,14 @@ func TestTableWidthDescendantResolution(t *testing.T) {
 	}
 }
 
-func TestTableWidthsDoNotOpenFlowGate(t *testing.T) {
+func TestTableFinalWidthsCanEnterFlow(t *testing.T) {
 	input, cells := tableSizingInput([][]tableCellFixture{{{}}}, [2]Length{}, [4]float32{})
 	root, used := finalizedTableFixture(t, input, cells, 100)
 	calls := 0
-	_, err := FlowLayout(root, used, resultFunc(func(InlineRequest) (InlineResult, error) { calls++; return InlineResult{}, nil }), nil, LayoutContext{}, LayoutOptions{})
-	if !errors.Is(err, ErrUnsupportedTable) || calls != 0 {
-		t.Fatal("final widths opened public layout", err, calls)
+	var order []BoxID
+	result, err := FlowLayout(root, used, resultFunc(func(InlineRequest) (InlineResult, error) { calls++; return InlineResult{}, nil }), tableFixtureMeasure(t, root, cells, &order), LayoutContext{}, LayoutOptions{})
+	if err != nil || result == nil || calls != 1 {
+		t.Fatal("final widths could not enter public layout", err, calls)
 	}
 }
 

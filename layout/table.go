@@ -261,13 +261,15 @@ func validateTableTree(root *LayoutNode) (bool, error) {
 	return found, err
 }
 
+// Fixed layout and fitting still gate tables; ordinary FlowLayout validates and
+// dispatches the supported profile directly.
 func rejectTableExecution(root *LayoutNode) error {
 	found, err := validateTableTree(root)
 	if err != nil {
 		return err
 	}
 	if found {
-		return fmt.Errorf("%w: table execution is not implemented", ErrUnsupportedTable)
+		return fmt.Errorf("%w: tables are unsupported in this execution path", ErrUnsupportedTable)
 	}
 	return nil
 }

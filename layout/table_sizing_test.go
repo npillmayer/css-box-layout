@@ -14,10 +14,11 @@ import (
 )
 
 type tableCellFixture struct {
-	Words  []float32
-	Image  []float32
-	Edges  [4]float32
-	bounds *IntrinsicWidths // Already measured content bounds in the width fixtures.
+	Words      []float32
+	Image      []float32
+	Edges      [4]float32
+	LineHeight float32          `json:"line_height"`
+	bounds     *IntrinsicWidths // Already measured content bounds in the width fixtures.
 }
 
 func readTableSection(t *testing.T, section string, out any) {
@@ -314,7 +315,8 @@ func TestTablePendingUsedValues(t *testing.T) {
 		t.Fatal("resolution shared or mutated input/results")
 	}
 	// BOX-TABLE-03 privately finalizes these values without changing resolution's
-	// pending records. Public flow/fitting are still gated in table_gates_test.go.
+	// pending records. BOX-TABLE-04 flow consumes the private finalized copy;
+	// fixed/fitting gates remain covered in table_gates_test.go.
 	calls := 0
 	final, err := finalizeAutoWidths(table, first, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{36, 36}, nil }), newMarkerMetrics(nil))
 	if err != nil || calls == 0 || final[table.BoxID].WidthPending || final[table.BoxID].EdgesPending || !reflect.DeepEqual(first, saved) {

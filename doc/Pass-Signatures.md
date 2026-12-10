@@ -1,18 +1,19 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02; list/fitting contracts updated
-2026-12-07; table construction, intrinsics and private width finalization implemented 2026-12-10.
+2026-12-07; table construction, intrinsics and whole-tree layout implemented 2026-12-10.
 Signatures below describe the current Go API; they are not a claim that
 implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="table-contract-signatures"></a>
-## Table input — BOX-TABLE-01–03 construction and width sizing complete
+## Table input — BOX-TABLE-01–04 whole-tree layout complete
 
 These types support build/provenance/enumeration, `MeasureIntrinsic` and
-preliminary `ResolveUsedValues`, followed by private column/receiver finalization.
-Public layout and fitting await BOX-TABLE-04–05. See the
+preliminary `ResolveUsedValues`, followed by private column/receiver finalization
+and public `FlowLayout` (also `ComputeLayoutWithConstraints`). Fitting awaits
+BOX-TABLE-05; fixed table layout remains unsupported. See the
 [target contract](CSS-Algo-Overview.md#initial-table-contract) and
 [stage gates](Tables-Exec-Roadmap.md). Existing paragraph interfaces stay unchanged.
 
@@ -88,7 +89,13 @@ border widths and structural horizontal origins for table/group/row/cell boxes;
 no shared mutable column slice escapes. Cells expose individual inward content
 receivers, and descendants resolve against those receivers. Do not recover a
 cell's allocated border width by recomposing its inward-rounded content width.
-`LayoutGeometry` remains unchanged; BOX-TABLE-04 will publish the allocated frame. The precise
+`LayoutGeometry` remains unchanged; BOX-TABLE-04 publishes allocated table/group/
+row/cell frames with structural `RelativeTo` parents. Rows/groups have coincident
+Frame/Content; cell Content is the inward receiver inside its shared track/row
+allocation. Each cell has one final inline request after all widths are ready;
+its adapter-owned natural paragraph extent is not replaced by the row height.
+Images use existing `RealizedAtomicsView` and cell-content-relative placements.
+No new callback or public result table is added. The precise
 [publication rule](CSS-Algo-Overview.md#table-publication) distinguishes allocation
 from an inward content receiver without modifying computed edges.
 

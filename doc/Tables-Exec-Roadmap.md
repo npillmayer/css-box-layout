@@ -1,10 +1,10 @@
 # GFM tables: staged implementation roadmap
 
-Status: BOX-TABLE-00–03 complete, 2026-12-10. BOX-TABLE-04–05 are **not started**;
+Status: BOX-TABLE-00–04 complete, 2026-12-10. BOX-TABLE-05 is **not started**;
 BOX-TABLE-06 consumer work is **deferred** while implementation proceeds bottom
 up. Typed construction, provenance, enumeration, intrinsic measurement and
-preliminary used values and private width finalization are implemented; geometry
-and fitting still reject tables. This document turns
+preliminary used values, width finalization and whole-tree geometry are
+implemented; fitting still rejects tables. This document turns
 [Tables-Initial-Design.md](Tables-Initial-Design.md) into staged work.
 
 This is the table-specific task list, not a second decision log. Record frozen
@@ -40,7 +40,7 @@ content. Existing suppressed-subtree behavior remains intact.
 | BOX-TABLE-01 (complete) | Typed structure, normalization and enumeration | 00 | Build, provenance and inline-group enumeration |
 | BOX-TABLE-02 (complete) | Intrinsic measurement and pending used values | 01 | Standalone measurement and preliminary used-value resolution |
 | BOX-TABLE-03 (complete) | Column allocation and final width resolution | 02 | Width helpers verified; `FlowLayout` still rejects tables |
-| BOX-TABLE-04 | Whole-tree table layout and geometry | 03 | Complete layout, including finite overflowing results |
+| BOX-TABLE-04 (complete) | Whole-tree table layout and geometry | 03 | Complete layout, including finite overflowing results |
 | BOX-TABLE-05 | Indivisible structural fitting | 04 | Finite fitting, completion, whole-table scopes and resumption |
 | BOX-TABLE-06 (deferred) | GFM integration and release audit | 05 | Initial profile validated through an owning consumer |
 
@@ -291,32 +291,34 @@ Finalization uses the existing intrinsic pass and a private used-value copy.
 Table/group/row/cell records retain value-only border widths and horizontal
 origins; cell `ContentWidth` is the inward receiver, never the source of a
 reconstructed track. Public `ResolveUsedValues` still publishes preliminary
-pending widths. Even finalized records cannot bypass the public flow gate.
+pending widths. At this stage, finalized records could not bypass the public flow
+gate; BOX-TABLE-04 below now enables complete layout.
 No heights, final paragraphs or geometry are produced in this stage.
 Full tests, race tests, build, vet and the independent fixture checker pass.
 No sibling-module or consumer changes were needed.
 
-## BOX-TABLE-04 — whole-tree layout and geometry
+<a id="table-stage-04"></a>
+## BOX-TABLE-04 — whole-tree layout and geometry — complete 2026-12-10
 
 **Main surfaces:** [layout.go](../layout/layout.go),
 [geometry.go](../layout/geometry.go),
 [margin_collapse.go](../layout/margin_collapse.go), marker boundary helpers,
-and private table layout helpers.
+and [table_layout.go](../layout/table_layout.go).
 
 **Tasks**
 
-- [ ] Add table dispatch to normal flow. Finish all widths before final cell
+- [x] Add table dispatch to normal flow. Finish all widths before final cell
   callbacks; realize supported images and lay out each cell group once.
-- [ ] Select row heights from maximum natural cell border heights. Expand cell
+- [x] Select row heights from maximum natural cell border heights. Expand cell
   allocation to its row height with top alignment, preserving actual paragraph
   extent and source styles; do not relayout to fill vertical space.
-- [ ] Publish table/group/row/cell geometry with parent-content-relative
+- [x] Publish table/group/row/cell geometry with parent-content-relative
   coordinates, one gap per adjacency and both outer spacing gaps. Keep cell
   descendants in cell-content coordinates and table painting external.
-- [ ] Integrate ordinary outer margin placement and list-item containment.
+- [x] Integrate ordinary outer margin placement and list-item containment.
   Prevent collapse through tables/cells and prevent marker baseline searches
   from entering cell paragraphs.
-- [ ] Enable public whole-tree layout only after successful transactional
+- [x] Enable public whole-tree layout only after successful transactional
   publication and lifetime checks. Keep finite fitting explicitly unsupported.
 
 **Acceptance criteria**
@@ -339,6 +341,26 @@ and private table layout helpers.
 
 **Milestone:** whole-tree table layout is usable with typed input. This is not
 yet finite fitting or evidence of real GFM rendering.
+
+**Completion evidence:** [table_layout_test.go](../layout/table_layout_test.go)
+executes all seven complete table fixtures and the nine-record 159-by-68 geometry
+oracle, including composed cell coordinates. It checks final callback ordering,
+image realization/placement, equal row allocations with natural paragraph
+extents, empty cells, separate borders at zero spacing and multiple body rows.
+Additional regressions cover ordinary sibling margins, centered/root placement,
+zero-height containment, direct/nested outside-marker fallback, fractional
+vertical enclosure and placed content receivers, text-only overflow policy,
+late service/protocol/arithmetic failure, resize and concurrent ownership.
+
+`FlowLayout` and `ComputeLayoutWithConstraints` now accept the initial profile.
+Every width is final before any final paragraph callback, including preceding
+ordinary siblings. Table layout reuses the existing inline/image path, assigns
+row heights once and publishes structural geometry without retained paragraph
+payloads or source edits. Ordinary BFC rules supply the margin and marker
+barriers. Finite overflow remains visible; nonfinite results fail transactionally.
+Fixed layout and all fitting constructors remain gated, with their existing
+table/fit error causes. Full tests, race tests, build, vet and the independent
+fixture checker pass. No sibling-module or consumer changes were needed.
 
 ## BOX-TABLE-05 — indivisible structural fitting
 
