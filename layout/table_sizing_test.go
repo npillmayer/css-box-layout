@@ -313,11 +313,12 @@ func TestTablePendingUsedValues(t *testing.T) {
 	if !reflect.DeepEqual(first, saved) || !reflect.DeepEqual(root, before) {
 		t.Fatal("resolution shared or mutated input/results")
 	}
-	// Even private generic width finalization must reject pending table values.
+	// BOX-TABLE-03 privately finalizes these values without changing resolution's
+	// pending records. Public flow/fitting are still gated in table_gates_test.go.
 	calls := 0
-	_, err = finalizeAutoWidths(table, first, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{}, nil }), newMarkerMetrics(nil))
-	if err == nil || calls != 0 {
-		t.Fatal("pending values reached generic finalization", err, calls)
+	final, err := finalizeAutoWidths(table, first, measureFunc(func(InlineMeasureRequest) (IntrinsicWidths, error) { calls++; return IntrinsicWidths{36, 36}, nil }), newMarkerMetrics(nil))
+	if err != nil || calls == 0 || final[table.BoxID].WidthPending || final[table.BoxID].EdgesPending || !reflect.DeepEqual(first, saved) {
+		t.Fatal("private width finalization", err, calls)
 	}
 	for _, margins := range []EdgeLengths{{}, {Left: lenPx(-7), Right: lenPx(3)}} {
 		root := manualTable()

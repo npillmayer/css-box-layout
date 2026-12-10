@@ -23,7 +23,13 @@ This is a planning artifact, not the algorithm contract.
   width/content fixtures and all spacing fixtures pass, with resolution, failure,
   ownership and concurrent-reuse regressions. Full tests, race tests, build and
   vet pass. See [stage evidence](Tables-Exec-Roadmap.md#table-stage-02).
-- [ ] BOX-TABLE-03–05: column allocation through indivisible core fitting, in
+- [x] BOX-TABLE-03: private shared column allocation, inward cell receivers,
+  descendant re-resolution and late table margins (2026-12-10). All width and
+  receiver fixtures pass, with fractional enclosure/overflow, cache, failure,
+  cancellation and ownership regressions. Full tests, race tests, build and vet
+  pass. Public layout/fitting remain gated. See
+  [stage evidence](Tables-Exec-Roadmap.md#table-stage-03).
+- [ ] BOX-TABLE-04–05: whole-tree layout through indivisible core fitting, in
   [stage order](Tables-Exec-Roadmap.md). Consumer stage 06 is deferred while core
   work proceeds bottom up; no `w3c-dom` or adapter work is required for 00–05.
 

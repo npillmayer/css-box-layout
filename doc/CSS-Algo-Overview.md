@@ -1,13 +1,13 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-TABLE-00–02 (2026-12-10) freeze the
+BOX-TABLE-00–03 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
 [typed input](Pass-Signatures.md#table-contract-signatures) and
 [acceptance fixtures](../layout/testdata/tables/README.md), and implement table
-construction, provenance, enumeration, intrinsic measurement and preliminary
-used values. Column allocation, geometry and fitting remain **unimplemented**;
+construction, provenance, enumeration, intrinsic measurement, preliminary
+used values and private column/receiver finalization. Geometry and fitting remain **unimplemented**;
 flow/fixed/fitting paths explicitly reject table input.
-BOX-TABLE-03–05 are the pending core sequence; consumer
+BOX-TABLE-04–05 are the pending core sequence; consumer
 integration is deferred while core work proceeds bottom up.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07): markerless items retain
@@ -794,7 +794,8 @@ using the existing item-start fallback instead of a cell's first line.
 
 ### Sizing and cell layout
 
-BOX-TABLE-02 implements intrinsic measurement and preliminary resolution only.
+BOX-TABLE-02 implements intrinsic measurement and preliminary resolution;
+BOX-TABLE-03 adds private column allocation and width finalization.
 The same recursive pass/cache measures cell groups and sized atomic leaves;
 table/group/row nodes never request paragraphs. Fonts inherit through structural
 roles before each cell's own override. Ordinary definite-width ancestors retain
@@ -814,6 +815,23 @@ Padding/borders and specified margins are resolved; horizontal auto table margin
 remain provisional, marked by `EdgesPending`. Resolved spacing is private value
 data on the table record. Ordinary auto-block fill and margin correction do not
 run on the table. Pending storage never becomes a final paragraph receiver.
+
+Private `finalizeAutoWidths` dispatches tables before ordinary pending-edge
+rejection. It copies supplied used values, reuses the recursive cell intrinsic
+cache and finalizes shared tracks and individual receivers. Value-only private
+allocation records retain table/group/row/cell border widths and horizontal
+origins. All table-subtree pending flags are cleared on success, including
+genuine zero-width cells. Inline descendants are re-resolved against the final
+cell receiver; ordinary inline records keep their non-owning zero content width
+and replaced leaves keep their prescribed width. Source styles and input records
+never change; failures return no finalized table.
+
+Known-width LTR outer margins use the final allocated table border width, not
+recomposition from its inward content width. Auto margins distribute positive
+free space; overflow preserves the left margin and solves the right margin.
+The table's local origin stays zero; parent placement will apply its outer
+margin, while a supplied root remains anchored. No final paragraph service,
+height calculation or public table geometry is enabled by width finalization.
 
 Measure all cell content min/max bounds before final layout, adding its own
 horizontal edges once. Use column-wise maxima, then sum columns, outer table
@@ -898,8 +916,8 @@ the cell allocation. No new public geometry table is needed.
 
 ### Entry-point and fitting boundaries
 
-BOX-TABLE-01 build/provenance/enumeration and BOX-TABLE-02 intrinsic measurement
-and pending used values are implemented. Stage 03 finalizes widths privately;
+BOX-TABLE-01 build/provenance/enumeration, BOX-TABLE-02 intrinsic measurement
+and pending used values, and BOX-TABLE-03 private width finalization are implemented;
 04 enables FlowLayout (including its forwarding entry point). Pending execution
 paths return `ErrUnsupportedTable` before callbacks. Fixed layout never admits this
 profile. All fit constructors, rebinding and scope paths reject table programs

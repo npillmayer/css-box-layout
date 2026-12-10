@@ -150,6 +150,16 @@ func (p *intrinsicPass) tableContent(n *LayoutNode, font float32) (IntrinsicWidt
 	if err != nil {
 		return IntrinsicWidths{}, err
 	}
+	columns, err := p.tableColumns(n, font)
+	if err != nil {
+		return IntrinsicWidths{}, err
+	}
+	return tableGridIntrinsic(columns, spacing.x)
+}
+
+// Reusing the pass's cell cache also reuses measurements when intrinsic sizing
+// precedes final allocation. No table-sized paragraph request is introduced.
+func (p *intrinsicPass) tableColumns(n *LayoutNode, font float32) ([]IntrinsicWidths, error) {
 	columns := make([]IntrinsicWidths, len(n.Children[0].Children[0].Children))
 	for _, group := range n.Children {
 		groupFont := tableFont(styleOrDefault(group.Style), font)
@@ -158,14 +168,14 @@ func (p *intrinsicPass) tableContent(n *LayoutNode, font float32) (IntrinsicWidt
 			for j, cell := range row.Children {
 				w, _, err := p.border(cell, ResolveContext{FontSizePx: rowFont, widthUnresolved: true})
 				if err != nil {
-					return IntrinsicWidths{}, err
+					return nil, err
 				}
 				columns[j].MinContent = max(columns[j].MinContent, w.MinContent)
 				columns[j].MaxContent = max(columns[j].MaxContent, w.MaxContent)
 			}
 		}
 	}
-	return tableGridIntrinsic(columns, spacing.x)
+	return columns, nil
 }
 
 // Enclose the published cell origins and track widths, then include both outer

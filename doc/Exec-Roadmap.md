@@ -1,10 +1,11 @@
 # Execution Roadmap
 
-BOX-TABLE-00–02 (2026-12-10) freeze the bounded table contract and implement typed
+BOX-TABLE-00–03 (2026-12-10) freeze the bounded table contract and implement typed
 construction, provenance, enumeration, intrinsic measurement and pending used
-values. Table allocation/layout/fitting remain pending. See the
+values, plus private column allocation and width finalization. Table layout/fitting
+remain pending. See the
 [frozen choices](#initial-table-decisions) and
-[staged roadmap](Tables-Exec-Roadmap.md). Work is bottom up: core stages 03–05
+[staged roadmap](Tables-Exec-Roadmap.md). Work is bottom up: core stages 04–05
 come next; sibling-module and consumer integration remain deferred.
 
 BOX-LIST-00 through BOX-LIST-05 are complete (2026-12-07). Markerless static block-flow items
@@ -530,8 +531,16 @@ including published-grid enclosure, and resolves px/em edges/spacing before
 callbacks. Preliminary grid/non-replaced-inline widths remain explicitly pending;
 images retain definite widths and auto table margins await final sizing.
 Spacing stays private value data in used records; no extra public interface is
-needed. Column allocation, geometry and indivisible fitting remain BOX-TABLE-03–05
-targets. See [stage 02 evidence](Tables-Exec-Roadmap.md#table-stage-02).
+needed. See [stage 02 evidence](Tables-Exec-Roadmap.md#table-stage-02).
+BOX-TABLE-03 now selects shared tracks and final cell receivers in a private
+used-value copy, reusing the recursive measurement cache. Table-role records
+retain value-only border allocations and horizontal origins for later geometry;
+descendants receive the assigned cell content width. Known-width outer margins
+use the allocated border width and never move the root's local origin. Finite
+enclosure overflow remains visible, and failures publish no partial result.
+No new public sizing API or final paragraph callback is introduced. Geometry
+and indivisible fitting remain BOX-TABLE-04–05 targets. See
+[stage 03 evidence](Tables-Exec-Roadmap.md#table-stage-03).
 
 - Add `DisplayInternal`/`TableRole` and `InnerTable`. Internal values have no
   outer/inner pair or list flag; only block table is executable. Use distinct

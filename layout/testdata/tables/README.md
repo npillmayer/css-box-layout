@@ -1,8 +1,8 @@
 # BOX-TABLE-00 acceptance data
 
-Status: accepted core contract data, 2026-12-10; BOX-TABLE-01/02 construction,
-intrinsic measurement and preliminary resolution are implemented. Column
-allocation, geometry and fitting are still pending.
+Status: accepted core contract data, 2026-12-10; BOX-TABLE-01–03 construction,
+intrinsic measurement, preliminary resolution and private width finalization
+are implemented. Geometry and fitting are still pending.
 The [target contract](../../../doc/CSS-Algo-Overview.md#initial-table-contract),
 [typed input](../../../doc/Pass-Signatures.md#table-contract-signatures),
 and [execution stages](../../../doc/Tables-Exec-Roadmap.md) own the semantics.
@@ -31,7 +31,15 @@ resolution; build still preserves unresolved em values.
 of all eight `widths` and seven `tables` fixtures, plus all three `length_resolution`
 fixtures. It also checks pending values, effective fonts, bounds/protocol errors,
 overflow, cache ownership, retries and concurrent reuse. These tests do not yet
-certify selected column widths, heights, geometry or fit traces.
+certify heights, geometry or fit traces.
+
+[table_widths_test.go](../../table_widths_test.go) executes all eight selected
+`widths`, all four `cell_receivers` and the horizontal portions of all seven
+`tables` fixtures through private finalization. Additional tests cover margin
+budgets, font/descendant resolution, finite interpolation-enclosure overflow,
+maximum-finite spacing, cache reuse, failure/cancellation and copied/concurrent
+ownership. Width finalization cannot bypass public table layout/fitting gates;
+final paragraph heights and geometry remain BOX-TABLE-04 work.
 
 ## Conventions and services
 

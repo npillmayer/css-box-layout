@@ -1,9 +1,10 @@
 # GFM tables: staged implementation roadmap
 
-Status: BOX-TABLE-00–02 complete, 2026-12-10. BOX-TABLE-03–05 are **not started**;
+Status: BOX-TABLE-00–03 complete, 2026-12-10. BOX-TABLE-04–05 are **not started**;
 BOX-TABLE-06 consumer work is **deferred** while implementation proceeds bottom
 up. Typed construction, provenance, enumeration, intrinsic measurement and
-preliminary used values are implemented; geometry and fitting still reject tables. This document turns
+preliminary used values and private width finalization are implemented; geometry
+and fitting still reject tables. This document turns
 [Tables-Initial-Design.md](Tables-Initial-Design.md) into staged work.
 
 This is the table-specific task list, not a second decision log. Record frozen
@@ -38,7 +39,7 @@ content. Existing suppressed-subtree behavior remains intact.
 | BOX-TABLE-00 (complete) | Contracts and numeric acceptance fixtures | Design | None; documented expectations only |
 | BOX-TABLE-01 (complete) | Typed structure, normalization and enumeration | 00 | Build, provenance and inline-group enumeration |
 | BOX-TABLE-02 (complete) | Intrinsic measurement and pending used values | 01 | Standalone measurement and preliminary used-value resolution |
-| BOX-TABLE-03 | Column allocation and final width resolution | 02 | Width helpers verified; `FlowLayout` still rejects tables |
+| BOX-TABLE-03 (complete) | Column allocation and final width resolution | 02 | Width helpers verified; `FlowLayout` still rejects tables |
 | BOX-TABLE-04 | Whole-tree table layout and geometry | 03 | Complete layout, including finite overflowing results |
 | BOX-TABLE-05 | Indivisible structural fitting | 04 | Finite fitting, completion, whole-table scopes and resumption |
 | BOX-TABLE-06 (deferred) | GFM integration and release audit | 05 | Initial profile validated through an owning consumer |
@@ -242,23 +243,24 @@ No allocated column widths, heights, geometry or paragraph output are produced b
 `go test ./... -count=1`, `go test -race ./... -count=1`, `go build ./...` and
 `go vet ./...` pass. No sibling-module or consumer changes were needed.
 
-## BOX-TABLE-03 — column allocation and width finalization
+<a id="table-stage-03"></a>
+## BOX-TABLE-03 — column allocation and width finalization — complete 2026-12-10
 
 **Main surfaces:** late resolution in [intrinsic.go](../layout/intrinsic.go),
 [used_values.go](../layout/used_values.go),
-[arithmetic.go](../layout/arithmetic.go), and a private table sizing helper.
+[arithmetic.go](../layout/arithmetic.go), and [table_widths.go](../layout/table_widths.go).
 
 **Tasks**
 
-- [ ] Implement the design's `T=max(MIN,min(A,MAX))` selection and interpolation
+- [x] Implement the design's `T=max(MIN,min(A,MAX))` selection and interpolation
   between column min/max vectors. Handle equal sums directly; no binary search,
   speculative line layout or explicit-width distribution is needed.
-- [ ] Finalize a private copy of used values: choose table tracks, subtract each
+- [x] Finalize a private copy of used values: choose table tracks, subtract each
   cell's own horizontal edges, then resolve its supported descendants against
   the assigned cell content width. Share the allocation across all rows.
-- [ ] Resolve outer table auto margins after choosing the table width, preserve
+- [x] Resolve outer table auto margins after choosing the table width, preserve
   root anchoring, and avoid the ordinary auto-block fill-width shortcut.
-- [ ] Implement the publication policy pinned in 00 and validate the resulting
+- [x] Implement the publication policy pinned in 00 and validate the resulting
   widths before any final callback. Retain true overflow and reject nonfinite
   arithmetic without clamping it to usable geometry.
 
@@ -275,6 +277,24 @@ No allocated column widths, heights, geometry or paragraph output are produced b
 4. Width finalization makes no final paragraph calls and mutates neither the
    input tree nor the supplied used-values table. Failures publish no partial
    finalized table. Public table `FlowLayout` remains gated until 04.
+
+**Completion evidence:** [table_widths_test.go](../layout/table_widths_test.go)
+executes all eight selected-width fixtures, all four scalar cell receivers and
+the horizontal allocation/receiver portions of all seven content fixtures.
+It checks shared tracks, structural origins, genuine finalized zero widths,
+late margins against the allocated border width, and descendant receivers with
+source-font inheritance and definite images. Additional regressions cover
+finite enclosure overflow after interpolation, maximum-finite spacing, cache
+reuse, late failure/cancellation, immutable inputs/results and concurrent calls.
+
+Finalization uses the existing intrinsic pass and a private used-value copy.
+Table/group/row/cell records retain value-only border widths and horizontal
+origins; cell `ContentWidth` is the inward receiver, never the source of a
+reconstructed track. Public `ResolveUsedValues` still publishes preliminary
+pending widths. Even finalized records cannot bypass the public flow gate.
+No heights, final paragraphs or geometry are produced in this stage.
+Full tests, race tests, build, vet and the independent fixture checker pass.
+No sibling-module or consumer changes were needed.
 
 ## BOX-TABLE-04 — whole-tree layout and geometry
 

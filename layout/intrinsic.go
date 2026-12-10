@@ -291,6 +291,22 @@ func finalizeAutoWidths(root *LayoutNode, input UsedValuesTable, measure Intrins
 }
 
 func (pass *intrinsicPass) finalizeAutoWidths(root *LayoutNode, input UsedValuesTable) (UsedValuesTable, error) {
+	if err := pass.canceled(); err != nil {
+		return nil, err
+	}
+	if hasTable, err := validateTableTree(root); err != nil {
+		return nil, err
+	} else if hasTable {
+		// Finalization is private but still must reject a bad late table/record
+		// before measuring an earlier cell. Never repair malformed input in place.
+		if err := validateUsedValues(root, input); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidTable, err)
+		}
+		u := input[root.BoxID]
+		if err := validateTableResolution(root, ResolveContext{ContainingBlock: Rect{W: u.containingWidth}, FontSizePx: u.fontSizePx}); err != nil {
+			return nil, err
+		}
+	}
 	used := make(UsedValuesTable, len(input))
 	for id, u := range input {
 		used[id] = u
@@ -304,6 +320,9 @@ func (pass *intrinsicPass) finalizeAutoWidths(root *LayoutNode, input UsedValues
 			if err := resolveUsedValues(n, ctx, used); err != nil {
 				return err
 			}
+		}
+		if n.Box == BoxTable {
+			return pass.finalizeTableWidths(n, ctx, used)
 		}
 		u := used[n.BoxID]
 		if u.EdgesPending {

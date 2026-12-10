@@ -17,7 +17,8 @@ type UsedValues struct {
 	EdgesPending    bool
 	containingWidth float32
 	fontSizePx      float32
-	tableSpacing    tableSpacing // Private, resolved only on a table principal.
+	tableSpacing    tableSpacing          // Private, resolved only on a table principal.
+	tableAllocation tableInlineAllocation // Definite table-role widths; not reconstructed from ContentWidth.
 }
 
 type ResolvePolicy struct{}

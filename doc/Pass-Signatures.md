@@ -1,18 +1,18 @@
 # Pass Boundaries and Signatures
 
 Reviewed against `layout/` on 2026-11-02; list/fitting contracts updated
-2026-12-07; table construction and intrinsic/pending-value support implemented 2026-12-10.
+2026-12-07; table construction, intrinsics and private width finalization implemented 2026-12-10.
 Signatures below describe the current Go API; they are not a claim that
 implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="table-contract-signatures"></a>
-## Table input — BOX-TABLE-01/02 construction and measurement complete
+## Table input — BOX-TABLE-01–03 construction and width sizing complete
 
 These types support build/provenance/enumeration, `MeasureIntrinsic` and
-preliminary `ResolveUsedValues`. Column allocation, layout and fitting await
-BOX-TABLE-03–05. See the
+preliminary `ResolveUsedValues`, followed by private column/receiver finalization.
+Public layout and fitting await BOX-TABLE-04–05. See the
 [target contract](CSS-Algo-Overview.md#initial-table-contract) and
 [stage gates](Tables-Exec-Roadmap.md). Existing paragraph interfaces stay unchanged.
 
@@ -82,10 +82,13 @@ and non-replaced inline records have `ContentWidth=0, WidthPending=true` until
 allocation. Explicitly sized replaced leaves retain definite widths. Horizontal
 auto table margins remain zero/provisional with `EdgesPending=true`; specified
 px/em margins are preserved. No new public sizing API or paragraph interface was
-added. Shared tracks remain private data for BOX-TABLE-03. Do not recover a cell's
-eventual allocated border width by recomposing its
-inward-rounded content width; table layout retains the shared track width.
-`LayoutGeometry` remains unchanged and carries the allocated frame. The precise
+added. BOX-TABLE-03's private finalizer copies these records and clears pending
+flags after selecting all widths. Private value-only allocation records retain
+border widths and structural horizontal origins for table/group/row/cell boxes;
+no shared mutable column slice escapes. Cells expose individual inward content
+receivers, and descendants resolve against those receivers. Do not recover a
+cell's allocated border width by recomposing its inward-rounded content width.
+`LayoutGeometry` remains unchanged; BOX-TABLE-04 will publish the allocated frame. The precise
 [publication rule](CSS-Algo-Overview.md#table-publication) distinguishes allocation
 from an inward content receiver without modifying computed edges.
 
