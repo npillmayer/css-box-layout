@@ -615,6 +615,15 @@ coordinates address generated HTML. This does not enable pagelayout/content or
 PDF table pagination. See [stage 06 evidence](Tables-Exec-Roadmap.md#table-stage-06).
 Record future representation changes here rather than adding a decision log.
 
+### Custom box composition — initial proposal
+
+[Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) sketches a
+direct box-construction API and native custom-container hooks (2026-12-10).
+Its three proposed stages cover immutable assembly, responsive formatting with
+indivisible flow/fitting integration, and explicit fragmentation/continuations.
+The design records module boundaries, provisional signatures and acceptance
+examples. These stages are unstarted; the implemented CSS profile is unchanged.
+
 ## 3) Define pass boundaries and signatures
 
 Status: all three entry points exist in `layout/`. `doc/Pass-Signatures.md`
