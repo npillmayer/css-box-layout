@@ -624,8 +624,8 @@ scoped generation/formatting with indivisible flow integration, and optional
 vertical/table fragmentation with repeated headers.
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) specifies tasks and acceptance
 criteria for BOX-EXT-00–08. The first-release gate is BOX-EXT-06; fragmentation
-follows in BOX-EXT-07–08. BOX-EXT-00 contract work is complete; BOX-EXT-01–08
-remain unstarted. The implemented CSS profile is unchanged. Record frozen
+follows in BOX-EXT-07–08. BOX-EXT-00 contracts and BOX-EXT-01 neutral construction
+are complete; BOX-EXT-02–08 remain unstarted. The implemented CSS profile is unchanged. Record frozen
 implementation decisions here as the packages land.
 
 Naming decision (2026-12-11): keep `Content`, following the implemented
@@ -636,7 +636,8 @@ do not introduce a parallel `Material` type or an alias for the same concept.
 <a id="extension-initial-decisions"></a>
 ### BOX-EXT-00 — frozen initial Content/Box contracts (2026-12-11)
 
-These are target contracts for BOX-EXT-01–06, not new runtime support. The
+These contracts govern BOX-EXT-01–06; neutral Box construction is implemented,
+while packing, native/text adaptation and flow integration remain targets. The
 [execution roadmap](Extension-Exec-Roadmap.md#ext-stage-00),
 [core signatures](Pass-Signatures.md#extension-contract-signatures),
 [numeric fixtures](../layout/testdata/extension/README.md) and
@@ -795,6 +796,24 @@ BOX-EXT-01–02 implement neutral construction; 03–04 adapt native/generated C
 05–06 bind hooks and flow. All new Boxes remain indivisible through 06. Split
 builders, repetition authorisation and table continuations are reserved for 07–08.
 Append, penalties and spacer disposal remain deferred.
+
+### BOX-EXT-01 — neutral construction delivered (2026-12-11)
+
+`layout.Box`, copied `Info`/`Children`, checked `Compose` and structured Box errors
+implement the construction subset above. Bounds traverse retained local facts
+and placements with the existing numeric helpers; the structural fitter keeps
+its original error classification around that shared arithmetic. Private retained
+facts snapshot cloneable output, owner metrics/permissions and source tokens.
+Occurrences use the containing root plus the full ordered path, preserving
+identity when a nested group is reused. No checkpoint, execution service or
+concrete renderer type is added to the representation.
+
+[Runtime evidence](Extension-Exec-Roadmap.md#ext-stage-01) includes literal fixture
+expectations, fractional overflow/rounding, copied ownership, private payload
+lifetime and concurrent reuse. Full core tests, race tests, build and vet pass.
+Public attachment/inspection of native payloads and coverage acceptance remain
+03 work; this private foundation does not enable native rendering or CSS flow
+embedding. The facade's location stays provisional and engines do not depend on it.
 
 ## 3) Define pass boundaries and signatures
 

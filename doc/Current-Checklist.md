@@ -12,9 +12,17 @@ This is a planning artifact, not the algorithm contract.
   allocation/spacing, copied inspection, input/lifetime matrices and independent
   fixture expectations frozen across core and pagelayout (2026-12-11). The checker
   passes 40 core and 22 adapter contract records; documentation checks pass.
-  No runtime API changed; BOX-EXT-01–08 remain unstarted. See
+  That stage changed no runtime API. See
   [stage evidence](Extension-Exec-Roadmap.md#ext-stage-00) and
   [fixture scope](../layout/testdata/extension/README.md).
+
+- [x] BOX-EXT-01: immutable `layout.Box`, checked `Compose`, copied inspection,
+  signed descendant bounds, structured failures and private retained payload/source
+  qualification (2026-12-11). Composition/baseline/rejection fixtures, numeric
+  edge cases, nested occurrence identity, ownership and concurrent reuse pass.
+  Full tests, race tests, build and vet pass. BOX-EXT-02–08 remain unstarted;
+  packers and public native adaptation are not included. See
+  [stage evidence](Extension-Exec-Roadmap.md#ext-stage-01).
 
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker

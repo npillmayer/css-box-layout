@@ -8,12 +8,12 @@ current Go API; they are not a claim that implementation meets every requirement
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="extension-contract-signatures"></a>
-## Box construction — BOX-EXT-00 target signatures, not implemented
+## Box construction — BOX-EXT-01 implemented; packers/facade remain targets
 
 The [frozen decisions](Exec-Roadmap.md#extension-initial-decisions) define the
-ownership, numeric and native-adaptation contracts. BOX-EXT-01 implements checked
-construction/inspection; BOX-EXT-02 implements the convenience packers. These
-declarations are target Go signatures only; they add no entry point today.
+ownership, numeric and native-adaptation contracts. BOX-EXT-01 implements the
+following checked construction/inspection API (2026-12-11). The separate target
+blocks below reserve BOX-EXT-02 convenience packers and BOX-EXT-03 facade adaptation.
 
 ```go
 // package layout
@@ -46,11 +46,6 @@ func (b Box) Info() (BoxInfo, bool)
 func (b Box) Children() []Placement
 
 func Compose(CompositionSpec) (Box, error)
-func EmptyBox(width, height float32) (Box, error)
-func HSpace(width float32) (Box, error)
-func VSpace(height float32) (Box, error)
-func HBox(boxes ...Box) (Box, error)
-func VBox(boxes ...Box) (Box, error)
 
 var ErrInvalidBox error
 
@@ -65,8 +60,9 @@ func (e *BoxError) Unwrap() error
 
 `Info` returns zero/false for an invalid Box; `Children` returns a caller-owned
 slice, or nil for an invalid/childless Box. Use `Valid` to distinguish them.
-There is no `Box.Empty`: geometric emptiness is not logical exhaustion. Valid
-`EmptyBox(0,0)`, `HBox()` and `VBox()` have zero allocation/bounds and no baseline.
+There is no `Box.Empty`: geometric emptiness is not logical exhaustion.
+`Compose(CompositionSpec{})` constructs a valid zero allocation with zero bounds
+and no baseline; `Box{}` is invalid.
 The optional baseline's Y is ignored and canonicalized when absent.
 
 Validation failures wrap `ErrInvalidBox` in `*BoxError`; child locations are
@@ -75,9 +71,22 @@ its allocation. Failure returns `Box{}`, never a partial child prefix. Finite-fi
 admission and source/generated-origin errors remain at the owning adapter/fitter
 boundaries; no source location is fabricated for a manual geometry failure.
 
+BOX-EXT-02 target signatures, **not implemented**:
+
+```go
+func EmptyBox(width, height float32) (Box, error)
+func HSpace(width float32) (Box, error)
+func VSpace(height float32) (Box, error)
+func HBox(boxes ...Box) (Box, error)
+func VBox(boxes ...Box) (Box, error)
+```
+
+Planned `EmptyBox(0,0)`, `HBox()` and `VBox()` have zero allocation/bounds and no
+baseline, with the same valid-empty distinction as childless `Compose`.
+
 The BOX-EXT-03 facade uses the same canonical value. Its current package is
 `pagelayout/extension`; the module location remains provisional. These signatures
-describe the facade's public API, not imports required by the engines:
+describe the target facade API, not imports required by the engines:
 
 ```go
 // package extension; namespace exports, not new representations
@@ -100,7 +109,7 @@ The facade supplies `Compose`, `EmptyBox`, `HSpace`, `VSpace`, `HBox` and `VBox`
 with the core signatures, adding adapter coverage validation where relevant.
 Existing `Content`, `Item.Content`, `LayoutRequest`, `FillRequest` and selection
 semantics are retained. The currently implemented accessor is still `Fragment`;
-no alias or transition API is added by BOX-EXT-00. A selected prefix is a Box too.
+no alias or transition API is added by BOX-EXT-00–01. A selected prefix will be a Box too.
 Internal native attachment uses neutral checked facts plus the existing cloneable
 `FitPayload` contract; concrete bridge and generated-text request signatures follow
 in 03–04. Scoped hook and split signatures remain provisional until 05/07.

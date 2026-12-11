@@ -1,13 +1,14 @@
 # Extension API: staged implementation roadmap
 
-Status: BOX-EXT-00 contract work complete, 2026-12-11. BOX-EXT-01–08 remain
-unstarted. This document turns
+Status: BOX-EXT-00 contracts and BOX-EXT-01 neutral construction complete,
+2026-12-11. BOX-EXT-02–08 remain unstarted. This document turns
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) into concrete
-work packages; it does not introduce implemented API or change the supported CSS
-profile. `Content` follows the implemented `pagelayout/extension.Content` name;
+work packages and records implementation evidence. The supported CSS profile is
+unchanged. `Content` follows the implemented `pagelayout/extension.Content` name;
 `Box` denotes the common finished result. BOX-EXT-00 freezes initial ownership,
 construction and selection targets. Native/text bridge and hook signatures are
-settled in their assigned later packages; no new runtime API is implemented.
+settled in their assigned later packages. Core now implements `layout.Box` and
+checked `Compose`; convenience packers and public native adaptation remain future work.
 The facade's module location remains provisional. `pagelayout/extension` below
 names its current home, not a required final location. Production pagelayout
 packages must not depend on the facade.
@@ -34,7 +35,7 @@ disable ordinary paragraph/block breaking.
 | Package | Deliverable | Depends on | Design stage |
 | --- | --- | --- | --- |
 | [BOX-EXT-00](#ext-stage-00) (complete) | Minimal contracts and independent acceptance fixtures | Existing design | 1 |
-| [BOX-EXT-01](#ext-stage-01) | Neutral immutable Box construction | 00 | 1 |
+| [BOX-EXT-01](#ext-stage-01) (complete) | Neutral immutable Box construction | 00 | 1 |
 | [BOX-EXT-02](#ext-stage-02) | Ordinary spacers and fixed HBox/VBox packing | 01 | 1 |
 | [BOX-EXT-03](#ext-stage-03) | Native Content/Box adaptation and retained rendering | 02 | 1 |
 | [BOX-EXT-04](#ext-stage-04) | Supplied text through the shared preparation path | 03 | 1: standalone construction milestone |
@@ -173,21 +174,22 @@ and Go release checks remain assigned to BOX-EXT-01 onward.
 ## BOX-EXT-01 — Implement neutral Box construction
 
 **Owner:** `css-box-layout/layout`. **Depends on:** BOX-EXT-00.
+**Status:** complete, 2026-12-11.
 
 **Tasks**
 
-- [ ] Implement the opaque immutable geometry value and checked `Compose`, with
+- [x] Implement the opaque immutable geometry value and checked `Compose`, with
   declared allocation, optional baseline, ordered placements and neutral retained
   content associations. Snapshot caller-owned collections before publication.
-- [ ] Compute translated aggregate structural/content bounds while retaining
+- [x] Compute translated aggregate structural/content bounds while retaining
   individual owner facts. Permit finite overlap and negative placements in
   complete compositions without inventing clipping or changing allocation.
-- [ ] Add internal source/occurrence qualification suitable for independently
+- [x] Add internal source/occurrence qualification suitable for independently
   constructed native results. Keep logical coverage separate from placement IDs.
-- [ ] Reuse existing numeric helpers; reject nonfinite/negative dimensions,
+- [x] Reuse existing numeric helpers; reject nonfinite/negative dimensions,
   nonfinite coordinates, invalid children, invalid baselines and unpublishable
   aggregate arithmetic. Return no Box on error.
-- [ ] Provide copied inspection and tests for nesting, bounds, ordering,
+- [x] Provide copied inspection and tests for nesting, bounds, ordering,
   immutability and qualified identity, using deterministic retained payloads.
 
 **Acceptance criteria**
@@ -203,6 +205,28 @@ and Go release checks remain assigned to BOX-EXT-01 onward.
    distinguishable. Constructing alternative occurrences advances no source scope.
 5. Invalid input and aggregate overflow fail atomically with inspectable causes.
    Core builds and tests without concrete text, image, DOM or renderer types.
+
+**Evidence:** [construction and inspection](../layout/composition.go),
+[private retained facts and qualification](../layout/composition_retained.go),
+[construction tests](../layout/composition_test.go),
+[retention tests](../layout/composition_retained_test.go) and a
+[runnable public example](../layout/composition_example_test.go).
+Runtime tests execute all three composition fixtures, five baseline fixtures and
+11 construction rejections (the two packer rejections belong to 02). They also
+cover zero-axis allocation, nested groups, copied input/inspection, concurrent
+reuse, declared payload order, source-qualified colliding IDs, root-qualified
+occurrence paths and preserved clone failures. Fractional tests distinguish
+descendant facts from translated rounded bounds and reject outward overflow.
+Private retention tests cover separate text/allocation bounds, unchanged owner
+permissions and the three published native envelopes; they do not implement or
+certify the public native adapter or real rendering planned for 03.
+
+`go test ./... -count=1`, `go test -race ./... -count=1`, `go build ./...` and
+`go vet ./...` pass. The independent checker still passes 40 core and 22 adapter
+records. Only css-box-layout changed; no new module dependency or facade import
+was introduced. Existing fit bounds use the same arithmetic with their original
+error classification. Packing, native attachment, coverage acceptance, hooks and
+fragmentation remain assigned to later packages.
 
 <a id="ext-stage-02"></a>
 ## BOX-EXT-02 — Add fixed packing and ordinary spacer boxes
@@ -548,7 +572,7 @@ Documentation-only contract work needs link/consistency checks; proposed fixture
 are not runtime evidence until later packages execute them.
 
 - [x] BOX-EXT-00: contracts, 40 core/22 adapter fixture expectations and data-check evidence recorded (2026-12-11).
-- [ ] BOX-EXT-01: neutral construction and ownership evidence recorded.
+- [x] BOX-EXT-01: neutral construction and ownership evidence recorded (2026-12-11).
 - [ ] BOX-EXT-02: fixed packing numeric evidence recorded.
 - [ ] BOX-EXT-03: native adaptation and retained rendering proof recorded.
 - [ ] BOX-EXT-04: generated-text preparation proof; design stage 1 complete.

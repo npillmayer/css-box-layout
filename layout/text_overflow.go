@@ -38,13 +38,22 @@ type boundsUnion struct {
 }
 
 func (b *boundsUnion) add(r Rect, x, y float64) error {
+	if err := b.include(r, x, y); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidFit, err)
+	}
+	return nil
+}
+
+// include and rectangle share the neutral arithmetic with finished Box
+// construction. add/rect retain the structural fitter's error classification.
+func (b *boundsUnion) include(r Rect, x, y float64) error {
 	if !validBoundsRect(r) {
-		return fmt.Errorf("%w: invalid bounds rectangle", ErrInvalidFit)
+		return fmt.Errorf("invalid bounds rectangle")
 	}
 	l, t := x+float64(r.X), y+float64(r.Y)
 	right, bottom := l+float64(r.W), t+float64(r.H)
 	if !finiteCSS(l) || !finiteCSS(t) || !finiteCSS(right) || !finiteCSS(bottom) {
-		return fmt.Errorf("%w: translated bounds overflow", ErrInvalidFit)
+		return fmt.Errorf("translated bounds overflow")
 	}
 	if !b.set {
 		b.left, b.top, b.right, b.bottom, b.set = l, t, right, bottom, true
@@ -54,13 +63,21 @@ func (b *boundsUnion) add(r Rect, x, y float64) error {
 	return nil
 }
 func (b boundsUnion) rect() (Rect, error) {
+	r, err := b.rectangle()
+	if err != nil {
+		return Rect{}, fmt.Errorf("%w: %w", ErrInvalidFit, err)
+	}
+	return r, nil
+}
+
+func (b boundsUnion) rectangle() (Rect, error) {
 	if !b.set {
 		return Rect{}, nil
 	}
 	x, y := widthDown(b.left), widthDown(b.top)
 	r := Rect{x, y, widthUp(b.right - float64(x)), widthUp(b.bottom - float64(y))}
 	if !validBoundsRect(r) {
-		return Rect{}, fmt.Errorf("%w: published bounds overflow", ErrInvalidFit)
+		return Rect{}, fmt.Errorf("published bounds overflow")
 	}
 	return r, nil
 }

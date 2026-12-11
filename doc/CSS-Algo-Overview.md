@@ -1,9 +1,10 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-EXT-00 (2026-12-11) freezes the
+BOX-EXT-00–01 (2026-12-11) freeze the
 [initial composition contract](#initial-extension-contract) and independent
-fixture expectations. It adds no runtime Box API and changes no supported CSS
-entry point. BOX-EXT-01–08 remain unimplemented.
+fixture expectations and implement immutable `layout.Box`, checked `Compose` and
+copied inspection. Supported CSS entry points are unchanged. Convenience packers,
+native adaptation and hooks in BOX-EXT-02–08 remain unimplemented.
 
 BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
@@ -996,14 +997,15 @@ typography and retained SVG decoration are exercised by the external
 adds no core semantics or dependencies and does not enable consumer pagination.
 
 <a id="initial-extension-contract"></a>
-## Initial composition contract — BOX-EXT-00 target, not implemented
+## Initial composition contract — BOX-EXT-01 construction implemented
 
-The canonical `layout.Box` target is immutable finished geometry with neutral
+The canonical `layout.Box` is immutable finished geometry with neutral
 retained-content associations. The facade's Content remains prepared input above
 core; its current home is `pagelayout/extension`, with module location provisional. The
-[signature target](Pass-Signatures.md#extension-contract-signatures) and
-[frozen decisions](Exec-Roadmap.md#extension-initial-decisions) specify the future
-entry points and ownership. Existing CSS trees/results/fitting remain unchanged.
+[signatures](Pass-Signatures.md#extension-contract-signatures) distinguish the
+implemented core API from future packers and facade adaptation. The
+[frozen decisions](Exec-Roadmap.md#extension-initial-decisions) specify ownership.
+Existing CSS trees/results/fitting remain unchanged.
 Production pagelayout packages and core must not depend on the facade. Engines
 define their own hook/input contracts; application code supplies facade adapters.
 
@@ -1011,11 +1013,11 @@ define their own hook/input contracts; application code supplies facade adapters
   output permits signed offsets, overlap and finite overflow. Aggregate structural
   and content-layout bounds retain every allocation and descendant, including
   zero-axis spacers. They are distinct from glyph-ink bounds and from fit approval.
-- Native adaptation preserves published extent, root-relative offsets, margin
+- Future native adaptation preserves published extent, root-relative offsets, margin
   advances, signed bounds and owner-specific text permissions. Manual packing
   applies no CSS margins/edges or sibling margin collapse. A later outer CSS
   wrapper owns its own edges independently.
-- HBox/VBox use fixed top/left alignment and preserved nesting. Each main-axis
+- Planned HBox/VBox use fixed top/left alignment and preserved nesting. Each main-axis
   cursor addition uses float64 followed by upward float32 publication; the final
   cursor is allocation. Cross-axis allocation is the maximum child allocation.
   No baseline is inferred; explicitly present baselines must lie within allocation.
@@ -1031,9 +1033,21 @@ define their own hook/input contracts; application code supplies facade adapters
   no-fit and interrupted/failed enumeration remain distinct. New compositions
   stay indivisible until explicit BOX-EXT-07 capabilities are implemented.
 
+BOX-EXT-01 implements `Valid`, `Info`, `Children`, `Compose` and structured
+`BoxError`/`ErrInvalidBox` failures. A childless `Compose` can allocate zero on
+either axis; the Go zero value remains invalid. Private retention snapshots use
+the existing `FitPayload` clone contract and copied per-owner geometry. Bounds
+walk original facts in declaration order, accumulate translations in float64 and
+publish outward; rounded child summaries are never reused as exact facts.
+Internal source tokens distinguish local-ID scopes; a composition root and full
+placement path distinguish occurrences, including shared nested subtrees.
+No resumable Content checkpoint is stored in a Box. Public native attachment and
+coverage validation remain BOX-EXT-03 work.
+
 The [fixture oracle](../layout/testdata/extension/README.md) validates contract
-data, not production behavior. Core gains no concrete typography, DOM, painting,
-page-policy or script dependency. Penalties and spacer disposal remain undecided.
+data; [runtime evidence](Extension-Exec-Roadmap.md#ext-stage-01) covers the
+implemented subset. Core gains no concrete typography, DOM, painting, page-policy
+or script dependency. Penalties and spacer disposal remain undecided.
 
 ## 6) Explicit deferrals (not yet)
 

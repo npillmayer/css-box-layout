@@ -1,7 +1,8 @@
 # BOX-EXT-00 acceptance data
 
-Status: frozen contract expectations, 2026-12-11. No Box construction, adapter or
-fragmentation runtime is implemented by these files. The
+Status: frozen contract expectations, 2026-12-11. BOX-EXT-01 executes the
+construction subset in Go tests; adapter and fragmentation runtime remains
+future work. The
 [frozen decisions](../../../doc/Exec-Roadmap.md#extension-initial-decisions),
 [target signatures](../../../doc/Pass-Signatures.md#extension-contract-signatures)
 and [execution packages](../../../doc/Extension-Exec-Roadmap.md) own the contract.
@@ -50,15 +51,29 @@ data is optional; core has no runtime or default-check dependency on pagelayout.
   describe the agreed shallow-cut policy for BOX-EXT-07, not currently callable
   fragmentation. No standalone spacer sits at those proposed cut boundaries.
 
-## Runtime evidence still required
+## Runtime evidence and remaining obligations
 
 | Data | Implementing package / obligation |
 | --- | --- |
-| Composition, baseline and relevant rejection cases | BOX-EXT-01: actual checked construction, nested bounds, errors and copied inspection |
+| Composition, baseline and relevant rejection cases | BOX-EXT-01 complete: actual checked construction, nested bounds, errors and copied inspection |
 | Packing, zero axes, fractional publication and packer overflow | BOX-EXT-02: actual constructors and fixed packing |
-| Native envelopes, identity and payload lifetime | BOX-EXT-03: native adaptation, source/paint retention and rendering proof |
+| Native envelopes, identity and payload lifetime | BOX-EXT-01 covers private retained facts; BOX-EXT-03 still requires native adaptation, source/paint retention and rendering proof |
 | Source/zero-height coverage and selection outcomes in pagelayout data | BOX-EXT-03–06: exact scopes, source-less Content and host acceptance |
-| Grouping and future prefixes | BOX-EXT-01–02 retain groups; BOX-EXT-07 executes declared splitting |
+| Grouping and future prefixes | BOX-EXT-01 retains manual groups; BOX-EXT-02 executes packers/grouping fixtures; BOX-EXT-07 executes declared splitting |
+
+[Construction tests](../../composition_test.go) execute the three composition
+fixtures, five baselines and 11 non-packer rejection cases. The `empty` fixture
+operations use childless `Compose` until BOX-EXT-02 supplies `EmptyBox`.
+[Private retention tests](../../composition_retained_test.go) exercise the three
+published native envelopes, cloned payload lifetime and independently qualified
+local IDs; they are not public native-adapter or real painting evidence.
+Additional runtime checks cover detached inspection, zero axes, nested groups,
+concurrent reuse, per-owner text permission, retained payload order and numeric
+publication from original facts rather than cached rounded aggregates. Run:
+
+```sh
+go test ./layout -run 'TestCompose|ExampleCompose' -count=1
+```
 
 Schema/arithmetic verification cannot establish cloned ownership, callback counts,
 painting, error causality or exact continuation behavior. Those prose scenarios

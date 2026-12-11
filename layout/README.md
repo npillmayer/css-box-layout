@@ -16,10 +16,15 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - Finite-height structural fragments and exact continuation through paragraph callbacks.
 - Resolved none/disc/circle/square list items, outside/inside marker geometry, and exact fragment consumption.
 - Shared types for layout nodes, geometry, and inline extent requests/results.
+- Immutable finished `Box` values and checked manual `Compose`, with copied
+  inspection and signed descendant bounds. See the
+  [extension roadmap](../doc/Extension-Exec-Roadmap.md#ext-stage-01).
 
 ## Files (overview)
 - `box.go`: core layout types (LayoutNode, BoxKind, geometry, edges).
 - `boxid.go`: deterministic BoxID generation.
+- `composition.go`: immutable finished Boxes, manual placements, bounds and errors.
+- `composition_retained.go`: private retained facts, cloned output and qualified identities.
 - `build_style.go`: typed style validation, snapshots, and anonymous inheritance.
 - `build_error.go`: structured source/root locations and preserved error causes.
 - `display.go`: typed display values, validation, and supported display profile.
@@ -41,6 +46,23 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - This package currently contains stubs while interfaces and adapters are finalized.
 
 ## Usage examples
+
+The runnable [composition example](composition_example_test.go) uses `Compose`
+to place a child at a negative offset while retaining both the declared parent
+allocation and the full descendant bounds. `Box{}` is invalid;
+`Compose(CompositionSpec{})` constructs a valid zero allocation. `Info` and
+`Children` return detached inspection data; nested child handles share immutable
+storage. Complete composition permits overflow and is not a finite-fit approval.
+Dimensions must be finite and nonnegative, placements finite, and a present
+baseline within `[0, Height]`. Invalid input or unpublishable bounds returns an
+invalid Box and `*BoxError`, preserving `errors.Is(err, ErrInvalidBox)` and an
+optional immediate child index.
+
+BOX-EXT-01 adds this neutral construction API only. `EmptyBox`, `HSpace`,
+`VSpace`, `HBox` and `VBox` follow in BOX-EXT-02; public native Content/Box
+adaptation follows in BOX-EXT-03. No CSS flow embedding, painting or fragmentation
+is enabled by manual construction itself. Private retention uses `FitPayload`
+snapshots; it introduces no facade or concrete typography dependency.
 
 The runnable [table example](table_example_test.go) uses the public build,
 intrinsic, flow and fitting entry points with deterministic services. It shows
