@@ -1,10 +1,11 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-EXT-00–01 (2026-12-11) freeze the
+BOX-EXT-00–02 (2026-12-11) freeze the
 [initial composition contract](#initial-extension-contract) and independent
-fixture expectations and implement immutable `layout.Box`, checked `Compose` and
-copied inspection. Supported CSS entry points are unchanged. Convenience packers,
-native adaptation and hooks in BOX-EXT-02–08 remain unimplemented.
+fixture expectations and implement immutable `layout.Box`, checked `Compose`,
+copied inspection, ordinary spacers and fixed `HBox`/`VBox` packing. Supported CSS
+entry points are unchanged. Native adaptation and hooks in BOX-EXT-03–08 remain
+unimplemented.
 
 BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
@@ -997,13 +998,13 @@ typography and retained SVG decoration are exercised by the external
 adds no core semantics or dependencies and does not enable consumer pagination.
 
 <a id="initial-extension-contract"></a>
-## Initial composition contract — BOX-EXT-01 construction implemented
+## Initial composition contract — BOX-EXT-01–02 construction/packing implemented
 
 The canonical `layout.Box` is immutable finished geometry with neutral
 retained-content associations. The facade's Content remains prepared input above
 core; its current home is `pagelayout/extension`, with module location provisional. The
 [signatures](Pass-Signatures.md#extension-contract-signatures) distinguish the
-implemented core API from future packers and facade adaptation. The
+implemented core API from future facade adaptation. The
 [frozen decisions](Exec-Roadmap.md#extension-initial-decisions) specify ownership.
 Existing CSS trees/results/fitting remain unchanged.
 Production pagelayout packages and core must not depend on the facade. Engines
@@ -1017,9 +1018,11 @@ define their own hook/input contracts; application code supplies facade adapters
   advances, signed bounds and owner-specific text permissions. Manual packing
   applies no CSS margins/edges or sibling margin collapse. A later outer CSS
   wrapper owns its own edges independently.
-- Planned HBox/VBox use fixed top/left alignment and preserved nesting. Each main-axis
+- HBox/VBox use fixed top/left alignment and preserved nesting. Each main-axis
   cursor addition uses float64 followed by upward float32 publication; the final
   cursor is allocation. Cross-axis allocation is the maximum child allocation.
+  A positive addend lost in the wide sum still requires an outward step beyond
+  the larger operand; zero does not advance. Nonfinite publication fails atomically.
   No baseline is inferred; explicitly present baselines must lie within allocation.
 - Bounds use retained facts and published placements with outward publication.
   Finite fit still checks structural/atomic/vertical bounds and each text owner's
@@ -1044,9 +1047,18 @@ placement path distinguish occurrences, including shared nested subtrees.
 No resumable Content checkpoint is stored in a Box. Public native attachment and
 coverage validation remain BOX-EXT-03 work.
 
+BOX-EXT-02 implements `EmptyBox`, `HSpace`, `VSpace`, `HBox` and `VBox` through
+checked composition. Empty variadic input returns a valid zero allocation. All
+children remain in declaration order, including zero-axis and zero-size spacers;
+nested groups remain immediate children. Packing uses published child allocations,
+never their overflow bounds, and does not apply or collapse native CSS margins.
+It retains child baselines and per-owner facts without child layout or preparation.
+Invalid arguments identify their index; aggregate failures return no partial Box.
+
 The [fixture oracle](../layout/testdata/extension/README.md) validates contract
-data; [runtime evidence](Extension-Exec-Roadmap.md#ext-stage-01) covers the
-implemented subset. Core gains no concrete typography, DOM, painting, page-policy
+data; [construction evidence](Extension-Exec-Roadmap.md#ext-stage-01) and
+[packing evidence](Extension-Exec-Roadmap.md#ext-stage-02) cover the implemented
+subset. Core gains no concrete typography, DOM, painting, page-policy
 or script dependency. Penalties and spacer disposal remain undecided.
 
 ## 6) Explicit deferrals (not yet)

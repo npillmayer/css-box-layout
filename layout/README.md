@@ -16,15 +16,16 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - Finite-height structural fragments and exact continuation through paragraph callbacks.
 - Resolved none/disc/circle/square list items, outside/inside marker geometry, and exact fragment consumption.
 - Shared types for layout nodes, geometry, and inline extent requests/results.
-- Immutable finished `Box` values and checked manual `Compose`, with copied
-  inspection and signed descendant bounds. See the
-  [extension roadmap](../doc/Extension-Exec-Roadmap.md#ext-stage-01).
+- Immutable finished `Box` values, checked manual `Compose`, ordinary spacers and
+  fixed `HBox`/`VBox` packing, with copied inspection and signed descendant bounds.
+  See the [extension roadmap](../doc/Extension-Exec-Roadmap.md#ext-stage-02).
 
 ## Files (overview)
 - `box.go`: core layout types (LayoutNode, BoxKind, geometry, edges).
 - `boxid.go`: deterministic BoxID generation.
 - `composition.go`: immutable finished Boxes, manual placements, bounds and errors.
 - `composition_retained.go`: private retained facts, cloned output and qualified identities.
+- `packing.go`: ordinary spacer constructors and fixed horizontal/vertical packing.
 - `build_style.go`: typed style validation, snapshots, and anonymous inheritance.
 - `build_error.go`: structured source/root locations and preserved error causes.
 - `display.go`: typed display values, validation, and supported display profile.
@@ -58,8 +59,16 @@ baseline within `[0, Height]`. Invalid input or unpublishable bounds returns an
 invalid Box and `*BoxError`, preserving `errors.Is(err, ErrInvalidBox)` and an
 optional immediate child index.
 
-BOX-EXT-01 adds this neutral construction API only. `EmptyBox`, `HSpace`,
-`VSpace`, `HBox` and `VBox` follow in BOX-EXT-02; public native Content/Box
+The runnable [packing example](packing_example_test.go) uses `EmptyBox`,
+`HSpace`, `VSpace`, `HBox` and `VBox`. HBox aligns allocation tops; VBox aligns
+left edges. Each main-axis advance rounds upward, while the cross-axis allocation
+is the maximum child dimension. Packing retains child order, nested groups and
+zero-size spacers, with no parent baseline inference or child resizing. It advances
+by child allocation, preserving overflow bounds separately. Empty variadic input
+returns a valid zero allocation. An invalid child identifies its argument index
+in `BoxError`; numeric failure returns no partial result.
+
+BOX-EXT-01–02 provide neutral construction and packing. Public native Content/Box
 adaptation follows in BOX-EXT-03. No CSS flow embedding, painting or fragmentation
 is enabled by manual construction itself. Private retention uses `FitPayload`
 snapshots; it introduces no facade or concrete typography dependency.

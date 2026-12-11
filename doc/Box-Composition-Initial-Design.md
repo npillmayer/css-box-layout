@@ -5,9 +5,10 @@ shared Content and Box model, generated-text preparation, ordinary spacer boxes,
 fixed packing defaults and semantic fragmentation, including repeated table
 headers. Append, break penalties and spacer disposal at breaks are deferred.
 BOX-EXT-00 freezes the initial construction, ownership and selection contracts;
-BOX-EXT-01 implements neutral `layout.Box` construction and copied inspection.
+BOX-EXT-01–02 implement neutral `layout.Box` construction, copied inspection,
+ordinary spacers and fixed packing.
 [The signatures](Pass-Signatures.md#extension-contract-signatures) distinguish
-that implemented subset from planned packers and facade adaptation. Concrete
+that implemented subset from planned facade adaptation. Concrete
 native/text bridges and later hook signatures follow in their assigned packages.
 The facade's module location remains provisional. References to
 `pagelayout/extension` identify its current home; they do not require it to remain
@@ -16,8 +17,8 @@ in that module. Production `pagelayout` packages must not depend on the facade.
 Sections 1–4 describe the shared values and examples; sections 5–10 align the
 extension contracts, ownership boundaries and three proposed implementation
 stages. The first two stages keep new composites indivisible; stage 3 adds
-declared vertical and table fragmentation. BOX-EXT-00–01 are complete; stage 1
-has begun with neutral construction, while BOX-EXT-02–08 remain unstarted.
+declared vertical and table fragmentation. BOX-EXT-00–02 are complete; stage 1
+still requires native/generated Content adaptation, while BOX-EXT-03–08 remain unstarted.
 Hook and capability binding signatures remain provisional.
 
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) breaks these stages into
@@ -534,10 +535,10 @@ separate, deferred decisions.
 Keep native geometry operations near the existing `layout` machinery. At the
 user-facing boundary, Content layout and composition must expose the same Box
 value. BOX-EXT-00 freezes the following geometry model in `layout`, with namespace
-exports in `extension`; the full target inspection/error signatures are in
+exports in `extension`; the full core inspection/error signatures are in
 [Pass-Signatures.md](Pass-Signatures.md#extension-contract-signatures).
-BOX-EXT-01 implements the types and `Compose` below; the marked convenience
-constructors remain BOX-EXT-02 targets. Facade namespace exports follow in 03.
+BOX-EXT-01–02 implement the types and constructors below in `layout`.
+Facade namespace exports follow in 03.
 
 ```go
 type Box struct { /* opaque immutable layout and retained-content associations */ }
@@ -560,7 +561,6 @@ type CompositionSpec struct {
 
 func Compose(spec CompositionSpec) (Box, error)
 
-// BOX-EXT-02: not implemented yet.
 func EmptyBox(width, height float32) (Box, error)
 func HSpace(width float32) (Box, error)
 func VSpace(height float32) (Box, error)
@@ -882,6 +882,8 @@ Accumulate in float64 where required, reuse directed publication and finite
 checks, and compare fit in the published domain. Packing advances each published cursor
 by a float64 addition followed by upward float32 publication; the final cursor
 is allocation. This prevents a positive child from rounding away at a boundary.
+A positive operand lost even in the float64 intermediate still requires one
+outward float32 step beyond the larger operand; adding zero does not advance.
 Conversion to typography or print units remains an adapter responsibility. No
 overflow tolerance is added.
 
@@ -1020,8 +1022,8 @@ validate the declared results and continuation. Rendering remains downstream.
 
 ## 9. Three implementation stages
 
-BOX-EXT-00 contracts and BOX-EXT-01 neutral construction are complete. Stage 1
-still requires packers and native/generated Content adaptation; stages 2–3 remain
+BOX-EXT-00 contracts and BOX-EXT-01–02 neutral construction/packing are complete.
+Stage 1 still requires native/generated Content adaptation; stages 2–3 remain
 unstarted. Reuse the implemented preparation, layout
 and fitting paths; no parallel engine or compatibility-only import API is planned.
 Construction and selection targets are frozen; later bridge/hook signatures follow

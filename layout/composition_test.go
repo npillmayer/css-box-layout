@@ -25,6 +25,18 @@ type compositionFixture struct {
 }
 
 type compositionFixtures struct {
+	Packing []struct {
+		ID, Axis string
+		Children [][2]float32
+		Size     [2]float32
+		Origins  [][2]float32
+	}
+	Grouping []struct {
+		ID               string
+		Children         []packingGroupFixture
+		Size             [2]float32
+		ImmediateHeights []float32 `json:"immediate_heights"`
+	}
 	Composition []compositionFixture
 	Baselines   []struct {
 		ID         string
@@ -168,7 +180,7 @@ func TestComposeRejectionFixtures(t *testing.T) {
 		t.Run(f.ID, func(t *testing.T) {
 			spec := CompositionSpec{}
 			if size, ok := f.Input["size"].([]any); ok {
-				// Childless Compose exercises the same dimensions before EmptyBox exists.
+				// Childless Compose and EmptyBox share the same dimension contract.
 				spec.Width, spec.Height = fixtureNumber(t, size[0]), fixtureNumber(t, size[1])
 			}
 			if at, ok := f.Input["at"].([]any); ok {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "frozen expectations; BOX-EXT-01 construction tested; BOX-EXT-02–08 unimplemented",
+  "status": "frozen expectations; BOX-EXT-01–02 construction/packing tested; BOX-EXT-03–08 unimplemented",
   "packing": [
     {"id":"hbox-spacer","axis":"h","children":[[20,10],[12,0],[30,15]],"size":[62,15],"origins":[[0,0],[20,0],[32,0]]},
     {"id":"vbox-spacer","axis":"v","children":[[20,10],[0,8],[30,15]],"size":[30,33],"origins":[[0,0],[0,10],[0,18]]},

@@ -1,14 +1,15 @@
 # Extension API: staged implementation roadmap
 
-Status: BOX-EXT-00 contracts and BOX-EXT-01 neutral construction complete,
-2026-12-11. BOX-EXT-02–08 remain unstarted. This document turns
+Status: BOX-EXT-00 contracts and BOX-EXT-01–02 neutral construction/packing
+complete, 2026-12-11. BOX-EXT-03–08 remain unstarted. This document turns
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) into concrete
 work packages and records implementation evidence. The supported CSS profile is
 unchanged. `Content` follows the implemented `pagelayout/extension.Content` name;
 `Box` denotes the common finished result. BOX-EXT-00 freezes initial ownership,
 construction and selection targets. Native/text bridge and hook signatures are
-settled in their assigned later packages. Core now implements `layout.Box` and
-checked `Compose`; convenience packers and public native adaptation remain future work.
+settled in their assigned later packages. Core now implements `layout.Box`,
+checked `Compose`, ordinary spacers and fixed `HBox`/`VBox` packing. Public native
+adaptation remains future work.
 The facade's module location remains provisional. `pagelayout/extension` below
 names its current home, not a required final location. Production pagelayout
 packages must not depend on the facade.
@@ -36,7 +37,7 @@ disable ordinary paragraph/block breaking.
 | --- | --- | --- | --- |
 | [BOX-EXT-00](#ext-stage-00) (complete) | Minimal contracts and independent acceptance fixtures | Existing design | 1 |
 | [BOX-EXT-01](#ext-stage-01) (complete) | Neutral immutable Box construction | 00 | 1 |
-| [BOX-EXT-02](#ext-stage-02) | Ordinary spacers and fixed HBox/VBox packing | 01 | 1 |
+| [BOX-EXT-02](#ext-stage-02) (complete) | Ordinary spacers and fixed HBox/VBox packing | 01 | 1 |
 | [BOX-EXT-03](#ext-stage-03) | Native Content/Box adaptation and retained rendering | 02 | 1 |
 | [BOX-EXT-04](#ext-stage-04) | Supplied text through the shared preparation path | 03 | 1: standalone construction milestone |
 | [BOX-EXT-05](#ext-stage-05) | Scoped generation and complete formatters | 04 | 2 |
@@ -225,23 +226,24 @@ certify the public native adapter or real rendering planned for 03.
 `go vet ./...` pass. The independent checker still passes 40 core and 22 adapter
 records. Only css-box-layout changed; no new module dependency or facade import
 was introduced. Existing fit bounds use the same arithmetic with their original
-error classification. Packing, native attachment, coverage acceptance, hooks and
-fragmentation remain assigned to later packages.
+error classification. Packing is delivered in 02 below; native attachment,
+coverage acceptance, hooks and fragmentation remain assigned to later packages.
 
 <a id="ext-stage-02"></a>
 ## BOX-EXT-02 — Add fixed packing and ordinary spacer boxes
 
 **Owner:** `css-box-layout/layout`. **Depends on:** BOX-EXT-01.
+**Status:** complete, 2026-12-11.
 
 **Tasks**
 
-- [ ] Implement `EmptyBox(w, h)`, `HSpace(w)` and `VSpace(h)` through checked Box
+- [x] Implement `EmptyBox(w, h)`, `HSpace(w)` and `VSpace(h)` through checked Box
   construction. They have no painted content and need no separate glue type.
-- [ ] Implement variadic `HBox(...Box)` and `VBox(...Box)`: top/left alignment,
+- [x] Implement variadic `HBox(...Box)` and `VBox(...Box)`: top/left alignment,
   summed main-axis allocations, maximum cross-axis allocation, argument order.
-- [ ] Retain nested children, metrics and bounds. Do not flatten groups, infer a
+- [x] Retain nested children, metrics and bounds. Do not flatten groups, infer a
   parent baseline, resize children, add gaps or discard zero-dimension spacers.
-- [ ] Execute the fixed-packing numeric fixtures, including fractional sums,
+- [x] Execute the fixed-packing numeric fixtures, including fractional sums,
   empty argument lists and overflow/error publication.
 
 **Acceptance criteria**
@@ -257,6 +259,30 @@ fragmentation remain assigned to later packages.
 5. Native child baselines and overflow remain inspectable; packers synthesize no
    baseline. Their public arguments are only Boxes; append and alignment options
    are absent. Spacer treatment at future vertical cuts remains undecided.
+
+**Evidence:** [constructors and packing](../layout/packing.go),
+[runtime tests](../layout/packing_test.go) and a
+[runnable public example](../layout/packing_example_test.go).
+Tests execute all ten packing fixtures, both grouping fixtures, both packer
+rejections on both axes, and all five invalid-dimension fixtures through
+`EmptyBox`. Additional checks cover invalid spacer values/children, zero-axis
+allocation, retained zero-size children, copied inputs/inspection, unchanged
+child baselines and signed allocation/text overflow. Published native-envelope
+facts retain their frame offsets and payload order: B starts at `(44,4)` in the
+horizontal example and `(2,30)` vertically. This is core retention evidence;
+native adaptation and rendering remain BOX-EXT-03 obligations.
+
+Fractional tests pin per-child upward cursor publication on both axes, including
+subnormal advances lost by an unguarded float64 sum. Adding any positive size to
+MaxFloat32 fails, while adding zero succeeds. Nested fractional packing uses the
+inner group's published allocation; it does not flatten to a different total.
+Aggregate descendant overflow also fails atomically, preserving earlier Boxes.
+
+`go test ./... -count=1`, `go test -race ./... -count=1`, `go build ./...` and
+`go vet ./...` pass. The independent checker passes 40 core and 22 adapter
+records. Only css-box-layout changed; no new dependencies, facade imports or
+CSS entry points were added. Append, configurable alignment, fragmentation,
+penalties and spacer disposal remain deferred.
 
 <a id="ext-stage-03"></a>
 ## BOX-EXT-03 — Connect native results to shared Content and Box
@@ -573,7 +599,7 @@ are not runtime evidence until later packages execute them.
 
 - [x] BOX-EXT-00: contracts, 40 core/22 adapter fixture expectations and data-check evidence recorded (2026-12-11).
 - [x] BOX-EXT-01: neutral construction and ownership evidence recorded (2026-12-11).
-- [ ] BOX-EXT-02: fixed packing numeric evidence recorded.
+- [x] BOX-EXT-02: fixed packing numeric evidence recorded (2026-12-11).
 - [ ] BOX-EXT-03: native adaptation and retained rendering proof recorded.
 - [ ] BOX-EXT-04: generated-text preparation proof; design stage 1 complete.
 - [ ] BOX-EXT-05: scoped execution and placeholder/formatter evidence recorded.

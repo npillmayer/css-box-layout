@@ -20,9 +20,16 @@ This is a planning artifact, not the algorithm contract.
   signed descendant bounds, structured failures and private retained payload/source
   qualification (2026-12-11). Composition/baseline/rejection fixtures, numeric
   edge cases, nested occurrence identity, ownership and concurrent reuse pass.
-  Full tests, race tests, build and vet pass. BOX-EXT-02–08 remain unstarted;
-  packers and public native adaptation are not included. See
+  Full tests, race tests, build and vet pass. See
   [stage evidence](Extension-Exec-Roadmap.md#ext-stage-01).
+
+- [x] BOX-EXT-02: `EmptyBox`, `HSpace`, `VSpace` and fixed variadic `HBox`/`VBox`
+  through checked composition (2026-12-11). Packing/grouping fixtures, atomic
+  failures, fractional/subnormal publication on both axes, retained overflow,
+  baselines, native offsets and input ownership pass. Full tests, race tests,
+  build and vet pass. BOX-EXT-03–08 remain unstarted; native adaptation, hooks
+  and fragmentation are not included. See
+  [stage evidence](Extension-Exec-Roadmap.md#ext-stage-02).
 
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker

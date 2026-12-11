@@ -624,9 +624,9 @@ scoped generation/formatting with indivisible flow integration, and optional
 vertical/table fragmentation with repeated headers.
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) specifies tasks and acceptance
 criteria for BOX-EXT-00–08. The first-release gate is BOX-EXT-06; fragmentation
-follows in BOX-EXT-07–08. BOX-EXT-00 contracts and BOX-EXT-01 neutral construction
-are complete; BOX-EXT-02–08 remain unstarted. The implemented CSS profile is unchanged. Record frozen
-implementation decisions here as the packages land.
+follows in BOX-EXT-07–08. BOX-EXT-00 contracts and BOX-EXT-01–02 neutral construction
+and packing are complete; BOX-EXT-03–08 remain unstarted. The implemented CSS
+profile is unchanged. Record frozen implementation decisions here as packages land.
 
 Naming decision (2026-12-11): keep `Content`, following the implemented
 `pagelayout/extension.Content`, for prepared input and its exact remainders.
@@ -636,8 +636,8 @@ do not introduce a parallel `Material` type or an alias for the same concept.
 <a id="extension-initial-decisions"></a>
 ### BOX-EXT-00 — frozen initial Content/Box contracts (2026-12-11)
 
-These contracts govern BOX-EXT-01–06; neutral Box construction is implemented,
-while packing, native/text adaptation and flow integration remain targets. The
+These contracts govern BOX-EXT-01–06; neutral Box construction and packing are
+implemented, while native/text adaptation and flow integration remain targets. The
 [execution roadmap](Extension-Exec-Roadmap.md#ext-stage-00),
 [core signatures](Pass-Signatures.md#extension-contract-signatures),
 [numeric fixtures](../layout/testdata/extension/README.md) and
@@ -733,6 +733,9 @@ then publish the next cursor upward. The final cursor is the packed main-axis
 allocation; the cross axis is the maximum child allocation. This prevents a
 rounded-away positive child from overlapping the next one. It can introduce only
 the required representational gap; no authored gap or tolerance is added.
+A strictly positive operand can disappear even in the float64 intermediate when
+magnitudes differ greatly. In that case publication must still advance one
+float32 step beyond the larger operand. A zero operand requires no such step.
 
 In particular, widths `1,2^-24,2^-24` publish origins
 `0,1,1+2^-23` and final width `1+2^-22`. This pins operation order rather than
@@ -814,6 +817,21 @@ lifetime and concurrent reuse. Full core tests, race tests, build and vet pass.
 Public attachment/inspection of native payloads and coverage acceptance remain
 03 work; this private foundation does not enable native rendering or CSS flow
 embedding. The facade's location stays provisional and engines do not depend on it.
+
+### BOX-EXT-02 — ordinary spacers and fixed packing delivered (2026-12-11)
+
+`EmptyBox`, `HSpace` and `VSpace` construct ordinary childless allocations through
+`Compose`. Variadic `HBox`/`VBox` build ordered placements from published child
+allocations with the frozen top/left alignment and per-addition upward rounding.
+They retain nested groups, zero-size children, baselines, payloads and overflow
+facts, without applying CSS edges or re-laying out children. Empty input is valid;
+invalid arguments and unpublishable packed or aggregate geometry fail atomically.
+
+[Runtime evidence](Extension-Exec-Roadmap.md#ext-stage-02) covers all packing and
+grouping fixtures, invalid dimensions/children, retained native offsets and both
+axes' fractional/subnormal arithmetic. It also distinguishes nested published
+allocation from a flattened sum. Full core tests, race tests, build and vet pass.
+This adds no fragmentation, spacer-disposal policy or public native adapter.
 
 ## 3) Define pass boundaries and signatures
 
