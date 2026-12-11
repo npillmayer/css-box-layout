@@ -2,10 +2,112 @@
 
 Reviewed against `layout/` on 2026-11-02; list/fitting contracts updated
 2026-12-07; table construction, intrinsics, layout and fitting implemented 2026-12-10.
-Signatures below describe the current Go API; they are not a claim that
-implementation meets every requirement.
+Except for explicitly marked target sections, signatures below describe the
+current Go API; they are not a claim that implementation meets every requirement.
 `doc/CSS-Algo-Overview.md` is the authoritative algorithm contract.
 Open changes are tracked in `doc/Current-Checklist.md`.
+
+<a id="extension-contract-signatures"></a>
+## Box construction — BOX-EXT-00 target signatures, not implemented
+
+The [frozen decisions](Exec-Roadmap.md#extension-initial-decisions) define the
+ownership, numeric and native-adaptation contracts. BOX-EXT-01 implements checked
+construction/inspection; BOX-EXT-02 implements the convenience packers. These
+declarations are target Go signatures only; they add no entry point today.
+
+```go
+// package layout
+type Box struct { /* private immutable geometry and retained associations */ }
+
+type OptionalBaseline struct {
+    Present bool
+    Y       float32
+}
+
+type BoxInfo struct {
+    Width, Height                   float32
+    Baseline                        OptionalBaseline
+    AllocationBounds, ContentBounds Rect
+}
+
+type Placement struct {
+    Box  Box
+    X, Y float32
+}
+
+type CompositionSpec struct {
+    Width, Height float32
+    Baseline      OptionalBaseline
+    Children      []Placement
+}
+
+func (b Box) Valid() bool
+func (b Box) Info() (BoxInfo, bool)
+func (b Box) Children() []Placement
+
+func Compose(CompositionSpec) (Box, error)
+func EmptyBox(width, height float32) (Box, error)
+func HSpace(width float32) (Box, error)
+func VSpace(height float32) (Box, error)
+func HBox(boxes ...Box) (Box, error)
+func VBox(boxes ...Box) (Box, error)
+
+var ErrInvalidBox error
+
+type BoxError struct {
+    Child    int  // index into the submitted Children/variadic arguments
+    HasChild bool // false for a parent dimension/baseline/numeric failure
+    Err      error
+}
+func (e *BoxError) Error() string
+func (e *BoxError) Unwrap() error
+```
+
+`Info` returns zero/false for an invalid Box; `Children` returns a caller-owned
+slice, or nil for an invalid/childless Box. Use `Valid` to distinguish them.
+There is no `Box.Empty`: geometric emptiness is not logical exhaustion. Valid
+`EmptyBox(0,0)`, `HBox()` and `VBox()` have zero allocation/bounds and no baseline.
+The optional baseline's Y is ignored and canonicalized when absent.
+
+Validation failures wrap `ErrInvalidBox` in `*BoxError`; child locations are
+optional and preserve nested causes. Successful complete composition can overflow
+its allocation. Failure returns `Box{}`, never a partial child prefix. Finite-fit
+admission and source/generated-origin errors remain at the owning adapter/fitter
+boundaries; no source location is fabricated for a manual geometry failure.
+
+The BOX-EXT-03 facade uses the same canonical value. Its current package is
+`pagelayout/extension`; the module location remains provisional. These signatures
+describe the facade's public API, not imports required by the engines:
+
+```go
+// package extension; namespace exports, not new representations
+type Box = layout.Box
+type BoxInfo = layout.BoxInfo
+type OptionalBaseline = layout.OptionalBaseline
+type Placement = layout.Placement
+type CompositionSpec = layout.CompositionSpec
+
+// Existing layout/fill signatures keep Selection and exact Content remainders.
+func (s *LayoutService) Layout(context.Context, Content, LayoutRequest) (Selection, error)
+func (s *LayoutService) Fill(context.Context, Content, FillRequest) (Selection, error)
+func (s Selection) Box() Box // replaces the facade's Fragment accessor in 03
+func (s Selection) Rest() Content
+func (s Selection) Progress() bool
+func (s Selection) Valid() bool
+```
+
+The facade supplies `Compose`, `EmptyBox`, `HSpace`, `VSpace`, `HBox` and `VBox`
+with the core signatures, adding adapter coverage validation where relevant.
+Existing `Content`, `Item.Content`, `LayoutRequest`, `FillRequest` and selection
+semantics are retained. The currently implemented accessor is still `Fragment`;
+no alias or transition API is added by BOX-EXT-00. A selected prefix is a Box too.
+Internal native attachment uses neutral checked facts plus the existing cloneable
+`FitPayload` contract; concrete bridge and generated-text request signatures follow
+in 03–04. Scoped hook and split signatures remain provisional until 05/07.
+Production pagelayout packages and core must not import the facade or use its
+Content/Selection types in engine interfaces. Engine-facing contracts use native
+types defined at their owning boundaries; application code wires facade adapters
+to them. Relocating the facade does not change this direction.
 
 <a id="table-contract-signatures"></a>
 ## Table input — BOX-TABLE-01–05 core profile complete

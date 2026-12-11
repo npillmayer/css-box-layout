@@ -1,5 +1,10 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
+BOX-EXT-00 (2026-12-11) freezes the
+[initial composition contract](#initial-extension-contract) and independent
+fixture expectations. It adds no runtime Box API and changes no supported CSS
+entry point. BOX-EXT-01–08 remain unimplemented.
+
 BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
 [typed input](Pass-Signatures.md#table-contract-signatures) and
@@ -989,6 +994,46 @@ wrapping and indivisible retries with deterministic services. Real GFM projectio
 typography and retained SVG decoration are exercised by the external
 [continuous-flow consumer proof](Tables-Exec-Roadmap.md#table-stage-06). That proof
 adds no core semantics or dependencies and does not enable consumer pagination.
+
+<a id="initial-extension-contract"></a>
+## Initial composition contract — BOX-EXT-00 target, not implemented
+
+The canonical `layout.Box` target is immutable finished geometry with neutral
+retained-content associations. The facade's Content remains prepared input above
+core; its current home is `pagelayout/extension`, with module location provisional. The
+[signature target](Pass-Signatures.md#extension-contract-signatures) and
+[frozen decisions](Exec-Roadmap.md#extension-initial-decisions) specify the future
+entry points and ownership. Existing CSS trees/results/fitting remain unchanged.
+Production pagelayout packages and core must not depend on the facade. Engines
+define their own hook/input contracts; application code supplies facade adapters.
+
+- `Compose` retains declared allocation and ordered child placements; complete
+  output permits signed offsets, overlap and finite overflow. Aggregate structural
+  and content-layout bounds retain every allocation and descendant, including
+  zero-axis spacers. They are distinct from glyph-ink bounds and from fit approval.
+- Native adaptation preserves published extent, root-relative offsets, margin
+  advances, signed bounds and owner-specific text permissions. Manual packing
+  applies no CSS margins/edges or sibling margin collapse. A later outer CSS
+  wrapper owns its own edges independently.
+- HBox/VBox use fixed top/left alignment and preserved nesting. Each main-axis
+  cursor addition uses float64 followed by upward float32 publication; the final
+  cursor is allocation. Cross-axis allocation is the maximum child allocation.
+  No baseline is inferred; explicitly present baselines must lie within allocation.
+- Bounds use retained facts and published placements with outward publication.
+  Finite fit still checks structural/atomic/vertical bounds and each text owner's
+  permission. An undersized outer declaration, clipping or a shifted rounded bound
+  cannot conceal overflow. No numerical tolerance is introduced.
+- Cloneable adapter payloads retain frozen resources and qualified origins, not
+  execution services or mutable scratch. Presentation occurrence identity is
+  separate from adapter-owned logical coverage; pure geometry does not authorise
+  duplicate source consumption. Only host acceptance advances Content/registers.
+- Invalid values fail atomically. Valid empties, exhausted Content, exhaustive
+  no-fit and interrupted/failed enumeration remain distinct. New compositions
+  stay indivisible until explicit BOX-EXT-07 capabilities are implemented.
+
+The [fixture oracle](../layout/testdata/extension/README.md) validates contract
+data, not production behavior. Core gains no concrete typography, DOM, painting,
+page-policy or script dependency. Penalties and spacer disposal remain undecided.
 
 ## 6) Explicit deferrals (not yet)
 

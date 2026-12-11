@@ -615,14 +615,186 @@ coordinates address generated HTML. This does not enable pagelayout/content or
 PDF table pagination. See [stage 06 evidence](Tables-Exec-Roadmap.md#table-stage-06).
 Record future representation changes here rather than adding a decision log.
 
-### Custom box composition — initial proposal
+### Custom box composition — initial contracts frozen
 
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) sketches a
-direct box-construction API and native custom-container hooks (2026-12-10).
-Its three proposed stages cover immutable assembly, responsive formatting with
-indivisible flow/fitting integration, and explicit fragmentation/continuations.
-The design records module boundaries, provisional signatures and acceptance
-examples. These stages are unstarted; the implemented CSS profile is unchanged.
+shared Content/Box API, generated-text preparation and native custom-container
+hooks (revised 2026-12-11). Its three stages cover standalone assembly/preparation,
+scoped generation/formatting with indivisible flow integration, and optional
+vertical/table fragmentation with repeated headers.
+[Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) specifies tasks and acceptance
+criteria for BOX-EXT-00–08. The first-release gate is BOX-EXT-06; fragmentation
+follows in BOX-EXT-07–08. BOX-EXT-00 contract work is complete; BOX-EXT-01–08
+remain unstarted. The implemented CSS profile is unchanged. Record frozen
+implementation decisions here as the packages land.
+
+Naming decision (2026-12-11): keep `Content`, following the implemented
+`pagelayout/extension.Content`, for prepared input and its exact remainders.
+`Box` denotes a finished layout result. Extend the existing Content abstraction;
+do not introduce a parallel `Material` type or an alias for the same concept.
+
+<a id="extension-initial-decisions"></a>
+### BOX-EXT-00 — frozen initial Content/Box contracts (2026-12-11)
+
+These are target contracts for BOX-EXT-01–06, not new runtime support. The
+[execution roadmap](Extension-Exec-Roadmap.md#ext-stage-00),
+[core signatures](Pass-Signatures.md#extension-contract-signatures),
+[numeric fixtures](../layout/testdata/extension/README.md) and
+[pagelayout contract](../../pagelayout/doc/EXTENSION_API.md#box-ext-00-contract)
+track their implementation and evidence. Later hook/split signatures remain open.
+
+**Representation and dependency direction**
+
+- The facade's module location is provisional. `pagelayout/extension` denotes
+  its current home, distinct from root package `pagelayout`; BOX-EXT-00 freezes
+  roles and dependency direction, not that import path. The facade may relocate
+  while continuing to use public `pagelayout/content` and core APIs.
+- Production pagelayout packages must not depend on the facade. Root, content,
+  preparation, template and paint expose engine-owned interfaces and native/core
+  values; facade adapters implement them and application code wires execution.
+  Core never imports the facade either. The direction is facade -> content/core,
+  with root pagelayout -> content; no engine hook or flow payload requires the
+  facade's Content/Selection types. A relocation moves facade-dependent integration
+  tests to the facade/consumer layer as needed, preserving one-way module requirements.
+- `extension.Content` stays the prepared-input handle, covering whole, extracted,
+  exact-remainder and exhausted scopes. Preparation state remains behind it;
+  there is no new `prepared` package or parallel prepared-content type.
+- The canonical finished value is an opaque `layout.Box`. Its zero value is
+  invalid. `BoxInfo`, `OptionalBaseline`, `Placement` and `CompositionSpec` are
+  copied geometry records. A valid empty Box is constructed explicitly; neither
+  zero height nor an empty child list means invalid or logically exhausted.
+- The facade, currently `pagelayout/extension`, exposes the same Box and geometry record types through
+  type aliases, plus checked composition functions. These are namespace exports
+  of one canonical representation, not producer-specific wrappers or compatibility
+  aliases. Native layout, generated paragraphs and manual assembly use that same
+  value. Clients perform no import/conversion step between them.
+- Core owns geometry and neutral retained associations. `pagelayout/content`
+  owns source/generated origins, retained paint/paragraph/image data and logical
+  coverage witnesses. The native adapter attaches copied facts and an opaque
+  payload using the existing `layout.FitPayload` clone contract. A composite
+  retains its children; it need not merge payloads into a global lookup table.
+  No new renderer, typography, DOM or pagelayout import enters core.
+- The native attachment operation is a checked adapter boundary, not a way for
+  ordinary composition to submit guessed aggregate bounds. Its concrete bridge
+  signature follows in BOX-EXT-03; its ownership and validation rules are frozen
+  here. Ordinary `CompositionSpec` contains only dimensions, baseline and children.
+- Existing `LayoutService.Layout` and `Fill` keep returning `Selection`, preserving
+  exact input/output/rest association. BOX-EXT-03 replaces the facade's
+  `Selection.Fragment()` with `Selection.Box() Box`; invalid/no-fit/exhausted
+  selections return an invalid Box. `Valid`, `Rest` and `Progress` keep their
+  meanings. Native `content.FitFragment` remains an internal adapter input where
+  needed by existing engines; it is not another extension result category.
+
+**Packing allocation, native spacing and physical bounds**
+
+- A Box's local allocation is `[0,0,Width,Height]`. `Compose` uses the declared
+  dimensions; packing uses child allocation dimensions. Negative finite offsets
+  and overlap are valid complete output. They do not imply clipping, source
+  deletion, resizing or a fit certificate.
+- Native selection adaptation uses its existing published `FitFragment.Extent()`
+  as the Box allocation. Keep native receiver-relative geometry unchanged;
+  do not move a negative left/top edge to zero. This extent includes nonnegative
+  root spacing advances and positive structural/paragraph-allocation endpoints;
+  it excludes permitted text overflow. Preserve the separate signed allocation
+  and content bounds and each owner's actual fit facts. Do not equate extent with
+  the root border size, the offered width or the full signed bounding rectangle.
+- Root margins already participate in that native extent and geometry. Manual
+  packing advances by the extent once and never reapplies or collapses those
+  margins. Internal CSS layout keeps its native margin behavior. A later CSS
+  wrapper applies its own edges once outside the finished Box. Extracted paragraph
+  Content excludes its original owner's outer box edges, as it does today.
+- Example: native A has frame `[3,5,20,10]` and right/bottom margins `7/11`, giving
+  extent `30×26`; B has frame `[2,4,30,15]` and right/bottom margins `6/8`, giving
+  extent `38×27`. `VBox(A,B)` is `38×53`; B's frame starts at `(2,30)`. The visible
+  border gap is `11+4=15`, with no new margin collapse. `HBox(A,HSpace(12),B)` is
+  `80×27`; B's frame starts at `(44,4)`.
+- Aggregate `AllocationBounds` encloses the parent's allocation and all retained
+  structural/atomic/paragraph allocations. `ContentBounds` additionally encloses
+  retained text-layout bounds; neither is an ink bound. Ordinary spacer allocation
+  participates even with a zero axis. Bounds retain negative edges. Native
+  owner-specific horizontal text permission never authorises structural, atomic
+  or vertical overflow, or another owner's text.
+- Compute bounds from retained local facts and composed placements, with float64
+  intermediates and outward float32 publication. Do not translate a previously
+  rounded aggregate and use it as an exact fit certificate. Actual finite fitting
+  uses retained per-owner facts and published geometry, without an epsilon.
+- HBox/VBox have fixed top/left alignment, preserve argument/nesting order and
+  never synthesize a parent baseline. An explicitly supplied baseline must be
+  finite and within `[0,Height]`, including endpoints. An absent baseline is
+  canonicalized to `Present=false,Y=0`; its ignored Y does not affect geometry.
+
+**Numeric publication**
+
+All inputs and public geometry are float32 CSS pixels. Validate dimensions as
+finite and nonnegative; offsets may be signed. For each packing child, use the
+current published cursor as its origin, add its allocation dimension in float64,
+then publish the next cursor upward. The final cursor is the packed main-axis
+allocation; the cross axis is the maximum child allocation. This prevents a
+rounded-away positive child from overlapping the next one. It can introduce only
+the required representational gap; no authored gap or tolerance is added.
+
+In particular, widths `1,2^-24,2^-24` publish origins
+`0,1,1+2^-23` and final width `1+2^-22`. This pins operation order rather than
+assuming associative float32 sums. Nested packing uses already published child
+allocations and never flattens them to recover a different sum. Explicit Compose
+dimensions are retained unchanged; physical bounds are outward summaries.
+Nonfinite publication, including an outward step beyond the largest finite value,
+fails the whole operation rather than saturating or dropping a child.
+
+**Ownership, identity and acceptance**
+
+- Box construction snapshots input placements. Inspection returns copied records
+  and slices; child handles share only immutable storage. Retained payloads clone
+  on admission/inspection according to `FitPayload`; an immutable payload may
+  share storage. Retain copied source facts, opaque qualification tokens and
+  immutable render resources, not source/layout nodes, preparation sessions,
+  fitters, callbacks or trial scratch. Native adaptation must detach the facts it
+  needs rather than retain an entire source tree through a source-handle wrapper.
+- Every native result keeps its source/preparation qualification. Two local
+  BoxID=7 values from different trees remain distinct. Presentation occurrences
+  are qualified by the containing composition and ordered placement path; making
+  an alternative assembly does not change the child identity or consume Content.
+- Logical coverage is an adapter-owned immutable witness, separate from geometry
+  and from a resumable checkpoint. Source IDs alone cannot detect overlap. The
+  extension facade checks overlapping claims; core geometry may be reused without
+  authorising repeated source consumption. Admission/acceptance revalidates the
+  claims even if a Box was assembled through a lower-level core entry point.
+- Reusing a Box in alternative trials is legal. Placing the same logical coverage
+  twice in one accepted assembly requires explicit repetition authority, deferred
+  to BOX-EXT-08. Source-less ordinary spacers carry no source claim and can be
+  reused. Zero-height sourced/generated content may still consume one logical unit.
+- Retaining a Box alone keeps no exact remainder or live execution. A Selection
+  intentionally retains the Content association needed for resumption. Content
+  inspection and frozen Box inspection/painting survive service closure; new
+  execution still requires the compatible live serialized service. Borrowed fonts
+  and other rendering resources must outlive painting. No new resource `Close`
+  method or automatic re-preparation is introduced on Content/Box.
+- Invalid input, numeric failure, callback failure and interruption publish no
+  constructed Box/Selection and preserve previous input/output. A successful
+  exhaustive no-fit has a valid Selection, invalid Box, unchanged Rest and no
+  progress. An exhausted input behaves similarly with exhausted Rest. Already
+  yielded immutable alternatives remain valid after interruption, but a selecting
+  facade publishes no provisional best. Errors preserve causes and source or
+  generated-origin context; unsupported capabilities do not fall back silently.
+
+**Preparation and staging boundaries**
+
+Supplied text and bound placeholders use one neutral preparation path owned by
+the content/extension facade and implemented by `preparation/typography` over
+existing typography/khipu services. Input is concrete UTF-8 text, one resolved
+style, explicit language/direction, whitespace/line-height settings, generated
+origin and configured resources. Validation/preprocessing precedes itemization
+and paragraph preparation. No fake DOM, font discovery or page-number policy
+enters that backend. Exact text-request/service signatures belong to BOX-EXT-04;
+this stage freezes their ownership and input/result obligations, not a new text API.
+
+The current pagelayout source profile is not broadened by these contracts. Native
+table/image admission and paint retention must be proved in their owning later
+packages; fixtures describing retained geometry do not enable source loading.
+BOX-EXT-01–02 implement neutral construction; 03–04 adapt native/generated Content;
+05–06 bind hooks and flow. All new Boxes remain indivisible through 06. Split
+builders, repetition authorisation and table continuations are reserved for 07–08.
+Append, penalties and spacer disposal remain deferred.
 
 ## 3) Define pass boundaries and signatures
 

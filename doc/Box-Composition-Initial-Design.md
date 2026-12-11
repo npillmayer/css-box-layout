@@ -1,18 +1,28 @@
 # Initial design: custom box construction and composition
 
 Status: initial proposal, 2026-12-10; revised throughout 2026-12-11 around the
-shared Material and Box model, generated-text preparation, ordinary spacer boxes,
+shared Content and Box model, generated-text preparation, ordinary spacer boxes,
 fixed packing defaults and semantic fragmentation, including repeated table
 headers. Append, break penalties and spacer disposal at breaks are deferred.
 No new API is implemented by this document.
-Declarations and examples illustrate the intended public model; Go names and
-representation remain provisional.
+BOX-EXT-00 freezes the initial construction, ownership and selection contracts;
+[the target signatures](Pass-Signatures.md#extension-contract-signatures) remain
+unimplemented. Concrete native/text bridges and later hook signatures follow in
+their assigned packages.
+The facade's module location remains provisional. References to
+`pagelayout/extension` identify its current home; they do not require it to remain
+in that module. Production `pagelayout` packages must not depend on the facade.
 
 Sections 1–4 describe the shared values and examples; sections 5–10 align the
 extension contracts, ownership boundaries and three proposed implementation
 stages. The first two stages keep new composites indivisible; stage 3 adds
-declared vertical and table fragmentation. Exact Go signatures and capability
-binding remain provisional. All three stages are unstarted.
+declared vertical and table fragmentation. BOX-EXT-00 contract work is complete;
+runtime implementation in all three stages remains unstarted. Hook and capability
+binding signatures remain provisional.
+
+[Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) breaks these stages into
+BOX-EXT-00–08 with concrete tasks and acceptance criteria. The first release ends
+at BOX-EXT-06; BOX-EXT-07–08 add optional fragmentation.
 
 This develops the composition boundary anticipated by
 [pagelayout's extension discussion](../../pagelayout/doc/EXTENSION_API.md#proposed-package-structure).
@@ -30,9 +40,11 @@ tables, title blocks, parallel text, diagrams and annotations can then use
 application-specific calculations without expressing their internal layout as
 CSS box generation and placement rules.
 
-The public model centers on two values: **Material**, which is prepared content
-available for layout, and **Box**, which is a finished layout result. CSS layout
-produces boxes; manual composition accepts those boxes and produces more boxes
+The public model centers on two values: **Content**, which is prepared content
+available for layout, and **Box**, which is a finished layout result. Content keeps
+its existing abstraction and public name `Content`; the facade exposes core's canonical
+`layout.Box` through a type alias, with no producer-specific result wrapper.
+CSS layout produces boxes; manual composition accepts those boxes and produces more boxes
 of the same type. Either kind of result can participate in further assembly or
 be placed as a finished child by core layout.
 
@@ -55,50 +67,57 @@ a later extension without changing the initial indivisible assembly profile.
 ### Topics for discussion
 
 - **Generated content:** placeholders and supplied text share the preparation
-  path below and produce Material. Generation context stays above typography;
+  path below and produce Content. Generation context stays above typography;
   section 7 distinguishes authorised repetition from consumption, with broader
   owning-event behavior left for later discussion.
 - **Vertical breaking (page breaking):** the direction below uses nesting as
   keep-together intent and lets an extension construct semantic fragments with
-  exact remainders, both in flow material and when filling a region directly.
+  exact remainders, both in flow content and when filling a region directly.
   Break penalties, discardable glue and spacer disposal remain undecided.
 
-## 2. Shared Material and Box model
+## 2. Shared Content and Box model
 
-### Material: prepared content available for layout
+### Content: prepared content available for layout
 
-Material can contain multiple paragraphs and nested structures. For HTML/CSS
+Content can contain multiple paragraphs and nested structures. For HTML/CSS
 input, source interpretation, box generation and the required preparation have
 already taken place. Final width-dependent line breaks, dimensions and placements
-have not necessarily been chosen. Clients need not decompose the material into
+have not necessarily been chosen. Clients need not decompose the content into
 paragraphs to lay it out.
 
-The liquid analogy is useful: the same material can be offered containers of
+The liquid analogy is useful: the same content can be offered containers of
 different widths without reconstructing it from HTML. It retains its source
 styles and constraints, however. A fixed-width child or an unbreakable item can
-exceed the available space. Flowable material is not a promise that every offered
+exceed the available space. Flowable content is not a promise that every offered
 container will fit it.
 
-A material value can describe either the whole available content or an exact
-remainder after filling. Trying a layout does not mutate an earlier material
+A Content value can describe either the whole available content or an exact
+remainder after filling. Trying a layout does not mutate an earlier Content
 value. The remainder preserves the information needed to continue; it cannot be
 reconstructed merely from a text offset or a rectangle.
 
-This is the concept already approached by
-[`pagelayout/extension.Content`](../../pagelayout/extension/content.go).
+Keep the public name `Content`, currently defined as
+[`pagelayout/extension.Content`](../../pagelayout/extension/content.go). It already
+represents an immutable handle to prepared content, including whole scopes, exact
+remainders and exhausted values. This design extends that abstraction for
+supplied text and composition; it does not introduce another prepared-input type.
+`Content` is prepared input available for layout; `Box` is a finished result.
+
 Current flow registers contain `content.Box` source handles, while preparation
-is associated separately through `PreparedSnapshot`. The intended public material
-value brings the relevant source scope, preparation and remainder together.
-`Material` is the term used here; whether the Go facade keeps the existing name
-`Content` is a naming decision, not a second kind of content.
+is associated separately through `content.PreparedSnapshot`. That snapshot is
+preparation state behind the Content handle, not a competing public Content type.
+The flow integration below carries the relevant scope, preparation and exact
+remainder together through engine-owned contracts. Native flow payloads do not
+require the facade's Content or Selection types; facade adapters preserve their
+association with the public values.
 
-### Generated text and prepared Material
+### Generated text and prepared Content
 
-Newly generated text enters the common model as prepared Material, available for
+Newly generated text enters the common model as prepared Content, available for
 measurement, layout and filling. Generation chooses the content; preparation
-turns concrete styled text into reusable paragraph material. An unresolved
+turns concrete styled text into reusable paragraph content. An unresolved
 placeholder remains a front-end recipe until its value is known. It is not a
-prepared Material value whose text can change during layout.
+prepared Content value whose text can change during layout.
 
 There are two front ends to one preparation path:
 
@@ -115,8 +134,8 @@ concrete text + resolved styles + whitespace policy
     -> itemization and font selection
     -> bidi analysis and paragraph preparation
     -> prepared paragraph + retained paint/provenance
-    -> Material
-    -> layout(material, width) -> Box
+    -> Content
+    -> layout(content, width) -> Box
 ```
 
 The HTML/CSS front end captures styles during ordinary document processing;
@@ -133,12 +152,12 @@ when to prepare it; library services can perform the pipeline consistently.
 | Application or document-level extension | Choose text and bind placeholders using explicit document/page context; formatting and generation policy live here |
 | Document adapter (`pagelayout/content`, with `w3c-dom` for HTML/CSS interpretation) | Capture placeholder styling and provenance, perform text preprocessing and supply neutral text/style inputs |
 | `typography/glyphing` and `glyphing/paragraph` | Itemize styled text, select among configured fonts, and prepare reusable paragraphs with injected services |
-| `khipu` | Compile and retain paragraph material through its shaping/preparation machinery; no placeholder, page-number or scripting semantics |
-| Preparation adapter (`pagelayout/preparation/typography`) and content/extension facade | Map neutral inputs to typography and present prepared paragraphs as shared Material with paint, origin, consumption and resource-lifetime associations |
+| `khipu` | Compile and retain paragraph content through its shaping/preparation machinery; no placeholder, page-number or scripting semantics |
+| Preparation adapter (`pagelayout/preparation/typography`) and content/extension facade | Map neutral inputs to typography and present prepared paragraphs as shared Content with paint, origin, consumption and resource-lifetime associations |
 | `css-box-layout` | Use neutral layout/fitting services and geometry; no dependency on concrete typography, DOM or generator implementations |
 
 Typography is the home of the text-preparation service. The generation hook and
-page context belong above it. The facade may expose a small text-to-Material
+page context belong above it. The facade may expose a small text-to-Content
 operation without requiring each application to implement the preparation steps.
 Concrete typography binding stays in the preparation adapter; content and core
 use neutral service contracts. Section 5 sketches the extension contracts;
@@ -153,9 +172,9 @@ bidi and prepares reusable content without a target width. It delegates to
 normalize whitespace, itemize again or parse CSS; front ends must provide
 consistent processed text and whitespace facts before that boundary.
 
-The missing work is a convenient front end and Material integration, including
+The missing work is a convenient front end and Content integration, including
 paint, generated origins and lifetime handling. Today's `paragraph.Prepared` is
-a paragraph-level handle, not the general Material facade. Current
+a paragraph-level handle, not the general Content facade. Current
 `pagelayout/extension.Content` construction still requires a prepared document
 subtree. Supplied text should gain an explicit generated origin rather than a
 fabricated DOM identity; placeholder output should retain its template origin
@@ -167,16 +186,16 @@ A footer template such as `Page {pageNumber}` can capture its style once. For a
 candidate page, the extension binds the value and prepares the resulting text:
 
 ```text
-label    = "Page " + formatPageNumber(context.pageNumber)
-material = textService.prepare(label, footerStyle)
-box      = layout(material, width=footerWidth)
+label   = "Page " + formatPageNumber(context.pageNumber)
+content = textService.prepare(label, footerStyle)
+box     = layout(content, width=footerWidth)
 ```
 
 `textService` denotes the proposed content/extension facade backed by typography;
 the names are illustrative. `footerStyle` includes the explicit text and layout
 settings. Binding must happen before measurement of the affected candidate.
-Generated Material is stable for that candidate, and retries must not mutate
-earlier material or accepted output. Preparation can be reused when the text,
+Generated Content is stable for that candidate, and retries must not mutate
+earlier content or accepted output. Preparation can be reused when the text,
 styles and preparation context are unchanged; different receiving widths reuse
 the same preparation through existing layout operations. Painting consumes the
 selected frozen result and does not generate or prepare text again.
@@ -196,7 +215,7 @@ frozen output cannot simply be rewritten to contain a wider replacement.
 #### Minimal initial generated-text profile
 
 - One plain-text paragraph per request, used as an independent label, footer or
-  other ordinary Material leaf; no generated HTML or nested document parsing.
+  other ordinary Content leaf; no generated HTML or nested document parsing.
 - One explicit resolved style with paragraph direction, language, whitespace and
   line-height policy, within the existing supported text profile. Font selection
   uses already configured resources and injected services, without implicit font
@@ -204,15 +223,15 @@ frozen output cannot simply be rewritten to contain a wider replacement.
 - Both supplied strings and bound placeholders use the same preparation path.
   Placeholder syntax is a front-end choice; all values must be known for the
   candidate before preparation and measurement.
-- The result is reusable prepared Material, with owned or stably retained text,
+- The result is reusable prepared Content, with owned or stably retained text,
   styles, paint and origin associations. Existing resource-lifetime and serialized
   service-use contracts continue to apply.
-- Preparation failure publishes no material; rejected layout trials consume
+- Preparation failure publishes no content; rejected layout trials consume
   nothing and leave earlier prepared values and selected boxes unchanged.
 
 Mixed-style generated text, placeholders embedded in existing paragraphs, total
 page counts, forward references and arbitrary markup generation remain later
-extensions. Repeating an existing table header normally reuses prepared material
+extensions. Repeating an existing table header normally reuses prepared content
 or a finished Box and does not require new text preparation. Its presentation
 occurrences follow section 7; broader owning-event behavior remains deferred.
 The text factory does not by itself authorise arbitrary source duplication.
@@ -226,11 +245,11 @@ may represent a complete layout or the portion selected by a finite fill;
 
 | Producer | Result exposed to the client |
 | --- | --- |
-| CSS layout of prepared material | A Box containing the resulting laid-out structure |
+| CSS layout of prepared content | A Box containing the resulting laid-out structure |
 | Horizontal or vertical assembly | A Box containing positioned child boxes |
 | Arbitrary calculated placement | A Box containing explicitly positioned child boxes |
 | Empty-box construction | A Box reserving fixed dimensions without painted content |
-| Finite filling | A Box for the selected material, together with remaining Material |
+| Finite filling | A Box for the selected content, together with remaining Content |
 
 All these boxes support the same inspection and composition operations.
 CSS-produced children retain their geometry and source associations. A generated
@@ -248,7 +267,7 @@ are related stages of the same content, but they serve different operations.
 | --- | --- |
 | [`layout.LayoutNode`](../layout/box.go) | Structural input to the supported CSS algorithms; geometry is held separately |
 | [`pagelayout/content.Box`](../../pagelayout/content/document.go) | An unsized source handle, qualified by snapshot/tree/ID; no used geometry or continuation |
-| [`layout.LayoutResult`](../layout/layout.go) and content results | Existing native results whose geometry and retained material must be presented through the common Box model |
+| [`layout.LayoutResult`](../layout/layout.go) and content results | Existing native results whose geometry and retained content must be presented through the common Box model |
 
 The proposed finished Box is not simply another name for an unsized CSS node.
 Existing Go identifiers should not force an unfamiliar public term: source
@@ -265,8 +284,8 @@ existing native outputs; that result view does not exist yet.
 The central operations are conceptually:
 
 ```text
-layout(material, width)         → Box
-fill(material, width, height)   → selected Box + remaining Material
+layout(content, width)          → Box
+fill(content, width, height)    → selected Box + remaining Content
 
 emptyBox(width, height)         → Box
 hbox(boxes...)                  → Box
@@ -274,10 +293,14 @@ vbox(boxes...)                  → Box
 compose(positioned boxes, ...)  → Box
 ```
 
-These sketches omit errors and progress reporting. Complete layout may retain
+These sketches omit errors and progress reporting. The Go facade retains the
+existing Selection result from Layout/Fill; its target Box accessor projects the
+finished result while Rest preserves exact Content. See the
+[frozen signatures](Pass-Signatures.md#extension-contract-signatures).
+Complete layout may retain
 finite overflow. A finite fill can report no fit, leaving the input unchanged
-and producing no selected box. Exhausted material and an invalid value remain
-distinct, and empty material can still have structural obligations.
+and producing no selected box. Exhausted content and an invalid value remain
+distinct, and empty content can still have structural obligations.
 
 ### Ordinary spacer boxes and fixed packing defaults
 
@@ -314,24 +337,24 @@ Spacers contribute through exactly the same packing rules as every other Box.
 Retained descendant overflow remains visible independently of these allocation
 dimensions.
 
-### Lay out general material, then assemble boxes
+### Lay out general content, then assemble boxes
 
 ```text
-title = layout(titleMaterial, width=312)
-left  = layout(leftMaterial,  width=120)
-right = layout(rightMaterial, width=180)
+title = layout(titleContent, width=312)
+left  = layout(leftContent,  width=120)
+right = layout(rightContent, width=180)
 
 row    = hbox(left, hspace(12), right)
 result = vbox(title, vspace(8), row)
 ```
 
-`titleMaterial`, `leftMaterial` and `rightMaterial` are general prepared values.
+`titleContent`, `leftContent` and `rightContent` are general prepared values.
 Each can contain several paragraphs or nested boxes. `layout` delegates their
 existing internal behavior to the appropriate services; it does not redo source
 box generation. `hbox` and `vbox` assemble the finished results. Spacer boxes do
 not invoke CSS margin collapsing, and assembly does not reflow the children.
 
-For CSS-derived material, the offered width remains containing space: authored
+For CSS-derived content, the offered width remains containing space: authored
 source widths still apply. An extracted paragraph uses it as a line measure.
 This preserves the existing layout contract rather than implicitly ignoring CSS.
 
@@ -406,15 +429,15 @@ The mechanism for associating a panel with source content is left for the later
 hook discussion; this example specifies the intended placement behavior.
 
 Placing a finished Box again and reflowing its contents are different operations.
-To obtain a new layout at another width, use the original Material, or an
+To obtain a new layout at another width, use the original Content, or an
 explicitly retained construction recipe if such an operation is introduced.
 The shared Box type does not cause already determined line breaks to change.
 
 ### Vertical breaking with semantic continuations
 
 The same fragmentation contract should apply when a generated Box is inserted
-into flow Material, including a flow register, and when it is filled into a page
-region explicitly. The register stores remaining material; it does not determine
+into flow Content, including a flow register, and when it is filled into a page
+region explicitly. The register stores remaining content; it does not determine
 legal cuts. An extension supplies the content-specific splitting knowledge, core
 checks the proposed fit and consumption, and page layout selects and commits a
 candidate. Explicit filling can select a candidate without constructing a page.
@@ -440,8 +463,8 @@ consumption. This sketch omits status, errors and internal continuation metadata
 it does not define the hook registration API. Complete consumption has no
 remainder. No fit has no placed prefix and leaves the input unchanged. Failure or
 interrupted enumeration is distinct from exhaustive no-fit. The
-`fill(Material, ...)` operation in this model still returns remaining Material;
-the remainder Box and its continuation become the remaining entry in that material.
+`fill(Content, ...)` operation in this model still returns remaining Content;
+the remainder Box and its continuation become the remaining entry in that content.
 
 #### Example: a table with repeated headers
 
@@ -492,7 +515,7 @@ and row geometry. Independently laying out each fragment as a new table could
 change column alignment and line breaks. Splitting translates and repackages
 fixed geometry. A differently sized later region requires either fitting that
 same geometry or explicitly requesting width-dependent layout from retained
-Material; splitting alone never silently reflows it.
+Content; splitting alone never silently reflows it.
 
 The repeated header shares immutable content but has a distinct presentation
 occurrence. It must not consume the source header again or automatically repeat
@@ -509,9 +532,11 @@ separate, deferred decisions.
 ## 4. Proposed composition API and retained results
 
 Keep native geometry operations near the existing `layout` machinery. At the
-user-facing boundary, Material layout and composition must expose the same Box
-value. The following illustrates the geometry part of that model; it is not a
-complete compilable API or a decision about every Go wrapper:
+user-facing boundary, Content layout and composition must expose the same Box
+value. BOX-EXT-00 freezes the following geometry model in `layout`, with namespace
+exports in `extension`; the full target inspection/error signatures are in
+[Pass-Signatures.md](Pass-Signatures.md#extension-contract-signatures). These
+constructors remain unimplemented:
 
 ```go
 type Box struct { /* opaque immutable layout and retained-content associations */ }
@@ -544,7 +569,10 @@ func VBox(boxes ...Box) (Box, error)
 Box. Its own allocation is `(0, 0, Width, Height)`. Plain composite wrappers have
 no implicit CSS padding, borders or margins; clients express insets as placements.
 CSS-produced children keep their existing content/border geometry and root
-spacing advances. Packing must not apply their source margins a second time.
+spacing advances. Native adaptation uses the published FitFragment extent as Box
+allocation and retains signed bounds separately, without shifting negative origins.
+Packing must not apply source margins a second time or collapse them between
+manual children; see the [root-spacing fixtures](../layout/testdata/extension/README.md).
 
 `EmptyBox` is a checked childless composition. `HSpace` and `VSpace` construct
 such boxes with the other dimension set to zero; they return the same Box type.
@@ -560,7 +588,8 @@ Arbitrary placements also permit overlap.
 Optional baseline metrics remain available for native results and explicit
 composition. Initial `HBox`/`VBox` neither align baselines nor synthesize a parent
 baseline; retained child metrics are unchanged. A baseline explicitly supplied
-to `Compose` must be finite and inside the allocation. It is not inferred from
+to `Compose` must be finite and inside the allocation, including endpoints. An
+absent baseline's Y is ignored and canonicalized to zero. It is not inferred from
 height.
 
 Box inspection should return copied metrics and placements:
@@ -582,8 +611,8 @@ child order; rendering must not sort children by X/Y position.
 A client should be able to write:
 
 ```text
-a = layout(materialA, width=120)
-b = layout(materialB, width=180)
+a = layout(contentA, width=120)
+b = layout(contentB, width=180)
 c = hbox(a, hspace(12), b)
 ```
 
@@ -593,13 +622,13 @@ operations. That adaptation must preserve geometry, root offsets, spacing
 advances, source links and retained contents. It does not create another public
 category of box based on where the result originated.
 
-A public Box represents its complete retained material, not just rectangles.
+A public Box represents its complete retained content, not just rectangles.
 The native core remains concerned with geometry and neutral associations; the
 content/typography adapters retain the corresponding paragraph, image and paint
 payloads. Their implementation must keep those associations usable for the box's
 lifetime without exposing bookkeeping tables or live preparation sessions to the
 client. Core does not gain dependencies on DOM, glyph or painting types.
-Custom border/rule geometry is retained with the drawing material so rendering
+Custom border/rule geometry is retained with the drawing content so rendering
 does not repeat the client's table calculations.
 
 ### Identity bookkeeping stays internal
@@ -613,7 +642,7 @@ The client only needs the Box values `a` and `b`. The implementation preserves
 source qualification and assigns identities to their placements automatically;
 there is no namespace that the client must create or manage. Reusing the same
 Box in alternative assemblies leaves it unchanged. Deliberately placing the
-same source material more than once also requires occurrence and owning-event
+same source content more than once also requires occurrence and owning-event
 semantics. The repeated-header example above requires an explicit distinction
 between authorised presentation repetition and logical consumption. The
 generated-text preparation path is defined above; general repetition and
@@ -621,16 +650,20 @@ owning-event extensions beyond the section-7 contract remain open.
 
 ## 5. Proposed extension hooks
 
-The extension contracts use the same Material and Box values as direct calls.
+The extension contracts use the same Content and Box values as direct calls.
 A selected portion is still a Box; there is no separate public Fragment type or
 client-facing import operation. The sketches below describe the content/extension
 facade. Core implements neutral geometry and fitting contracts beneath it; it
 must not import the facade's concrete content or typography types.
+The same rule applies to production `pagelayout` packages. Engine-facing hook
+interfaces belong to the owning engine, using core/native request and result
+types. Facade adapters implement those interfaces and the application wires them
+into execution. The facade sketches below do not become engine import dependencies.
 
 | Operation | Input | Result |
 | --- | --- | --- |
-| Generate prepared content | Explicit document/page context and preparation services | Material |
-| Compose at a width | Prepared child Materials and scoped layout services | Box |
+| Generate prepared content | Explicit document/page context and preparation services | Content |
+| Compose at a width | Prepared child Content values and scoped layout services | Box |
 | Fragment a completed box | Box, usable region dimensions and its declared breaking capability | Alternatives associating a placed Box with an exact remainder Box |
 
 The host binds capabilities through explicit per-run configuration and immutable
@@ -642,25 +675,25 @@ or painting accepted output does not invoke an extension.
 
 ### Generated content: context above preparation
 
-The document-level generator binds known values before affected material is
+The document-level generator binds known values before affected content is
 measured. It may use the proposed text-preparation facade:
 
 ```text
-produce(context, textService) -> Material
-textService.prepare(concreteText, resolvedStyle) -> Material
+produce(context, textService) -> Content
+textService.prepare(concreteText, resolvedStyle) -> Content
 ```
 
 The context is a stable snapshot for the candidate, not mutable global page
 state. HTML/CSS placeholders use captured styling; supplied strings use explicit
 styling. Both call the same paragraph preparation path from section 2. A generator
-may also reuse existing Material. Repeated presentation of an existing Box is a
+may also reuse existing Content. Repeated presentation of an existing Box is a
 separate operation and need not prepare text again.
 
 Page-number interpretation and placeholder binding remain above typography and
 core. Front ends preprocess text; the preparation adapter binds configured font
-services and maps neutral inputs to typography. Generated material receives
+services and maps neutral inputs to typography. Generated content receives
 explicit origin and lifetime associations. Generation failure publishes no
-Material; retries cannot change material belonging to earlier candidates. Total
+Content; retries cannot change content belonging to earlier candidates. Total
 page counts and forward references are outside the initial profile.
 
 ### Width-dependent composition
@@ -677,35 +710,35 @@ type IntrinsicFormatter interface {
     Intrinsic(MeasureRequest) (IntrinsicWidths, error)
 }
 
-type MaterialMeasurements interface {
-    Intrinsic(Material) (IntrinsicWidths, error)
+type ContentMeasurements interface {
+    Intrinsic(Content) (IntrinsicWidths, error)
 }
 
-type MaterialLayouts interface {
-    MaterialMeasurements
-    Layout(Material, LayoutRequest) (Box, error)
+type ContentLayouts interface {
+    ContentMeasurements
+    Layout(Content, LayoutRequest) (Box, error)
 }
 
 type ComposeRequest struct {
-    Items        []Material // ordered, prepared logical children
+    Items        []Content // ordered, prepared logical children
     ContentWidth float32    // definite content allocation in CSS pixels
-    Materials    MaterialLayouts
+    Services     ContentLayouts
 }
 
 type MeasureRequest struct {
-    Items     []Material
-    Materials MaterialMeasurements
+    Items     []Content
+    Services  ContentMeasurements
 }
 ```
 
 Request-bound context, cancellation, work limits and source/unit information are
-omitted from this sketch. Material handles preserve their source qualification
+omitted from this sketch. Content handles preserve their source qualification
 and exact available scope; they do not expose mutable DOM or layout nodes. The
-scoped service checks that requested material belongs to the admitted items or
+scoped service checks that requested content belongs to the admitted items or
 explicitly admitted generated inputs. There is no second public ItemRef model.
 
 `LayoutRequest.Width` retains its existing meaning in this design: containing
-space for CSS-derived Material, line measure for an extracted or generated
+space for CSS-derived Content, line measure for an extracted or generated
 paragraph. Returning a Box never erases source width constraints or silently
 reflows an already finished child. `HBox`/`VBox` have their fixed top/left defaults;
 custom alignment uses calculated placements through `Compose`.
@@ -716,7 +749,7 @@ invented zero or unbounded size. A fixed Box has equal intrinsic allocation-widt
 endpoints, with descendant overflow retained separately. Measurements keep the
 existing finite min/max contract and publish no final layout.
 
-A successful complete formatter accounts for all required input material,
+A successful complete formatter accounts for all required input content,
 including empty children. Trials may lay out a child more than once, but only the
 selected occurrence contributes to consumption. Checked assembly carries these
 associations with the Box. Generated spacers add geometry without pretending to
@@ -753,7 +786,7 @@ pair. A convenience operation can choose greatest progress after enumeration.
 Use the existing Exhausted/Stopped/Failed distinction. Enumeration offers all
 admitted fitting prefixes, including shorter choices; returning one selected
 pair alone does not establish exhaustion. A complete choice consumes all available
-material and has no remainder. Exhaustive enumeration with no progressing choice
+content and has no remainder. Exhaustive enumeration with no progressing choice
 is no-fit and leaves the input unchanged. A false visitor stops immediately;
 errors, cancellation and work limits cannot be reported as exhaustive no-fit or
 publish a provisional best through a selecting facade.
@@ -783,7 +816,7 @@ Services expire with their invocation and cannot be retained or used concurrentl
 without an explicit contract. Output owns copied placements and stable content
 associations; continuations retain immutable data, not services or a history of
 trials. Accepted output is frozen for replay. Standalone assembly does not advance
-a flow register; only acceptance of its associated selection advances material.
+a flow register; only acceptance of its associated selection advances content.
 
 Repeated trials share execution limits and cancellation accounting. Reject
 recursive self-layout/dependency cycles and qualify all continuations to their
@@ -797,8 +830,8 @@ never silently substitutes ordinary CSS layout.
 
 | Input kind | Sizing and placement contract |
 | --- | --- |
-| CSS-derived Material | Width is containing space; authored dimensions, edges and internal CSS behavior still apply |
-| Extracted or generated paragraph Material | Width is its line measure; an extracted owner's outer box edges are excluded |
+| CSS-derived Content | Width is containing space; authored dimensions, edges and internal CSS behavior still apply |
+| Extracted or generated paragraph Content | Width is its line measure; an extracted owner's outer box edges are excluded |
 | Finished Box from any producer | Placement preserves its internal geometry; a new receiving width does not reflow it |
 | Manual assembly | Fixed child allocations, explicit spacer Boxes and calculated placements; no implicit CSS margins, table fixup or gap policy |
 | Responsive custom container | CSS resolves outer width/edges/margins; the formatter returns its interior as a Box |
@@ -819,13 +852,13 @@ edges already retained in its children.
 The source adapter preserves custom-container identity and logical child
 boundaries before normalization can split or regroup them. Use explicit typed
 admission and capability binding, not a disguised `BoxTable`, image or ordinary
-block. Source-less Material likewise needs a supported content entry, not a
+block. Source-less Content likewise needs a supported content entry, not a
 fabricated DOM node. Native tables remain tables; an optional fragmentation
 adapter exposes their logical rows and retained geometry through the common model.
 
 Static block embedding is the first CSS target. The custom interior forms a
 containment boundary, so internal margins cannot collapse into outer flow.
-For splitting, account for already placed material and applicable wrapper edges
+For splitting, account for already placed content and applicable wrapper edges
 when offering the usable budget and validating the final prefix. The extension
 owns its fragment-specific header/border arrangement; CSS wrapper edges are not
 applied again inside that arrangement. First/last fragment facts must remain
@@ -833,7 +866,7 @@ explicit for painting and continuation.
 
 Fixed table fragments retain the whole table's column widths and completed cell
 geometry. A narrower region can therefore yield no-fit. Reflow requires an
-explicit Material/recipe operation and cannot modify already accepted fragments.
+explicit Content/recipe operation and cannot modify already accepted fragments.
 Inline embedding, baseline fallback and positioned ancestry remain separate
 admission decisions.
 
@@ -843,10 +876,13 @@ admission decisions.
 
 Use CSS pixels and the current float32 representation at the core boundary.
 Accumulate in float64 where required, reuse directed publication and finite
-checks, and compare fit in the published domain. Conversion to typography or
-print units remains an adapter responsibility. No overflow tolerance is added.
+checks, and compare fit in the published domain. Packing advances each published cursor
+by a float64 addition followed by upward float32 publication; the final cursor
+is allocation. This prevents a positive child from rounding away at a boundary.
+Conversion to typography or print units remains an adapter responsibility. No
+overflow tolerance is added.
 
-Material scopes, Boxes and selected continuations remain logically immutable;
+Content scopes, Boxes and selected continuations remain logically immutable;
 inspection returns copied metrics and placements. A valid empty Box is distinct
 from an invalid value. Zero dimensions do not erase content or logical progress.
 `HBox` and `VBox` pack fixed allocations with top/left alignment, including
@@ -863,7 +899,7 @@ Child order, not coordinate sorting, determines traversal order.
 
 Keep these facts separate:
 
-- **Logical consumption:** selected source/generated material advances exactly
+- **Logical consumption:** selected source/generated content advances exactly
   once. A partial selection partitions the available scope into consumed content
   and an exact remainder, without omission or double consumption.
 - **Presentation occurrences:** each placement has its own internal identity and
@@ -888,7 +924,7 @@ consume unrelated HTML source or authorise repetition of existing content.
 
 ### Fitting and replay
 
-New composites are indivisible in stages 1–2; existing CSS Material fitting keeps
+New composites are indivisible in stages 1–2; existing CSS Content fitting keeps
 its current behavior. A Box without a fragmentation capability remains indivisible
 in stage 3. Oversized indivisible content consumes nothing. A zero-height child
 can advance a logical cursor, but painting a repeated header alone cannot advance
@@ -896,14 +932,14 @@ a table's remaining data rows.
 
 For shallow vertical breaking, retain the input identity and next child boundary;
 for tables, retain exact remaining rows/groups, column allocation and repeatable
-header associations. General Material continuation retains its existing opaque
+header associations. General Content continuation retains its existing opaque
 checkpoint. No remainder is reconstructed from coordinates, line counts or an
 unqualified source offset. Returning a remainder Box preserves its exact
 continuation association without exposing bookkeeping to the client.
 
 Freeze accepted geometry and content for replay. Painting or resuming past an
 accepted prefix must not regenerate text, rerun its formatter or reshape its
-accepted children. A compatible new request may lay out remaining Material at a
+accepted children. A compatible new request may lay out remaining Content at a
 new width; a fixed Box remainder preserves its internal layout. Alternatives and
 rejected trials leave input and earlier selections reusable.
 
@@ -921,17 +957,25 @@ parallel columns or table cells are outside the initial profile.
 
 ## 8. Module and package boundaries
 
+The facade's **module location is provisional**. Its current package is
+`pagelayout/extension`, distinct from the root `pagelayout` package. It can move
+to a separate module while retaining its dependency on public `pagelayout/content`
+and core APIs. Relocation alone does not remove that content-engine dependency;
+making the facade independent of the pagelayout module would require a separate
+backend-boundary or module-extraction decision.
+
 | Owner | Responsibility |
 | --- | --- |
 | `css-box-layout/layout` | Neutral Box geometry and content associations, checked composition, fixed packing, qualified fit/continuation facts, optional native fragmentation protocol and structural replay |
 | `css-box-layout/registers` | Persistent generic storage; no generation, preparation, break selection or page policy |
 | `w3c-dom` | HTML/CSS syntax, cascade and checked source values used by the document adapter; no manual packing or page-context evaluation |
-| `pagelayout/content` | Material scopes and exact remainders, source/generated origins, coverage/events, retained payload associations and native-result adaptation behind the common Box view |
-| `pagelayout/extension` | Convenient Material/Box and text-preparation facade, scoped services and capability binding through neutral contracts; eventual script binding |
-| `pagelayout/preparation/typography` | Map neutral text/style inputs to concrete typography, retain paragraph/paint data, convert units and join prepared output to Material/Box ownership |
+| `pagelayout/content` | Content scopes and exact remainders, source/generated origins, coverage/events, retained payload associations and native-result adaptation behind the common Box view |
+| Extension facade (currently `pagelayout/extension`; module location provisional) | Convenient Content/Box and text-preparation facade, scoped services and capability adapters over public engine contracts; eventual script binding |
+| `pagelayout/preparation/typography` | Map neutral text/style inputs to concrete typography, retain paragraph/paint data, convert units and join prepared output to Content/Box ownership |
 | `typography/glyphing` and `glyphing/paragraph` | Font/style itemization, reusable paragraph preparation, measurement, layout and retained paragraph geometry using configured services |
-| `khipu` | Paragraph material, shaping/preparation and breaking machinery; no DOM, placeholder, page-number or generator policy |
-| Root `pagelayout` and application host | Explicit generation context, receiver/page choices, acceptance, activation, scoring and progression of document state |
+| `khipu` | Paragraph content, shaping/preparation and breaking machinery; no DOM, placeholder, page-number or generator policy |
+| Root `pagelayout` | Engine-owned page/hook contracts, receiver/page choices, acceptance, activation, scoring and progression of document state |
+| Application host | Supply explicit generation context and wire facade adapters, engine services and resource lifetimes |
 | Client extension | Choose generated text, column widths, spacer Boxes, nesting, placements, legal row groups and repeated-header/fragment decoration |
 | Painting and `docrender` adapters | Traverse accepted presentation occurrences and emit completed drawing without generation or layout work |
 
@@ -940,6 +984,24 @@ neutral core data. Core must not import `pagelayout` content types, typography,
 a script runtime or `docrender`. Concrete typography dependencies stay in the
 preparation adapter; content/extension consume injected neutral services. The
 application wires implementations, configured font resources and their lifetimes.
+
+Preserve this production dependency direction, independently of module placement:
+
+```text
+extension facade -> pagelayout/content -> css-box-layout/layout
+extension facade --------------------> css-box-layout/layout
+root pagelayout -> pagelayout/content
+```
+
+**Pagelayout must not depend on the facade.** Its root, content, preparation,
+template and painting packages must not import the facade or expose facade-owned
+Content/Selection types in engine contracts. The current facade package is an
+outward-facing client of those engines even while it shares their module.
+Applications may depend on both and install adapters through engine-owned hooks.
+Core likewise never imports the facade. Relocation must preserve this direction
+without an `internal`-package access dependency or a reverse facade requirement in
+pagelayout's `go.mod`. Integration tests that import the facade move to the
+facade/consumer test layer if needed to keep that module dependency one-way.
 
 Keep the initial native geometry/fitting contracts near `layout`. Extract a
 lower-level shared package only when dependency requirements justify it, without
@@ -955,14 +1017,17 @@ validate the declared results and continuation. Rendering remains downstream.
 
 ## 9. Three implementation stages
 
-All stages below are proposed and unstarted. Reuse the implemented preparation,
-layout and fitting paths; no parallel engine or compatibility-only import API is
-planned. Final signatures follow concrete examples and ownership proofs before
-an execution roadmap is frozen.
+BOX-EXT-00 contracts and fixture expectations are complete; runtime work in all
+three stages below remains unstarted. Reuse the implemented preparation, layout
+and fitting paths; no parallel engine or compatibility-only import API is planned.
+Construction and selection targets are frozen; later bridge/hook signatures follow
+concrete ownership proofs in their assigned packages. [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) assigns
+contract work to BOX-EXT-00 and tracks the three stages as BOX-EXT-01–04,
+BOX-EXT-05–06 and BOX-EXT-07–08 respectively.
 
 ### Stage 1 — Shared values, text preparation and fixed composition
 
-Introduce the Material/Box facade over existing native results and exact
+Introduce the Content/Box facade over existing native results and exact
 remainders. Implement checked `Compose`, ordinary `EmptyBox`/`HSpace`/`VSpace`, and
 variadic `HBox`/`VBox` with their fixed defaults. Add the minimal supplied-text
 preparation service through the typography adapter. New composites remain
@@ -971,9 +1036,9 @@ embedding follow in stage 2.
 
 Acceptance criteria:
 
-- CSS-derived Material and a generated single-paragraph Material both lay out to
+- CSS-derived Content and a generated single-paragraph Content both lay out to
   the same Box API, usable directly in nested assembly without client conversion.
-  Existing Material filling preserves its exact remainder and source constraints.
+  Existing Content filling preserves its exact remainder and source constraints.
 - Numeric examples verify summed/max dimensions, top/left alignment, nested child
   identity, explicit spacers and empty argument lists. Zero-height horizontal
   spacers retain width; no gap option, baseline inference or append is introduced.
@@ -981,10 +1046,10 @@ Acceptance criteria:
   bounds; nonfinite coordinates and negative dimensions fail atomically. Invalid
   values remain distinct from valid empty Boxes.
 - Colliding native IDs are qualified internally. Inspection and alternative
-  assemblies cannot mutate earlier values; no selection consumes material merely
+  assemblies cannot mutate earlier values; no selection consumes content merely
   because it was constructed.
 - Supplied text uses one explicit style and whitespace/line-height policy with
-  configured fonts. It produces reusable Material with a generated origin and
+  configured fonts. It produces reusable Content with a generated origin and
   retained paint; invalid input or preparation failure publishes no result.
 - A bounded adapter proof renders mixed text/image assemblies from retained
   resources after preparation closes, without reshaping or source reopening.
@@ -995,7 +1060,7 @@ Acceptance criteria:
 Bind document-level producers and width-dependent formatters through explicit
 execution configuration. Capture placeholder styling and bind known candidate
 values through the same text service as supplied strings. Implement scoped
-Material measurement/layout, optional intrinsic sizing, typed source admission,
+Content measurement/layout, optional intrinsic sizing, typed source admission,
 static block embedding and indivisible custom-box fitting with frozen replay.
 Start at definite width; admit auto-width only with a valid intrinsic provider.
 
@@ -1007,10 +1072,10 @@ Acceptance criteria:
 - Generation completes before affected measurement. No font discovery, HTML
   reparsing or paint-time substitution is hidden in the service. Unknown total
   page counts/forward references are rejected as outside this profile.
-- A formatter lays out unequal child Materials at two widths and returns ordinary
+- A formatter lays out unequal child Content values at two widths and returns ordinary
   Boxes; earlier geometry/content remain unchanged. Missing intrinsic capability
   fails explicitly when auto-width measurement is requested.
-- CSS-derived Material honors source widths and edges; generated/extracted
+- CSS-derived Content honors source widths and edges; generated/extracted
   paragraphs use their line measure. Fixed Boxes preserve interiors, and CSS
   wrapper edges apply exactly once around the returned content allocation.
 - Foreign/stale scopes, invalid coverage, recursive layout, service re-entry and
@@ -1069,17 +1134,22 @@ require penalty scoring, spacer disposal, append or a scripting interpreter.
 
 ## 10. Questions to settle before implementation
 
-- Exact Go ownership and package placement of the shared Material/Box facade over
-  neutral geometry, including resource lifetimes and copied inspection. Native
-  adaptation stays internal; no public Fragment or import step is planned.
+- Whether the extension facade stays in its current module or moves to another.
+  Its ownership and outward dependency direction are fixed; its module location
+  remains provisional and does not block neutral Box construction. Any relocation
+  updates imports and integration-test ownership without reverse engine dependencies.
+- Concrete native attachment/inspection bridge in BOX-EXT-03, within the frozen
+  core Box/cloneable payload and Content ownership contracts. Native adaptation
+  stays internal; no public producer-specific Fragment or import step is planned.
 - Typed source/capability descriptors and compatible execution binding, including
-  generated Material admission before normalization and retained remainder lookup
+  generated Content admission before normalization and retained remainder lookup
   without storing live callbacks in Boxes.
 - Checked construction of split alternatives: how declared logical coverage,
   progressing endpoints, exact remainders and authorised repetitions are bound
   to one input and verified without exposing client bookkeeping.
-- Generated-origin identity and the precise resolved-style/context snapshot for
-  text preparation, including safe reuse under existing serialized lifetimes.
+- Precise generated-origin inspection fields and resolved-style/context request
+  for text preparation. Private origin qualification and serialized lifetimes are
+  frozen; the concrete text facade follows in BOX-EXT-04.
   Placeholder syntax belongs to its front end; neither khipu nor core evaluates it.
 - Native-table exposure of logical rows, declared row groups and fixed column
   results, plus the division of fragment decoration and enclosing CSS edges.

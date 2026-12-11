@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "status": "contract expectations only; runtime BOX-EXT-01–08 unimplemented",
+  "packing": [
+    {"id":"hbox-spacer","axis":"h","children":[[20,10],[12,0],[30,15]],"size":[62,15],"origins":[[0,0],[20,0],[32,0]]},
+    {"id":"vbox-spacer","axis":"v","children":[[20,10],[0,8],[30,15]],"size":[30,33],"origins":[[0,0],[0,10],[0,18]]},
+    {"id":"hbox-empty","axis":"h","children":[],"size":[0,0],"origins":[]},
+    {"id":"vbox-empty","axis":"v","children":[],"size":[0,0],"origins":[]},
+    {"id":"hbox-zero-height","axis":"h","children":[[12,0],[8,0]],"size":[20,0],"origins":[[0,0],[12,0]]},
+    {"id":"vbox-zero-width","axis":"v","children":[[0,8],[0,12]],"size":[0,20],"origins":[[0,0],[0,8]]},
+    {"id":"fractional-sum","axis":"h","children":[[0.1,1],[0.2,1]],"size":[0.30000001192092896,1],"origins":[[0,0],[0.10000000149011612,0]]},
+    {"id":"small-positive-advances","axis":"h","children":[[1,1],[0.000000059604644775390625,1],[0.000000059604644775390625,1]],"size":[1.000000238418579,1],"origins":[[0,0],[1,0],[1.0000001192092896,0]]},
+    {"id":"native-vbox-spacing","axis":"v","children":[[30,26],[38,27]],"size":[38,53],"origins":[[0,0],[0,26]]},
+    {"id":"native-hbox-spacing","axis":"h","children":[[30,26],[12,0],[38,27]],"size":[80,27],"origins":[[0,0],[30,0],[42,0]]}
+  ],
+  "composition": [
+    {"id":"negative-child-overflow","size":[8,8],"children":[{"size":[20,10],"at":[-5,7],"tag":"a"}],"bounds":[-5,0,20,17],"leaves":[["a",-5,7]]},
+    {"id":"nested-translation","size":[26,32],"children":[{"size":[8,8],"at":[10,20],"children":[{"size":[20,10],"at":[-5,7],"tag":"a"}]}],"bounds":[0,0,26,37],"leaves":[["a",5,27]]},
+    {"id":"overlap-order","size":[10,10],"children":[{"size":[5,8],"at":[5,5],"tag":"first"},{"size":[20,10],"at":[0,0],"tag":"second"}],"bounds":[0,0,20,13],"leaves":[["first",5,5],["second",0,0]]}
+  ],
+  "native_envelopes": [
+    {"id":"native-a","frame":[3,5,20,10],"margins":[5,7,11,3],"extent":[30,26],"bounds":[0,0,30,26]},
+    {"id":"native-b","frame":[2,4,30,15],"margins":[4,6,8,2],"extent":[38,27],"bounds":[0,0,38,27]},
+    {"id":"negative-native-origin","frame":[-4,-3,20,10],"margins":[-3,2,1,-4],"extent":[18,8],"bounds":[-4,-3,22,11]}
+  ],
+  "baselines": [
+    {"id":"baseline-top","height":10,"present":true,"y":0,"valid":true,"published_y":0},
+    {"id":"baseline-bottom","height":10,"present":true,"y":10,"valid":true,"published_y":10},
+    {"id":"baseline-zero-height","height":0,"present":true,"y":0,"valid":true,"published_y":0},
+    {"id":"baseline-absent","height":10,"present":false,"y":"NaN","valid":true,"published_y":0},
+    {"id":"baseline-outside","height":10,"present":true,"y":11,"valid":false}
+  ],
+  "rejections": [
+    {"id":"negative-width","operation":"empty","input":{"size":[-1,0]},"cause":"ErrInvalidBox"},
+    {"id":"negative-height","operation":"empty","input":{"size":[0,-1]},"cause":"ErrInvalidBox"},
+    {"id":"nan-width","operation":"empty","input":{"size":["NaN",1]},"cause":"ErrInvalidBox"},
+    {"id":"infinite-height","operation":"empty","input":{"size":[1,"+Inf"]},"cause":"ErrInvalidBox"},
+    {"id":"negative-infinite-width","operation":"empty","input":{"size":["-Inf",1]},"cause":"ErrInvalidBox"},
+    {"id":"invalid-child","operation":"compose","input":{"child_valid":false},"cause":"ErrInvalidBox","child":0},
+    {"id":"nan-x","operation":"compose","input":{"at":["NaN",0]},"cause":"ErrInvalidBox","child":0},
+    {"id":"infinite-y","operation":"compose","input":{"at":[0,"+Inf"]},"cause":"ErrInvalidBox","child":0},
+    {"id":"negative-baseline","operation":"compose","input":{"height":10,"present":true,"y":-1},"cause":"ErrInvalidBox"},
+    {"id":"infinite-baseline","operation":"compose","input":{"height":10,"present":true,"y":"+Inf"},"cause":"ErrInvalidBox"},
+    {"id":"packer-overflow","operation":"hbox","input":{"width_bits":["7f7fffff","7f7fffff"]},"cause":"ErrInvalidBox"},
+    {"id":"outward-overflow","operation":"hbox","input":{"width_bits":["7f7fffff","72800000"]},"cause":"ErrInvalidBox"},
+    {"id":"translated-bound-overflow","operation":"compose","input":{"x_bits":"7f7fffff","width_bits":"7f7fffff"},"cause":"ErrInvalidBox"}
+  ],
+  "ownership": [
+    {"id":"copied-placement-input","action":"mutate input placement slice after Compose","expect":"previous Box metrics, order and children unchanged"},
+    {"id":"copied-inspection","action":"mutate Info and Children inspection copies","expect":"original and alternative assemblies unchanged"},
+    {"id":"cloned-native-payload","action":"overwrite backend scratch and close execution after attachment","expect":"retained output remains usable with borrowed resources alive; no execution service retained"},
+    {"id":"qualified-local-id","action":"combine independent native scopes each using local BoxID 7","expect":"distinct source qualification and placement paths; no client namespace"}
+  ],
+  "grouping": [
+    {"id":"flat-vbox","children":[{"height":20},{"height":30},{"height":40}],"size":[10,90],"immediate_heights":[20,30,40],"future_prefixes_at_55":[50,20]},
+    {"id":"nested-vbox","children":[{"children":[{"height":20},{"height":30}]},{"height":40}],"size":[10,90],"immediate_heights":[50,40],"future_prefixes_at_55":[50]}
+  ]
+}

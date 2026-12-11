@@ -8,6 +8,14 @@ This is a planning artifact, not the algorithm contract.
 `doc/CSS-Algo-Overview.md` is authoritative; frozen decisions are recorded in
 `doc/Exec-Roadmap.md`. Unchecked tasks below remain open.
 
+- [x] BOX-EXT-00: shared Content/Box ownership, target signatures, native root
+  allocation/spacing, copied inspection, input/lifetime matrices and independent
+  fixture expectations frozen across core and pagelayout (2026-12-11). The checker
+  passes 40 core and 22 adapter contract records; documentation checks pass.
+  No runtime API changed; BOX-EXT-01–08 remain unstarted. See
+  [stage evidence](Extension-Exec-Roadmap.md#ext-stage-00) and
+  [fixture scope](../layout/testdata/extension/README.md).
+
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker
   (2026-12-10). This stage added no runtime API. See the
