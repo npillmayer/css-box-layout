@@ -5,8 +5,9 @@ BOX-EXT-00–03 (2026-12-11) freeze the
 fixture expectations and implement immutable `layout.Box`, checked `Compose`,
 copied inspection, ordinary spacers, fixed `HBox`/`VBox` packing and neutral
 native retention/traversal. The pagelayout adapters expose shared Box results and
-retained painting. Supported CSS entry points are unchanged; BOX-EXT-04–08 remain
-unimplemented.
+retained painting. BOX-EXT-04 (2026-12-12) adds supplied-string preparation in
+pagelayout using existing neutral core APIs. Supported CSS entry points are
+unchanged; BOX-EXT-05–08 remain unimplemented.
 
 BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),

@@ -1,15 +1,15 @@
 # Extension API: staged implementation roadmap
 
-Status: BOX-EXT-00–03 complete, 2026-12-11: shared contracts, construction,
-packing, native adaptation and retained rendering. BOX-EXT-04–08 remain unstarted. This document turns
+Status: BOX-EXT-00–04 complete, 2026-12-12: shared contracts, construction,
+packing, native adaptation, supplied-text preparation and retained rendering.
+Design stage 1 is complete; BOX-EXT-05–08 remain unstarted. This document turns
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) into concrete
 work packages and records implementation evidence. The supported CSS profile is
 unchanged. `Content` follows the implemented `pagelayout/extension.Content` name;
 `Box` denotes the common finished result. BOX-EXT-00 freezes initial ownership,
 construction and selection targets. Native/text bridge and hook signatures are
 settled in their assigned later packages. Core now implements `layout.Box`,
-checked `Compose`, ordinary spacers and fixed `HBox`/`VBox` packing. Public native
-adaptation remains future work.
+checked `Compose`, ordinary spacers and fixed `HBox`/`VBox` packing. Native results and supplied paragraphs use the same Box API.
 The facade's module location remains provisional. `pagelayout/extension` below
 names its current home, not a required final location. Production pagelayout
 packages must not depend on the facade.
@@ -39,7 +39,7 @@ disable ordinary paragraph/block breaking.
 | [BOX-EXT-01](#ext-stage-01) (complete) | Neutral immutable Box construction | 00 | 1 |
 | [BOX-EXT-02](#ext-stage-02) (complete) | Ordinary spacers and fixed HBox/VBox packing | 01 | 1 |
 | [BOX-EXT-03](#ext-stage-03) (complete) | Native Content/Box adaptation and retained rendering | 02 | 1 |
-| [BOX-EXT-04](#ext-stage-04) | Supplied text through the shared preparation path | 03 | 1: standalone construction milestone |
+| [BOX-EXT-04](#ext-stage-04) (complete) | Supplied text through the shared preparation path | 03 | 1: standalone construction milestone |
 | [BOX-EXT-05](#ext-stage-05) | Scoped generation and complete formatters | 04 | 2 |
 | [BOX-EXT-06](#ext-stage-06) | Indivisible CSS/flow integration and release audit | 05 | 2: first-release milestone |
 | [BOX-EXT-07](#ext-stage-07) | Shallow vertical fragmentation and exact remainders | 06 | 3 |
@@ -366,8 +366,9 @@ size/resource/origin; HTML image admission, decoding and fetching are not added.
 Both modules pass tests, race tests, build and vet. The independent checker passes
 40 core and 22 adapter records. Production imports contain no engine-to-facade edge;
 core gains no pagelayout, typography, font or paint dependency. Facade location is
-still provisional. Supplied text, hooks, flow embedding and fragmentation remain
-BOX-EXT-04–08; the first-release gate remains BOX-EXT-06.
+still provisional. Supplied text is implemented in BOX-EXT-04 below; hooks, flow
+embedding and fragmentation remain BOX-EXT-05–08. The first-release gate remains
+BOX-EXT-06.
 
 <a id="ext-stage-04"></a>
 ## BOX-EXT-04 — Prepare supplied text as Content
@@ -377,18 +378,18 @@ preparation support in `typography` as needed. **Depends on:** BOX-EXT-03.
 
 **Tasks**
 
-- [ ] Define a neutral text-preparation request with concrete processed text,
+- [x] Define a neutral text-preparation request with concrete decoded UTF-8 text,
   resolved single style, language/direction, whitespace and line-height settings,
-  explicit generated origin and configured font resources.
-- [ ] Extend the existing itemization/paragraph-preparation path to accept this
+  explicit generated origin and explicitly injected font services.
+- [x] Extend the existing itemization/paragraph-preparation path to accept this
   input without a fabricated DOM node. Keep preprocessing ownership explicit;
   preserve the existing supported text/font profile and unit conversion rules.
-- [ ] Return reusable Content with retained paragraph, paint and lifetime
+- [x] Return reusable Content with retained paragraph, paint and lifetime
   associations through an injected facade service. Preparation adapters expose
   engine-owned results that the facade adapts; they do not import the facade.
   Do not add a compiler,
   HTML/CSS evaluator, font discovery or page-context policy.
-- [ ] Add failure/ownership tests and a rendered proof mixing a supplied label
+- [x] Add failure/ownership tests and a rendered proof mixing a supplied label
   with CSS-derived text/image Boxes. Use this same preparation service in 05.
 
 **Acceptance criteria**
@@ -405,6 +406,37 @@ preparation support in `typography` as needed. **Depends on:** BOX-EXT-03.
    resource lifetime and paints without preparation or shaping callbacks.
 5. Standalone clients can prepare text, lay out Content and assemble Boxes
    without registering an extension. **Design stage 1 is complete.**
+
+**Implemented (2026-12-12)**
+
+- Engine-owned `content.TextRequest` contains `Text string`, one resolved
+  `textstyle.Style` and `GeneratedOrigin{Name, Template}`. `content.PrepareText`
+  uses native paragraph structure, core `text.PrepareInline` and the existing
+  `Preparer` lifecycle; it constructs no DOM nodes or HTML source identities.
+  Generated byte ranges address the supplied string. `PreparedSnapshot.Document`
+  returns nil; group input, retained box facts and errors carry explicit origin.
+- `extension.NewTextService(preparer, fitter)` returns the same `LayoutService`.
+  `PrepareText(ctx, request)` returns paragraph Content usable by `Intrinsic`,
+  `Layout` and `Fill`. Its preparation sessions close in reverse creation order;
+  host-injected services and fonts remain borrowed. The existing document service
+  continues to borrow its host-owned preparation/session pair.
+- Initial text profile: one resolved style, LTR/RTL, normal/isolate bidi,
+  normal/pre whitespace, normal line height and none/manual hyphenation (manual
+  requires the existing explicit-marker backend). Shared whitespace processing
+  precedes itemization; pre tabs expand to four spaces. There is no HTML parser
+  preprocessing, markup evaluation, mixed-style input or placeholder binding.
+  BOX-EXT-05 will bind placeholders before calling this same path.
+- Neutral tests cover validation before backend work, origin/ranges, empty text,
+  rollback, retained ownership, cancellation, service qualification and closure.
+  Typography tests compare real-font supplied/source paragraphs at two widths,
+  including pre, RTL, blank lines, exact changed-width remainders and failure
+  causes. The [supplied-text SVG proof](../../pagelayout/extension/testdata/proof/README.md#supplied-text-proof)
+  combines CSS text, an image and a supplied label after service closure.
+
+The facade remains relocatable; production engine packages do not import it.
+No runtime changes were needed in core, typography, khipu or w3c-dom. Validation:
+pagelayout full tests/race/build/vet, core checks, the 62-record contract checker,
+document links and visual inspection of the retained SVG proof.
 
 <a id="ext-stage-05"></a>
 ## BOX-EXT-05 — Introduce scoped extension execution
@@ -639,7 +671,7 @@ are not runtime evidence until later packages execute them.
 - [x] BOX-EXT-01: neutral construction and ownership evidence recorded (2026-12-11).
 - [x] BOX-EXT-02: fixed packing numeric evidence recorded (2026-12-11).
 - [x] BOX-EXT-03: native adaptation and retained rendering proof recorded (2026-12-11).
-- [ ] BOX-EXT-04: generated-text preparation proof; design stage 1 complete.
+- [x] BOX-EXT-04: supplied-text preparation and retained proof; design stage 1 complete (2026-12-12).
 - [ ] BOX-EXT-05: scoped execution and placeholder/formatter evidence recorded.
 - [ ] BOX-EXT-06: direct/flow proof and first-release audit; design stage 2 complete.
 - [ ] BOX-EXT-07: shallow splitting and exact continuation evidence recorded.

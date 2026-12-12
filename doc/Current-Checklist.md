@@ -34,8 +34,15 @@ This is a planning artifact, not the algorithm contract.
   composition, qualified logical coverage, detached source/paint ownership and
   retained text/image painting (2026-12-11). Both modules pass full tests, race
   tests, build and vet; the closed-service SVG proof was visually inspected.
-  Engine imports remain facade-independent. BOX-EXT-04–08 remain unstarted. See
+  Engine imports remain facade-independent. See
   [stage evidence](Extension-Exec-Roadmap.md#ext-stage-03).
+
+- [x] BOX-EXT-04: string/resolved-style preparation into shared Content, explicit
+  generated origins, owned text-service lifecycle and retained mixed SVG proof
+  (2026-12-12). Real-font parity, two-width reuse, exact remainders and failure
+  tests pass; full pagelayout tests/race/build/vet and core checks pass. Design
+  stage 1 is complete. BOX-EXT-05–08 remain unstarted. See
+  [stage evidence](Extension-Exec-Roadmap.md#ext-stage-04).
 
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker

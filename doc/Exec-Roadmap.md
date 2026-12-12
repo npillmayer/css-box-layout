@@ -624,8 +624,8 @@ scoped generation/formatting with indivisible flow integration, and optional
 vertical/table fragmentation with repeated headers.
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) specifies tasks and acceptance
 criteria for BOX-EXT-00–08. The first-release gate is BOX-EXT-06; fragmentation
-follows in BOX-EXT-07–08. BOX-EXT-00–03 contracts, construction, packing and native
-adaptation are complete; BOX-EXT-04–08 remain unstarted. The implemented CSS
+follows in BOX-EXT-07–08. BOX-EXT-00–04 contracts, construction, packing, native
+adaptation and supplied-text preparation are complete; BOX-EXT-05–08 remain unstarted. The implemented CSS
 profile is unchanged. Record frozen implementation decisions here as packages land.
 
 Naming decision (2026-12-11): keep `Content`, following the implemented
@@ -637,7 +637,7 @@ do not introduce a parallel `Material` type or an alias for the same concept.
 ### BOX-EXT-00 — frozen initial Content/Box contracts (2026-12-11)
 
 These contracts govern BOX-EXT-01–06; neutral Box construction and packing are
-implemented with native adaptation; supplied text and flow integration remain targets. The
+implemented with native adaptation and supplied-text preparation; flow integration remains a target. The
 [execution roadmap](Extension-Exec-Roadmap.md#ext-stage-00),
 [core signatures](Pass-Signatures.md#extension-contract-signatures),
 [numeric fixtures](../layout/testdata/extension/README.md) and
@@ -790,8 +790,8 @@ existing typography/khipu services. Input is concrete UTF-8 text, one resolved
 style, explicit language/direction, whitespace/line-height settings, generated
 origin and configured resources. Validation/preprocessing precedes itemization
 and paragraph preparation. No fake DOM, font discovery or page-number policy
-enters that backend. Exact text-request/service signatures belong to BOX-EXT-04;
-this stage freezes their ownership and input/result obligations, not a new text API.
+enters that backend. BOX-EXT-04 implements `content.TextRequest`,
+`content.PrepareText` and the facade text service; its frozen decisions follow below.
 
 The current pagelayout source profile is not broadened by these contracts. Native
 table/image admission and paint retention must be proved in their owning later
@@ -994,3 +994,28 @@ cloned or immutable borrowed payload. This does not broaden HTML admission.
 Neutral/typography `paint.WalkBox` reuse retained paragraph/atomic playback.
 See [stage evidence](Extension-Exec-Roadmap.md#ext-stage-03) for ownership tests,
 closed-service text/image proof, dependency audit and both modules' checks.
+
+### BOX-EXT-04 — supplied-text preparation delivered (2026-12-12)
+
+The API accepts a concrete Go string, one resolved `textstyle.Style` and a named
+`GeneratedOrigin` with an optional template identity token. The neutral content
+adapter owns UTF-8/style validation and shared normal/pre whitespace processing;
+the existing typography adapter owns itemization, configured-font selection and
+paragraph preparation. Native paragraph scaffolding carries no DOM nodes or HTML
+source IDs. Generated ranges refer to the supplied string; template association
+does not claim substituted bytes or authorize repetition.
+
+`extension.NewTextService` borrows a compatible Preparer/GroupFitter and returns
+`LayoutService`; `PrepareText` yields ordinary paragraph Content. The service
+owns these preparation sessions, releases them in reverse order, and preserves
+cleanup causes. Existing `NewLayoutService` keeps its borrowed-session contract.
+All shared execution remains serialized. Finished Boxes retain copied origin,
+paint, coverage and borrowed fonts, without preparation or resumption authority.
+
+The initial profile is single-style LTR/RTL, normal/isolate bidi, normal/pre
+whitespace, normal line height and none/manual hyphenation through configured
+services. Pre tabs expand to four spaces; no HTML parser preprocessing occurs.
+Cord/styled text is internal to preparation. Placeholder resolution, page context,
+mixed-style inputs and hooks remain later work. Core runtime and the dependency
+direction are unchanged; the facade's module location stays provisional.
+See [stage evidence](Extension-Exec-Roadmap.md#ext-stage-04).

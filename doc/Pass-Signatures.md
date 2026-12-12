@@ -118,7 +118,31 @@ local allocation rectangles keep wide parent-origin offsets until publication.
 `BoxSourceRef` qualifies local IDs without source back-references; `BoxOccurrence`
 qualifies copied placement paths by the containing root. Source coverage belongs
 to `content.ValidateBox`, not geometry. See [retained_box.go](../layout/retained_box.go).
-Generated-text request signatures follow in 04. Scoped hook and split signatures
+BOX-EXT-04 adds the neutral supplied-text boundary (no core text dependency):
+
+```go
+// package content
+type GeneratedOrigin struct {
+    Name string
+    Template layout.BoxSourceRef // optional identity, no source-byte claim
+}
+type TextRequest struct {
+    Text string
+    Style textstyle.Style
+    Origin GeneratedOrigin
+}
+func PrepareText(TextRequest, Preparer) (*PreparedSnapshot, *PreparationSession, error)
+
+// package extension; request/origin are aliases of content's types
+func NewTextService(content.Preparer, content.GroupFitter) (*LayoutService, error)
+func (s *LayoutService) PrepareText(context.Context, TextRequest) (Content, error)
+```
+
+The text service owns the sessions it creates; configured fonts and engines remain
+borrowed. `Close` releases them in reverse creation order. The document service
+still borrows its session. Generated preparations have no `Document`; their group
+input and retained output carry origin and generated-byte ranges. All measurement,
+layout, filling and Box signatures remain shared. Scoped hook and split signatures
 remain provisional until 05/07.
 Production pagelayout packages and core must not import the facade or use its
 Content/Selection types in engine interfaces. Engine-facing contracts use native

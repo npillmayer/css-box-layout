@@ -9,7 +9,8 @@ BOX-EXT-01–02 implement neutral `layout.Box` construction, copied inspection,
 ordinary spacers and fixed packing.
 [The signatures](Pass-Signatures.md#extension-contract-signatures) distinguish
 that implemented subset from later hooks. BOX-EXT-03 adds native adaptation,
-facade composition and retained text/image painting; supplied text follows in 04.
+facade composition and retained text/image painting; BOX-EXT-04 adds supplied-text
+preparation (2026-12-12).
 The facade's module location remains provisional. References to
 `pagelayout/extension` identify its current home; they do not require it to remain
 in that module. Production `pagelayout` packages must not depend on the facade.
@@ -17,8 +18,8 @@ in that module. Production `pagelayout` packages must not depend on the facade.
 Sections 1–4 describe the shared values and examples; sections 5–10 align the
 extension contracts, ownership boundaries and three proposed implementation
 stages. The first two stages keep new composites indivisible; stage 3 adds
-declared vertical and table fragmentation. BOX-EXT-00–03 are complete; stage 1
-still requires supplied-text preparation, while BOX-EXT-04–08 remain unstarted.
+declared vertical and table fragmentation. BOX-EXT-00–04 and design stage 1
+are complete; BOX-EXT-05–08 remain unstarted.
 Hook and capability binding signatures remain provisional.
 
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) breaks these stages into
@@ -173,13 +174,17 @@ bidi and prepares reusable content without a target width. It delegates to
 normalize whitespace, itemize again or parse CSS; front ends must provide
 consistent processed text and whitespace facts before that boundary.
 
-The missing work is a convenient front end and Content integration, including
-paint, generated origins and lifetime handling. Today's `paragraph.Prepared` is
-a paragraph-level handle, not the general Content facade. Current
-`pagelayout/extension.Content` construction still requires a prepared document
-subtree. Supplied text should gain an explicit generated origin rather than a
-fabricated DOM identity; placeholder output should retain its template origin
-without inventing source byte ranges for substituted text.
+BOX-EXT-04 implements this front end as `content.PrepareText(TextRequest, Preparer)`
+and `extension.NewTextService(...).PrepareText(ctx, request)`. The request accepts
+`Text string`, a resolved `textstyle.Style` and `GeneratedOrigin{Name, Template}`.
+The shared normal/pre whitespace processor runs before the existing typography
+pipeline; it owns internal Cord/styled representations. One style, normal line
+height and configured fonts define the initial profile. The facade service owns
+the preparation sessions it creates; it returns ordinary paragraph Content for
+measurement, layout and filling. Supplied text has no Document or HTML source
+identity. Its retained origin and byte ranges describe the supplied string;
+an optional template token associates the result without claiming HTML bytes.
+Placeholder binding and scoped hook execution remain BOX-EXT-05 work.
 
 #### Binding values before layout
 
@@ -192,7 +197,7 @@ content = textService.prepare(label, footerStyle)
 box     = layout(content, width=footerWidth)
 ```
 
-`textService` denotes the proposed content/extension facade backed by typography;
+`textService` denotes the content/extension facade backed by typography;
 the names are illustrative. `footerStyle` includes the explicit text and layout
 settings. Binding must happen before measurement of the affected candidate.
 Generated Content is stable for that candidate, and retries must not mutate
@@ -1022,9 +1027,8 @@ validate the declared results and continuation. Rendering remains downstream.
 
 ## 9. Three implementation stages
 
-BOX-EXT-00–03 contracts, construction, packing and native adaptation are complete.
-Stage 1 still requires supplied-text preparation; stages 2–3 remain
-unstarted. Reuse the implemented preparation, layout
+BOX-EXT-00–04 and stage 1 are complete, including supplied-text preparation.
+Stages 2–3 remain unstarted. Reuse the implemented preparation, layout
 and fitting paths; no parallel engine or compatibility-only import API is planned.
 Construction and selection targets are frozen; later bridge/hook signatures follow
 concrete ownership proofs in their assigned packages. [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) assigns
@@ -1152,7 +1156,8 @@ require penalty scoring, spacer disposal, append or a scripting interpreter.
   to one input and verified without exposing client bookkeeping.
 - Precise generated-origin inspection fields and resolved-style/context request
   for text preparation. Private origin qualification and serialized lifetimes are
-  frozen; the concrete text facade follows in BOX-EXT-04.
+  frozen; BOX-EXT-04 supplies the concrete text facade, while context binding
+  remains BOX-EXT-05 work.
   Placeholder syntax belongs to its front end; neither khipu nor core evaluates it.
 - Native-table exposure of logical rows, declared row groups and fixed column
   results, plus the division of fragment decoration and enclosing CSS edges.
