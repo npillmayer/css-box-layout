@@ -1,7 +1,7 @@
 # Extension API: staged implementation roadmap
 
-Status: BOX-EXT-00 contracts and BOX-EXT-01–02 neutral construction/packing
-complete, 2026-12-11. BOX-EXT-03–08 remain unstarted. This document turns
+Status: BOX-EXT-00–03 complete, 2026-12-11: shared contracts, construction,
+packing, native adaptation and retained rendering. BOX-EXT-04–08 remain unstarted. This document turns
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) into concrete
 work packages and records implementation evidence. The supported CSS profile is
 unchanged. `Content` follows the implemented `pagelayout/extension.Content` name;
@@ -38,7 +38,7 @@ disable ordinary paragraph/block breaking.
 | [BOX-EXT-00](#ext-stage-00) (complete) | Minimal contracts and independent acceptance fixtures | Existing design | 1 |
 | [BOX-EXT-01](#ext-stage-01) (complete) | Neutral immutable Box construction | 00 | 1 |
 | [BOX-EXT-02](#ext-stage-02) (complete) | Ordinary spacers and fixed HBox/VBox packing | 01 | 1 |
-| [BOX-EXT-03](#ext-stage-03) | Native Content/Box adaptation and retained rendering | 02 | 1 |
+| [BOX-EXT-03](#ext-stage-03) (complete) | Native Content/Box adaptation and retained rendering | 02 | 1 |
 | [BOX-EXT-04](#ext-stage-04) | Supplied text through the shared preparation path | 03 | 1: standalone construction milestone |
 | [BOX-EXT-05](#ext-stage-05) | Scoped generation and complete formatters | 04 | 2 |
 | [BOX-EXT-06](#ext-stage-06) | Indivisible CSS/flow integration and release audit | 05 | 2: first-release milestone |
@@ -293,22 +293,22 @@ adapters; core only for required neutral retention support.
 
 **Tasks**
 
-- [ ] Adapt existing prepared content scopes, child extraction, layout,
+- [x] Adapt existing prepared content scopes, child extraction, layout,
   intrinsic measurement and fill behind the common Content/Box facade. Preserve
   opaque exact remainders and the distinction between source handles and results.
-- [ ] Preserve facade relocatability through public engine APIs. Keep module
+- [x] Preserve facade relocatability through public engine APIs. Keep module
   placement provisional; any relocation updates imports and integration-test
   ownership without introducing a pagelayout-to-facade dependency.
-- [ ] Retain native geometry, paragraph/image payloads, paint facts, origins,
+- [x] Retain native geometry, paragraph/image payloads, paint facts, origins,
   owner-specific bounds, root offsets and spacing advances in composable Boxes.
   Keep adaptation internal; update current integrations directly.
-- [ ] Join payload ownership across independently prepared inputs with qualified
+- [x] Join payload ownership across independently prepared inputs with qualified
   identities. Preserve required coverage, including visually empty content;
   reject unsupported duplicate consumption instead of inferring repetition.
-- [ ] Extend retained-output traversal for nested manual/native assemblies.
+- [x] Extend retained-output traversal for nested manual/native assemblies.
   Reuse applicable native replay/retention machinery without importing CSS-flow
   margin collapse into manual `VBox` packing.
-- [ ] Add an adapter proof that extracts two child scopes, lays them out,
+- [x] Add an adapter proof that extracts two child scopes, lays them out,
   assembles them with a spacer and renders retained text/image content.
 
 **Acceptance criteria**
@@ -330,6 +330,44 @@ adapters; core only for required neutral retention support.
 7. Native adaptation uses public lower-level APIs. Production pagelayout and core
    packages import no facade package, and engine contracts expose no facade-owned
    types. This package can complete while the facade's module location stays open.
+
+**Completion evidence (2026-12-11)**
+
+`Selection.Box()` now returns the canonical `layout.Box`; the old facade accessor
+has been removed. `Content`, extraction, intrinsic measurement, exact remainders,
+no-fit and failure behavior keep their existing contracts. The facade aliases the
+core value and offers checked `Compose`, spacers and `HBox`/`VBox`.
+
+Core supplies checked `NewRetainedBox`/`Attachment`, source-scope tokens and
+`WalkBox` with root-qualified occurrence paths. Native adapters preserve the
+published extent, original local geometry and wide parent-origin sums, paragraph
+owner permissions and paint. `content.BoxFragment` inspects detached native facts;
+`SourceIdentity` joins them to original sources without retaining source trees.
+The Box holds no service, preparation or exact remainder. Typography detaches
+source handles while retaining frozen output and declared borrowed fonts.
+
+`content.ValidateBox` rejects overlapping paragraph coverage, repeated structural
+or marker obligations and zero-size sourced/generated content, including nested
+assemblies made through core. Disjoint exact remainders and independently loaded
+sources compose successfully. `CoverageError` preserves qualified source and path.
+Native spacing fixtures reproduce `80×27` horizontally and `38×53` vertically,
+with B's border at `(44,4)` / `(2,30)`; no second CSS margin operation occurs.
+
+Neutral and typography `paint.WalkBox` traverse native/manual assemblies with
+existing paragraph/atomic playback. The [retained SVG proof](../../pagelayout/extension/testdata/proof/README.md)
+extracts two child scopes, retains text and an inline atomic, and packs them with
+spacers and an explicitly supplied image. It renders after service/session closure;
+sealed provider counters prove no shaping, measurement or child fitting during
+assembly/painting. The SVG was rasterized and visually inspected. Tests also cover
+copied output, detached ownership, per-owner overflow, callback errors and preflight
+rejection before drawing. The image profile is `content.NewImageBox` with explicit
+size/resource/origin; HTML image admission, decoding and fetching are not added.
+
+Both modules pass tests, race tests, build and vet. The independent checker passes
+40 core and 22 adapter records. Production imports contain no engine-to-facade edge;
+core gains no pagelayout, typography, font or paint dependency. Facade location is
+still provisional. Supplied text, hooks, flow embedding and fragmentation remain
+BOX-EXT-04–08; the first-release gate remains BOX-EXT-06.
 
 <a id="ext-stage-04"></a>
 ## BOX-EXT-04 — Prepare supplied text as Content
@@ -600,7 +638,7 @@ are not runtime evidence until later packages execute them.
 - [x] BOX-EXT-00: contracts, 40 core/22 adapter fixture expectations and data-check evidence recorded (2026-12-11).
 - [x] BOX-EXT-01: neutral construction and ownership evidence recorded (2026-12-11).
 - [x] BOX-EXT-02: fixed packing numeric evidence recorded (2026-12-11).
-- [ ] BOX-EXT-03: native adaptation and retained rendering proof recorded.
+- [x] BOX-EXT-03: native adaptation and retained rendering proof recorded (2026-12-11).
 - [ ] BOX-EXT-04: generated-text preparation proof; design stage 1 complete.
 - [ ] BOX-EXT-05: scoped execution and placeholder/formatter evidence recorded.
 - [ ] BOX-EXT-06: direct/flow proof and first-release audit; design stage 2 complete.

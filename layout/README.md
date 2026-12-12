@@ -18,13 +18,14 @@ This package implements the core CSS box layout pipeline. It defines the layout 
 - Shared types for layout nodes, geometry, and inline extent requests/results.
 - Immutable finished `Box` values, checked manual `Compose`, ordinary spacers and
   fixed `HBox`/`VBox` packing, with copied inspection and signed descendant bounds.
-  See the [extension roadmap](../doc/Extension-Exec-Roadmap.md#ext-stage-02).
+  See the [extension roadmap](../doc/Extension-Exec-Roadmap.md#ext-stage-03).
 
 ## Files (overview)
 - `box.go`: core layout types (LayoutNode, BoxKind, geometry, edges).
 - `boxid.go`: deterministic BoxID generation.
 - `composition.go`: immutable finished Boxes, manual placements, bounds and errors.
 - `composition_retained.go`: private retained facts, cloned output and qualified identities.
+- `retained_box.go`: checked native attachments, copied inspection and ordered traversal.
 - `packing.go`: ordinary spacer constructors and fixed horizontal/vertical packing.
 - `build_style.go`: typed style validation, snapshots, and anonymous inheritance.
 - `build_error.go`: structured source/root locations and preserved error causes.
@@ -68,10 +69,14 @@ by child allocation, preserving overflow bounds separately. Empty variadic input
 returns a valid zero allocation. An invalid child identifies its argument index
 in `BoxError`; numeric failure returns no partial result.
 
-BOX-EXT-01–02 provide neutral construction and packing. Public native Content/Box
-adaptation follows in BOX-EXT-03. No CSS flow embedding, painting or fragmentation
-is enabled by manual construction itself. Private retention uses `FitPayload`
-snapshots; it introduces no facade or concrete typography dependency.
+`NewRetainedBox` attaches checked native allocation/paragraph facts and cloneable
+`FitPayload` to the same value. `Attachment` returns copied facts; `WalkBox` visits
+nested placements in declaration order with accumulated float64 origins and
+root-qualified occurrence paths. `BoxSourceScope` qualifies local IDs without
+retaining source trees. Content adapters own source coverage and paint/resource
+retention; see [pagelayout composition](../../pagelayout/extension/README.md).
+No CSS flow embedding or fragmentation is enabled by construction itself. Core
+introduces no facade, painting or concrete typography dependency.
 
 The runnable [table example](table_example_test.go) uses the public build,
 intrinsic, flow and fitting entry points with deterministic services. It shows

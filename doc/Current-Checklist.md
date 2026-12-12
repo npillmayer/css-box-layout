@@ -27,9 +27,15 @@ This is a planning artifact, not the algorithm contract.
   through checked composition (2026-12-11). Packing/grouping fixtures, atomic
   failures, fractional/subnormal publication on both axes, retained overflow,
   baselines, native offsets and input ownership pass. Full tests, race tests,
-  build and vet pass. BOX-EXT-03–08 remain unstarted; native adaptation, hooks
-  and fragmentation are not included. See
+  build and vet pass. See
   [stage evidence](Extension-Exec-Roadmap.md#ext-stage-02).
+
+- [x] BOX-EXT-03: public neutral retention/traversal, native `Selection.Box`, facade
+  composition, qualified logical coverage, detached source/paint ownership and
+  retained text/image painting (2026-12-11). Both modules pass full tests, race
+  tests, build and vet; the closed-service SVG proof was visually inspected.
+  Engine imports remain facade-independent. BOX-EXT-04–08 remain unstarted. See
+  [stage evidence](Extension-Exec-Roadmap.md#ext-stage-03).
 
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker

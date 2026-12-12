@@ -1,8 +1,8 @@
 # BOX-EXT-00 acceptance data
 
 Status: frozen contract expectations, 2026-12-11. BOX-EXT-01–02 execute the
-construction and packing subsets in Go tests; adapter and fragmentation runtime remains
-future work. The
+construction and packing subsets in Go tests; BOX-EXT-03 adds native adapter
+and retained rendering evidence. Fragmentation remains future work. The
 [frozen decisions](../../../doc/Exec-Roadmap.md#extension-initial-decisions),
 [target signatures](../../../doc/Pass-Signatures.md#extension-contract-signatures)
 and [execution packages](../../../doc/Extension-Exec-Roadmap.md) own the contract.
@@ -57,8 +57,8 @@ data is optional; core has no runtime or default-check dependency on pagelayout.
 | --- | --- |
 | Composition, baseline and relevant rejection cases | BOX-EXT-01 complete: actual checked construction, nested bounds, errors and copied inspection |
 | Packing, zero axes, fractional publication and packer overflow | BOX-EXT-02 complete: actual constructors and fixed packing |
-| Native envelopes, identity and payload lifetime | BOX-EXT-01 covers private retained facts; BOX-EXT-03 still requires native adaptation, source/paint retention and rendering proof |
-| Source/zero-height coverage and selection outcomes in pagelayout data | BOX-EXT-03–06: exact scopes, source-less Content and host acceptance |
+| Native envelopes, identity and payload lifetime | BOX-EXT-01 covers private retained facts; BOX-EXT-03 adds native adaptation, detached source/paint retention and a [rendering proof](../../../../pagelayout/extension/testdata/proof/README.md) |
+| Source/zero-height coverage and selection outcomes in pagelayout data | BOX-EXT-03 covers native scopes/selection and zero-size coverage; 04–06 retain supplied-text and host-acceptance work |
 | Grouping and future prefixes | BOX-EXT-01–02 retain manual/packed groups; BOX-EXT-07 still must execute declared splitting |
 
 [Construction tests](../../composition_test.go) execute the three composition

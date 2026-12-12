@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-// These private facts reserve no native import API. They retain the neutral
-// information needed by later adapters/fitting, independently of paint/font
+// These private facts back the checked public BoxAttachment boundary. They retain
+// neutral information needed by adapters/fitting, independently of paint/font
 // implementations or source nodes. A source scope is an opaque non-zero-sized
 // identity, with no back-reference to a document or execution service.
 type boxSourceScope struct{ token byte }
@@ -19,6 +19,7 @@ type boxSourceRef struct {
 type boxAllocation struct {
 	source boxSourceRef
 	bounds Rect
+	x, y   float64
 }
 
 // Geometry is relative to the retained Box. TextBounds is local to (x,y).
@@ -42,7 +43,7 @@ type boxRetained struct {
 
 func (r boxRetained) validate() error {
 	for _, a := range r.allocations {
-		if a.source.scope == nil || !validBoundsRect(a.bounds) {
+		if a.source.scope == nil || !validBoundsRect(a.bounds) || !finiteCSS(a.x) || !finiteCSS(a.y) {
 			return fmt.Errorf("invalid retained allocation or source qualification")
 		}
 	}

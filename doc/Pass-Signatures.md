@@ -8,12 +8,11 @@ current Go API; they are not a claim that implementation meets every requirement
 Open changes are tracked in `doc/Current-Checklist.md`.
 
 <a id="extension-contract-signatures"></a>
-## Box construction — BOX-EXT-01–02 implemented; facade remains a target
+## Box construction and native adaptation — BOX-EXT-01–03 implemented
 
 The [frozen decisions](Exec-Roadmap.md#extension-initial-decisions) define the
-ownership, numeric and native-adaptation contracts. BOX-EXT-01–02 implement the
-following checked construction, inspection and packing API (2026-12-11).
-The separate target block below reserves BOX-EXT-03 facade adaptation.
+ownership, numeric and native-adaptation contracts. BOX-EXT-01–03 implement the
+following checked construction, inspection, packing and adapter APIs (2026-12-11).
 
 ```go
 // package layout
@@ -88,7 +87,7 @@ carry no child index. Both leave inputs and earlier results unchanged.
 
 The BOX-EXT-03 facade uses the same canonical value. Its current package is
 `pagelayout/extension`; the module location remains provisional. These signatures
-describe the target facade API, not imports required by the engines:
+describe the implemented facade API, not imports required by the engines:
 
 ```go
 // package extension; namespace exports, not new representations
@@ -101,7 +100,7 @@ type CompositionSpec = layout.CompositionSpec
 // Existing layout/fill signatures keep Selection and exact Content remainders.
 func (s *LayoutService) Layout(context.Context, Content, LayoutRequest) (Selection, error)
 func (s *LayoutService) Fill(context.Context, Content, FillRequest) (Selection, error)
-func (s Selection) Box() Box // replaces the facade's Fragment accessor in 03
+func (s Selection) Box() Box
 func (s Selection) Rest() Content
 func (s Selection) Progress() bool
 func (s Selection) Valid() bool
@@ -110,11 +109,17 @@ func (s Selection) Valid() bool
 The facade supplies `Compose`, `EmptyBox`, `HSpace`, `VSpace`, `HBox` and `VBox`
 with the core signatures, adding adapter coverage validation where relevant.
 Existing `Content`, `Item.Content`, `LayoutRequest`, `FillRequest` and selection
-semantics are retained. The currently implemented accessor is still `Fragment`;
-no alias or transition API is added by BOX-EXT-00–02. A selected prefix will be a Box too.
-Internal native attachment uses neutral checked facts plus the existing cloneable
-`FitPayload` contract; concrete bridge and generated-text request signatures follow
-in 03–04. Scoped hook and split signatures remain provisional until 05/07.
+semantics are retained. A selected prefix is a Box too; no `Selection.Fragment`
+alias remains. Core exposes `NewRetainedBox(CompositionSpec, BoxAttachment)`,
+`Box.Attachment()`, `NewBoxSourceScope()` and `WalkBox(Box, func(BoxVisit) error)`.
+Attachments contain copied `RetainedAllocation` and `RetainedParagraph` records
+plus cloneable `FitPayload`; they cannot supply guessed aggregate bounds. Original
+local allocation rectangles keep wide parent-origin offsets until publication.
+`BoxSourceRef` qualifies local IDs without source back-references; `BoxOccurrence`
+qualifies copied placement paths by the containing root. Source coverage belongs
+to `content.ValidateBox`, not geometry. See [retained_box.go](../layout/retained_box.go).
+Generated-text request signatures follow in 04. Scoped hook and split signatures
+remain provisional until 05/07.
 Production pagelayout packages and core must not import the facade or use its
 Content/Selection types in engine interfaces. Engine-facing contracts use native
 types defined at their owning boundaries; application code wires facade adapters

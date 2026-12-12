@@ -176,7 +176,7 @@ func (b Box) bounds() (Rect, Rect, error) {
 			return err
 		}
 		for _, fact := range part.data.retained.allocations {
-			if err := include(fact.bounds, x, y); err != nil {
+			if err := include(fact.bounds, x+fact.x, y+fact.y); err != nil {
 				return err
 			}
 		}

@@ -624,8 +624,8 @@ scoped generation/formatting with indivisible flow integration, and optional
 vertical/table fragmentation with repeated headers.
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) specifies tasks and acceptance
 criteria for BOX-EXT-00–08. The first-release gate is BOX-EXT-06; fragmentation
-follows in BOX-EXT-07–08. BOX-EXT-00 contracts and BOX-EXT-01–02 neutral construction
-and packing are complete; BOX-EXT-03–08 remain unstarted. The implemented CSS
+follows in BOX-EXT-07–08. BOX-EXT-00–03 contracts, construction, packing and native
+adaptation are complete; BOX-EXT-04–08 remain unstarted. The implemented CSS
 profile is unchanged. Record frozen implementation decisions here as packages land.
 
 Naming decision (2026-12-11): keep `Content`, following the implemented
@@ -637,7 +637,7 @@ do not introduce a parallel `Material` type or an alias for the same concept.
 ### BOX-EXT-00 — frozen initial Content/Box contracts (2026-12-11)
 
 These contracts govern BOX-EXT-01–06; neutral Box construction and packing are
-implemented, while native/text adaptation and flow integration remain targets. The
+implemented with native adaptation; supplied text and flow integration remain targets. The
 [execution roadmap](Extension-Exec-Roadmap.md#ext-stage-00),
 [core signatures](Pass-Signatures.md#extension-contract-signatures),
 [numeric fixtures](../layout/testdata/extension/README.md) and
@@ -676,12 +676,13 @@ track their implementation and evidence. Later hook/split signatures remain open
   retains its children; it need not merge payloads into a global lookup table.
   No new renderer, typography, DOM or pagelayout import enters core.
 - The native attachment operation is a checked adapter boundary, not a way for
-  ordinary composition to submit guessed aggregate bounds. Its concrete bridge
-  signature follows in BOX-EXT-03; its ownership and validation rules are frozen
-  here. Ordinary `CompositionSpec` contains only dimensions, baseline and children.
+  ordinary composition to submit guessed aggregate bounds. `NewRetainedBox` accepts
+  copied allocation/paragraph facts and cloneable payload; `Attachment` inspects
+  them and `WalkBox` exposes ordered occurrences. Ownership and validation are
+  frozen here. Ordinary `CompositionSpec` contains only dimensions, baseline and children.
 - Existing `LayoutService.Layout` and `Fill` keep returning `Selection`, preserving
-  exact input/output/rest association. BOX-EXT-03 replaces the facade's
-  `Selection.Fragment()` with `Selection.Box() Box`; invalid/no-fit/exhausted
+  exact input/output/rest association. The facade exposes `Selection.Box() Box`,
+  with no obsolete Fragment accessor; invalid/no-fit/exhausted
   selections return an invalid Box. `Valid`, `Rest` and `Progress` keep their
   meanings. Native `content.FitFragment` remains an internal adapter input where
   needed by existing engines; it is not another extension result category.
@@ -972,3 +973,24 @@ working-tree changes, not three commits or independently applicable patches.
 Group 2 depends on group 1; group 3 depends on both. Existing unrelated tytui
 tracing/workbench changes are outside these review groups. No Git history or
 unrelated changes were staged or rewritten during this integration.
+
+### BOX-EXT-03 — native retention and composition delivered (2026-12-11)
+
+The neutral attachment/traversal bridge is public and checked; source-scope tokens
+have no source-tree back-reference. Native allocations retain their original local
+rectangles and float64 coordinate-parent offsets; descendants are never reduced to
+rounded aggregate bounds. Content adapters own detached paint/source records,
+qualified coverage and typed output. Engines use native/core types only.
+
+`Selection.Box` and facade packing now share `layout.Box`. Detached inspection
+uses `content.BoxFragment` and `content.Box.SourceIdentity`; raw source-handle
+identity does not join original input to detached output. Coverage checks include
+structural openings/closings, paragraph ranges/completion, markers and supplied
+images even at zero size. Manual spacers make no source claim. Source repetition
+still requires later authority; composition never advances Content.
+
+Explicit image resources use `content.NewImageBox` with fixed dimensions and a
+cloned or immutable borrowed payload. This does not broaden HTML admission.
+Neutral/typography `paint.WalkBox` reuse retained paragraph/atomic playback.
+See [stage evidence](Extension-Exec-Roadmap.md#ext-stage-03) for ownership tests,
+closed-service text/image proof, dependency audit and both modules' checks.

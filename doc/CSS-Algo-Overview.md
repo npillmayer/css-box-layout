@@ -1,10 +1,11 @@
 # Core Algorithm Contract (CSS Box + Flow Layout)
 
-BOX-EXT-00–02 (2026-12-11) freeze the
+BOX-EXT-00–03 (2026-12-11) freeze the
 [initial composition contract](#initial-extension-contract) and independent
 fixture expectations and implement immutable `layout.Box`, checked `Compose`,
-copied inspection, ordinary spacers and fixed `HBox`/`VBox` packing. Supported CSS
-entry points are unchanged. Native adaptation and hooks in BOX-EXT-03–08 remain
+copied inspection, ordinary spacers, fixed `HBox`/`VBox` packing and neutral
+native retention/traversal. The pagelayout adapters expose shared Box results and
+retained painting. Supported CSS entry points are unchanged; BOX-EXT-04–08 remain
 unimplemented.
 
 BOX-TABLE-00–05 (2026-12-10) freeze the
@@ -998,13 +999,13 @@ typography and retained SVG decoration are exercised by the external
 adds no core semantics or dependencies and does not enable consumer pagination.
 
 <a id="initial-extension-contract"></a>
-## Initial composition contract — BOX-EXT-01–02 construction/packing implemented
+## Initial composition contract — BOX-EXT-01–03 implemented
 
 The canonical `layout.Box` is immutable finished geometry with neutral
 retained-content associations. The facade's Content remains prepared input above
 core; its current home is `pagelayout/extension`, with module location provisional. The
 [signatures](Pass-Signatures.md#extension-contract-signatures) distinguish the
-implemented core API from future facade adaptation. The
+implemented core API and facade adaptation from future hooks. The
 [frozen decisions](Exec-Roadmap.md#extension-initial-decisions) specify ownership.
 Existing CSS trees/results/fitting remain unchanged.
 Production pagelayout packages and core must not depend on the facade. Engines
@@ -1014,7 +1015,7 @@ define their own hook/input contracts; application code supplies facade adapters
   output permits signed offsets, overlap and finite overflow. Aggregate structural
   and content-layout bounds retain every allocation and descendant, including
   zero-axis spacers. They are distinct from glyph-ink bounds and from fit approval.
-- Future native adaptation preserves published extent, root-relative offsets, margin
+- Native adaptation preserves published extent, root-relative offsets, margin
   advances, signed bounds and owner-specific text permissions. Manual packing
   applies no CSS margins/edges or sibling margin collapse. A later outer CSS
   wrapper owns its own edges independently.
@@ -1044,8 +1045,13 @@ walk original facts in declaration order, accumulate translations in float64 and
 publish outward; rounded child summaries are never reused as exact facts.
 Internal source tokens distinguish local-ID scopes; a composition root and full
 placement path distinguish occurrences, including shared nested subtrees.
-No resumable Content checkpoint is stored in a Box. Public native attachment and
-coverage validation remain BOX-EXT-03 work.
+No resumable Content checkpoint is stored in a Box. `NewRetainedBox` exposes
+checked neutral attachment facts; `Attachment` returns copied facts/cloned output.
+`WalkBox` exposes retained preorder with wide accumulated origins and root-qualified
+occurrences. Adapters detach source/paint facts, qualify local IDs through
+`BoxSourceScope`, and validate logical coverage independently of occupied area.
+Pagelayout owns native retention and painting, including supplied images; no facade
+or source preparation enters core.
 
 BOX-EXT-02 implements `EmptyBox`, `HSpace`, `VSpace`, `HBox` and `VBox` through
 checked composition. Empty variadic input returns a valid zero allocation. All
@@ -1057,7 +1063,8 @@ Invalid arguments identify their index; aggregate failures return no partial Box
 
 The [fixture oracle](../layout/testdata/extension/README.md) validates contract
 data; [construction evidence](Extension-Exec-Roadmap.md#ext-stage-01) and
-[packing evidence](Extension-Exec-Roadmap.md#ext-stage-02) cover the implemented
+[packing evidence](Extension-Exec-Roadmap.md#ext-stage-02) and
+[native rendering evidence](Extension-Exec-Roadmap.md#ext-stage-03) cover the implemented
 subset. Core gains no concrete typography, DOM, painting, page-policy
 or script dependency. Penalties and spacer disposal remain undecided.
 

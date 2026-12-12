@@ -8,8 +8,8 @@ BOX-EXT-00 freezes the initial construction, ownership and selection contracts;
 BOX-EXT-01–02 implement neutral `layout.Box` construction, copied inspection,
 ordinary spacers and fixed packing.
 [The signatures](Pass-Signatures.md#extension-contract-signatures) distinguish
-that implemented subset from planned facade adaptation. Concrete
-native/text bridges and later hook signatures follow in their assigned packages.
+that implemented subset from later hooks. BOX-EXT-03 adds native adaptation,
+facade composition and retained text/image painting; supplied text follows in 04.
 The facade's module location remains provisional. References to
 `pagelayout/extension` identify its current home; they do not require it to remain
 in that module. Production `pagelayout` packages must not depend on the facade.
@@ -17,8 +17,8 @@ in that module. Production `pagelayout` packages must not depend on the facade.
 Sections 1–4 describe the shared values and examples; sections 5–10 align the
 extension contracts, ownership boundaries and three proposed implementation
 stages. The first two stages keep new composites indivisible; stage 3 adds
-declared vertical and table fragmentation. BOX-EXT-00–02 are complete; stage 1
-still requires native/generated Content adaptation, while BOX-EXT-03–08 remain unstarted.
+declared vertical and table fragmentation. BOX-EXT-00–03 are complete; stage 1
+still requires supplied-text preparation, while BOX-EXT-04–08 remain unstarted.
 Hook and capability binding signatures remain provisional.
 
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) breaks these stages into
@@ -538,7 +538,7 @@ value. BOX-EXT-00 freezes the following geometry model in `layout`, with namespa
 exports in `extension`; the full core inspection/error signatures are in
 [Pass-Signatures.md](Pass-Signatures.md#extension-contract-signatures).
 BOX-EXT-01–02 implement the types and constructors below in `layout`.
-Facade namespace exports follow in 03.
+BOX-EXT-03 implements facade namespace exports and native retention/traversal.
 
 ```go
 type Box struct { /* opaque immutable layout and retained-content associations */ }
@@ -1022,8 +1022,8 @@ validate the declared results and continuation. Rendering remains downstream.
 
 ## 9. Three implementation stages
 
-BOX-EXT-00 contracts and BOX-EXT-01–02 neutral construction/packing are complete.
-Stage 1 still requires native/generated Content adaptation; stages 2–3 remain
+BOX-EXT-00–03 contracts, construction, packing and native adaptation are complete.
+Stage 1 still requires supplied-text preparation; stages 2–3 remain
 unstarted. Reuse the implemented preparation, layout
 and fitting paths; no parallel engine or compatibility-only import API is planned.
 Construction and selection targets are frozen; later bridge/hook signatures follow
@@ -1144,9 +1144,6 @@ require penalty scoring, spacer disposal, append or a scripting interpreter.
   Its ownership and outward dependency direction are fixed; its module location
   remains provisional and does not block neutral Box construction. Any relocation
   updates imports and integration-test ownership without reverse engine dependencies.
-- Concrete native attachment/inspection bridge in BOX-EXT-03, within the frozen
-  core Box/cloneable payload and Content ownership contracts. Native adaptation
-  stays internal; no public producer-specific Fragment or import step is planned.
 - Typed source/capability descriptors and compatible execution binding, including
   generated Content admission before normalization and retained remainder lookup
   without storing live callbacks in Boxes.
