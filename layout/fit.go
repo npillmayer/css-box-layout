@@ -171,6 +171,7 @@ type StructuralFitter struct {
 // visible-marker metrics, custom-container execution and a source-font fallback.
 // Services never enter results.
 type StructuralFitOptions struct {
+	Fragments  FragmenterExecutor // optional per-call fixed-geometry fragmenter
 	Containers ContainerExecutor
 	Intrinsic  IntrinsicMeasurer
 	FontSizePx float32

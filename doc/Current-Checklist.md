@@ -49,7 +49,7 @@ This is a planning artifact, not the algorithm contract.
   optional intrinsic sizing, shared work limits and producer rollback (2026-12-12).
   Core and pagelayout tests/race/build/vet pass, including real-font two-width
   execution and retained rendering after closure. Engine imports remain facade
-  independent; placeholders are deferred. BOX-EXT-08 remains unstarted. See
+  independent; placeholders are deferred. See
   [stage evidence](Extension-Exec-Roadmap.md#ext-stage-05).
 - [x] BOX-EXT-06: typed custom block admission, CSS wrapper layout, whole-box
   fitting, shared Content/direct filling, native persistent flow acceptance and
@@ -60,6 +60,14 @@ This is a planning artifact, not the algorithm contract.
   Nested groups keep together; spacer-adjacent cuts stay excluded. Core and
   pagelayout tests/race/build/vet pass; the closed-service split rendering proof
   was inspected. See [stage evidence](Extension-Exec-Roadmap.md#ext-stage-07).
+
+- [x] BOX-EXT-08: bounded native table admission/retention, copied row/column
+  facts, client fragmenter binding and explicitly authorized repeated headers
+  (2026-12-12). Fixed subtrees/columns survive exact multi-region continuation;
+  groups keep together and owning header events fail. Both modules pass
+  tests/race/build/vet; direct/flow and real-font proof agree, including spacing,
+  split decoration and painting after closure. Design stage 3 is complete. See
+  [stage evidence](Extension-Exec-Roadmap.md#ext-stage-08).
 
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker

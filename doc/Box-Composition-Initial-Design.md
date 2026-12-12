@@ -21,8 +21,8 @@ stages. The first two stages keep new composites indivisible; stage 3 adds
 declared vertical and table fragmentation. BOX-EXT-00–04 and design stage 1
 are complete. BOX-EXT-05–06 complete design stage 2 with scoped execution and
 indivisible custom flow/region placement. BOX-EXT-07 implements shallow vertical
-splitting; BOX-EXT-08 table retention/repetition and client fragmenter binding
-remain future work. The source-document pagination planner is unchanged.
+splitting; BOX-EXT-08 completes stage 3 with native table retention, shared
+repeated headers and client fragmenter binding. The source-document pagination planner is unchanged.
 Placeholder binding and interpolation are deferred (2026-12-12) to a broader
 Typst-inspired concept. Placeholder examples below are future design sketches,
 not BOX-EXT-05 or first-release requirements; see the
@@ -663,7 +663,7 @@ between authorised presentation repetition and logical consumption. The
 generated-text preparation path is defined above; general repetition and
 owning-event extensions beyond the section-7 contract remain open.
 
-## 5. Extension hooks and proposed fragmentation
+## 5. Extension hooks and declared fragmentation
 
 The extension contracts use the same Content and Box values as direct calls.
 A selected portion is still a Box; there is no separate public Fragment type or
@@ -795,24 +795,19 @@ operates on completed geometry and declared logical units. BOX-EXT-07 implements
 initial descriptor carries a built-in shallow policy and immutable capability
 identity. A `SplitCut` belongs to one exact Box; `SplitAlternative.Rest()` is the
 exact fixed remainder and continuation. There is no separate public offset or
-client callback in this stage. See the [implemented signatures](Pass-Signatures.md#extension-contract-signatures).
+client callback in shallow vertical splitting. See the [implemented signatures](Pass-Signatures.md#extension-contract-signatures).
 
-For BOX-EXT-08, the proposed client fragmenter contract builds on that boundary:
+BOX-EXT-08 adds a per-run client fragmenter through `ExecutionConfig.Fragmenters`
+and the engine-owned `layout.FragmenterExecutor`. Its implemented facade contract is:
 
 ```go
-type BoxFragmenter interface {
-    Enumerate(SplitRequest, func(SplitAlternative) bool) (FitEnumeration, error)
+type Fragmenter interface {
+    Enumerate(context.Context, layout.SplitRequest,
+        func(layout.SplitAlternative) bool) (layout.FitEnumeration, error)
 }
-
-type SplitRequest struct {
-    Box           Box // exact currently available box, possibly a remainder
-    Width, Height float32
-}
-
-type SplitAlternative struct {
-    // Opaque association of input, optional placed/remainder Boxes,
-    // exact logical consumption and immutable continuation data.
-}
+// Requests identify the exact Box, usable width/height and execution limits.
+// SplitCuts/SplitAt or EnumerateSplits construct sealed alternatives.
+// Execution implements layout.FragmenterExecutor; engine packages do not import it.
 ```
 
 Checked construction helpers create alternatives; copied accessors expose their
@@ -1062,18 +1057,21 @@ copying geometry types or adding public conversions between producer-specific
 boxes. Standalone construction and hook output use the same checked assembly and
 ownership path. Stored capability descriptors retain no execution service.
 
-A native-table adapter can expose immutable logical rows/cells and column results
-without making header repetition a CSS-core policy. It must preserve explicit
-row grouping rather than treat every internal `thead`/`tbody` wrapper as a
-keep-together request. The extension supplies semantics; core and content adapters
-validate the declared results and continuation. Rendering remains downstream.
+`layout.SnapshotTable` and `content.BoxTable` expose immutable logical rows/cells,
+header associations and completed columns. `NewTableContent` admits a completed
+table with explicit `TableBreakSpec.Groups` and a fragmenter capability. The generic
+fixed sequence packs whole rows with a shared header and original spacing; a
+`thead`/`tbody` wrapper does not declare keep-together. Core validates exact cuts
+and exhaustive enumeration; content validates source coverage and sequence-bound
+header repetition. Headers with owning events fail. Rendering remains downstream.
 
 ## 9. Three implementation stages
 
 BOX-EXT-00–06 and stages 1–2 are complete, including supplied-text preparation,
 scoped execution and bounded indivisible flow integration. BOX-EXT-07 completes
-the shallow vertical part of stage 3; BOX-EXT-08 remains unstarted. Reuse the implemented preparation, layout
-and fitting paths; no parallel engine or compatibility-only import API is planned.
+the shallow vertical part of stage 3; BOX-EXT-08 completes native table retention
+and repeated-header fragmentation. All three stages reuse the shared preparation,
+layout and fitting paths.
 Construction and selection targets are frozen; later bridge/hook signatures follow
 concrete ownership proofs in their assigned packages. [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) assigns
 contract work to BOX-EXT-00 and tracks the three stages as BOX-EXT-01–04,
@@ -1145,11 +1143,11 @@ Acceptance criteria:
 
 BOX-EXT-07 implements the declared shallow capability, checked alternatives,
 immediate-child cuts, explicit keep-together grouping and exact remainder Boxes.
-The table portion remains BOX-EXT-08: extend native-table retention/adaptation to expose logical
-rows/groups and resolved column/cell geometry. Implement the repeated-header
-example as a client extension, with explicit presentation-repetition accounting.
-Use the same protocol in direct region filling and the flow bridge; do not
-silently enable breaking for all existing Boxes or tables.
+BOX-EXT-08 completes native table retention/adaptation, logical rows/groups and
+resolved column/cell geometry. The repeated-header client extension uses explicit
+presentation-repetition accounting and the same protocol in direct filling and
+the flow bridge. Ordinary native tables remain indivisible. The inspected proof
+and release checks are recorded in the [roadmap](Extension-Exec-Roadmap.md#ext-stage-08).
 
 Acceptance criteria:
 
@@ -1186,7 +1184,7 @@ Core-only tests cannot certify generated-text lifetime, source retention,
 repeated-header painting or consumer pagination integration. These stages do not
 require penalty scoring, spacer disposal, append or a scripting interpreter.
 
-## 10. Questions to settle before implementation
+## 10. Remaining questions and deferred work
 
 - Whether the extension facade stays in its current module or moves to another.
   Its ownership and outward dependency direction are fixed; its module location
@@ -1195,17 +1193,12 @@ require penalty scoring, spacer disposal, append or a scripting interpreter.
 - Broader source-document pagination integration beyond BOX-EXT-06’s typed
   custom blocks and bounded register bridge. Existing source routing, span
   ownership and search remain separate; Boxes retain no callbacks.
-- Checked construction of split alternatives: how declared logical coverage,
-  progressing endpoints, exact remainders and authorised repetitions are bound
-  to one input and verified without exposing client bookkeeping.
 - The broader Typst-inspired concept that will include placeholders/interpolation:
   its context access, evaluation timing and style/origin associations remain open.
   BOX-EXT-04 already supplies concrete text preparation; placeholder support has
   no assigned BOX-EXT stage and is not required for scoped producer execution.
-- Native-table exposure of logical rows, declared row groups and fixed column
-  results, plus the division of fragment decoration and enclosing CSS edges.
-- The explicit initial repetition contract and rejection of unsupported owning
-  events; broader repetition/activation behavior needs a later extension.
+- Broader repetition/activation behavior beyond the implemented rejection of
+  owning header events; richer fragment decoration needs an explicit contract.
 - Intrinsic sizing under unknown dimensions and the existing source-context
   requirements when an auto-width formatter requests child measurement.
 

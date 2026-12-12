@@ -3,7 +3,7 @@
 Status: BOX-EXT-00–07 complete, 2026-12-12: shared contracts, construction,
 packing, native adaptation, supplied-text preparation, retained rendering and
 scoped execution, custom flow/region placement and declared shallow fragmentation.
-Design stages 1–2 and the vertical part of stage 3 are complete; BOX-EXT-08 remains unstarted. This document turns
+Design stages 1–3 and BOX-EXT-00–08 are complete. This document turns
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) into concrete
 work packages and records implementation evidence. Ordinary CSS behavior and
 HTML loading profiles are unchanged; typed custom block admission is explicit. `Content` follows the implemented `pagelayout/extension.Content` name;
@@ -46,7 +46,7 @@ disable ordinary paragraph/block breaking.
 | [BOX-EXT-05](#ext-stage-05) (complete) | Scoped Content producers and complete formatters | 04 | 2 |
 | [BOX-EXT-06](#ext-stage-06) | Indivisible CSS/flow integration and release audit | 05 | 2: first-release milestone |
 | [BOX-EXT-07](#ext-stage-07) (complete) | Shallow vertical fragmentation and exact remainders | 06 | 3 |
-| [BOX-EXT-08](#ext-stage-08) | Native-table extension with repeated headers | 07 and completed BOX-TABLE-00–06 | 3: fragmentation milestone |
+| [BOX-EXT-08](#ext-stage-08) (complete) | Native-table extension with repeated headers | 07 and completed BOX-TABLE-00–06 | 3: fragmentation milestone |
 
 Execute packages in this order. A package is complete only when its tasks and
 acceptance criteria have evidence in the owning modules; a core-only result does
@@ -713,22 +713,22 @@ adapters, a client extension, and the flow/painting proof.
 
 **Tasks**
 
-- [ ] Expose immutable native-table logical rows, declared groups, header
+- [x] Expose immutable native-table logical rows, declared groups, header
   associations and whole-table column/cell geometry through the shared model.
   Keep semantic row cuts distinct from incidental `thead`/`tbody` tree wrappers.
-- [ ] Add the bounded native-table admission and retained payload/paint support
+- [x] Add the bounded native-table admission and retained payload/paint support
   needed by the content/preparation adapters. The existing GFM consumer proof
   does not already enable `pagelayout/content` or PDF table pagination.
-- [ ] Implement a client fragmenter that selects whole row groups, repeats the
+- [x] Implement a client fragmenter that selects whole row groups, repeats the
   declared header and retains original tracks/cell layouts. Return checked placed
   and remainder Boxes, with first/last fragment and decoration facts explicit.
-- [ ] Authorise header presentation repetition explicitly: fresh occurrence IDs,
+- [x] Authorise header presentation repetition explicitly: fresh occurrence IDs,
   shared immutable content, no second logical consumption. Initially admit only
   headers without owning events; reject unsupported repeated event effects.
-- [ ] Validate header/decorations and enclosing edges against the usable region.
+- [x] Validate header/decorations and enclosing edges against the usable region.
   Preserve exact remaining rows/groups and capability identity across multiple
   splits, shorter alternatives, rejected trials and resumption.
-- [ ] Add deterministic table fixtures and a rendered multi-region proof through
+- [x] Add deterministic table fixtures and a rendered multi-region proof through
   the owning content/flow/painting adapters. Record the fragmentation release
   audit without broadening the existing GFM cell/span/border profile.
 
@@ -760,6 +760,44 @@ adapters, a client extension, and the flow/painting proof.
    All core and affected adapter checks and the rendered proof pass.
 8. **Design stage 3 is complete.** Spans, collapsed borders, cell/parallel-column
    splitting, penalties and spacer disposal remain unimplemented by this roadmap.
+
+**Completion evidence (2026-12-12)**
+
+- Core [TableSnapshot](../layout/table_snapshot.go) copies native row/header/cell
+  associations and whole-table columns. [FragmentSequence](../layout/fragment_sequence.go)
+  retains fixed prefix/units/tracks, declared group boundaries and exact suffixes.
+  It contains no table policy or services. Client execution verifies exact input,
+  legal cuts, physical fit and exhaustive enumeration before selecting output.
+- [Native table adaptation](../../pagelayout/content/table_box.go) retains completed
+  header/row subtrees and original source paint. `NewTableBlock` and facade
+  `NewTableContent` explicitly enable repeated headers; ordinary tables remain
+  indivisible. `TableBreakSpec.Groups` declares consecutive data-row counts.
+  Separate borders, top-aligned inline-only rectangular cells and auto layout
+  remain the bounded profile. A repeated-header table requires at least one body row.
+- [Client FragmenterBinding](../../pagelayout/extension/fragmentation.go) supplies
+  a per-run callback through the engine-owned `FragmenterExecutor` interface.
+  Prefix repetition is sequence-qualified and limited to the exact header path.
+  The same immutable header Box is reused with new root/path occurrences; data
+  and wrapper coverage remain disjoint. Owning header events, naked repetition
+  permits and undeclared duplication fail without losing source associations.
+- [Numeric tests](../../pagelayout/content/table_test.go) cover 70/30/30 budgets,
+  shorter choices, grouped rows, header-only no-fit, zero-height progress,
+  fractional spacing/edges, immutable inspection and changed-width retries.
+  [Client tests](../../pagelayout/extension/table_test.go) compare direct and flow
+  paths, stale acceptance, closed-service resumption and late callback failure.
+  Core protocol tests additionally cover invalid/missing/duplicate alternatives,
+  cancellation, work limits and unchanged input on retry.
+- The [real-font proof test](../../pagelayout/paint/typography/table_test.go) uses
+  two columns, nonzero spacing and table/cell decoration. It compares direct and
+  flow results, checks first/last edges and distinct header occurrences, closes
+  preparation before splitting, and paints twice without layout or callback work.
+  [table-fragments.svg](../../pagelayout/extension/testdata/proof/table-fragments.svg)
+  was regenerated with the documented command, rendered and visually inspected.
+- Both modules pass full tests, race tests, build and vet. Production import
+  inspection preserves engine-to-facade independence; no module dependency was
+  added. Design stage 3 is complete. Source-document Pagination/activation/search,
+  placeholders, spans, collapse, cell splitting, penalties and spacer disposal
+  remain outside this milestone.
 
 ## Future tasks
 
@@ -809,4 +847,4 @@ are not runtime evidence until later packages execute them.
 - [x] BOX-EXT-05: scoped execution and producer/formatter evidence recorded (2026-12-12).
 - [x] BOX-EXT-06: direct/flow proof and first-release audit; design stage 2 complete (2026-12-12).
 - [x] BOX-EXT-07: shallow splitting and exact continuation evidence recorded.
-- [ ] BOX-EXT-08: repeated-header proof and audit; design stage 3 complete.
+- [x] BOX-EXT-08: repeated-header proof and audit; design stage 3 complete.

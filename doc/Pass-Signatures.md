@@ -179,7 +179,7 @@ preparation through a TextService, and sets one MaxWork budget per top-level
 invocation including nested work. Scoped services enforce admission, lifetime,
 resource reservation and cycle checks. The [package guide](../../pagelayout/extension/README.md#scoped-producers-and-formatters)
 contains callback contracts and examples. BOX-EXT-07 implements shallow split
-signatures below; table-specific callbacks remain future work. BOX-EXT-06 adds explicit typed CSS/flow integration below.
+signatures below; BOX-EXT-08 adds the client fragmenter boundary. BOX-EXT-06 adds explicit typed CSS/flow integration below.
 Production pagelayout packages and core must not import the facade or use its
 Content/Selection types in engine interfaces. Engine-facing contracts use native
 types defined at their owning boundaries; application code wires facade adapters
@@ -257,6 +257,43 @@ A cut belongs to one exact Box and its declared capability; stale/foreign handle
 fail. A complete alternative has no remainder. Nested children and fixed widths
 survive resumption. Standalone-spacer boundaries are excluded. The initial policy
 is built in; no global registry or client callback is retained in finished Boxes.
+
+BOX-EXT-08 adds immutable table inspection and a call-local client service:
+
+```go
+// layout: native inspection and generic fixed sequences
+func SnapshotTable(*LayoutNode, UsedValuesTable, LayoutGeometryTable) (TableSnapshot, error)
+func NewFragmentSequence(FragmentSequenceSpec) (Box, error)
+func (Box) Sequence() FragmentSequence
+// FragmentSequence: Identity, First, Prefix, Units, Tracks, GroupSizes
+// FragmentSequenceSpec: Capability, Prefix, Units, Cuts, Tracks, Width, InsetX, SpacingY
+// StructuralFitOptions.Fragments borrows this service:
+type FragmenterExecutor interface {
+    EnumerateFragments(context.Context, Capability, SplitRequest,
+        func(SplitAlternative) bool) (FitEnumeration, error)
+}
+
+// content: preserve source identity/paint and authorize header repetition
+func BoxTable(layout.Box) (Table, error)
+func NewTableBlock(layout.Box, TableBreakSpec) (Block, error)
+// Table: Header, Rows, Geometry; TableBreakSpec: Capability, Groups ([]int counts)
+// BlockRequest.Fragments supplies layout.FragmenterExecutor
+
+// extension: same canonical Box/Content, provisional facade location
+type Fragmenter interface {
+    Enumerate(context.Context, layout.SplitRequest,
+        func(layout.SplitAlternative) bool) (layout.FitEnumeration, error)
+}
+func NewTableContent(Box, TableBreakSpec) (Content, error)
+// ExecutionConfig.Fragmenters []FragmenterBinding; Execution implements FragmenterExecutor
+```
+
+Table snapshots are inspection, not continuation authority. Completed header/row
+Boxes and whole-table columns are reused without reflow. Declared groups determine
+legal cuts; repeated prefixes have fresh presentation occurrences and sequence-bound
+permission. Headers with owning events fail explicitly. `FillBlockFlow` callers
+supply the per-call service through `content.BlockRequest.Fragments`; direct facade
+fill supplies its execution automatically. No callback is retained in Boxes.
 
 <a id="table-contract-signatures"></a>
 ## Table input — BOX-TABLE-01–05 core profile complete

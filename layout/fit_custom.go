@@ -83,20 +83,9 @@ func (r *fitRun) exploreCustom(base, s fitState, op fitOp, offer bool) {
 		_, y := fitContentOrigin(op.box, g.geometry)
 		height = widthDown(max(0, float64(r.req.Height)-float64(y)))
 	}
-	for _, cut := range SplitCuts(b) {
+	status, splitErr := executeSplits(r.ctx, SplitRequest{Box: b, Width: width, Height: height, Complete: r.req.Complete, MaxSteps: r.req.MaxSteps}, r.fitter.options.Fragments, func(a SplitAlternative) bool {
 		if !r.check(op.box, true) {
-			return
-		}
-		a, e := SplitAt(b, cut)
-		if e != nil {
-			r.fail(op.box, e)
-			return
-		}
-		if r.req.Complete && !a.Complete() {
-			continue
-		}
-		if !r.req.Complete && !boxFitsAt(a.Box(), width, height, 0, 0, false) {
-			continue
+			return false
 		}
 		selection := CustomSelection{input: input, split: a, first: first}
 		if !a.Complete() {
@@ -110,7 +99,7 @@ func (r *fitRun) exploreCustom(base, s fitState, op fitOp, offer bool) {
 			next.cursor.custom = CustomBlock{}
 			next.cursor.customProgress = 0
 			if !r.finishChild(&next) {
-				return
+				return false
 			}
 		} else {
 			next.cursor.custom = selection.Rest()
@@ -119,7 +108,7 @@ func (r *fitRun) exploreCustom(base, s fitState, op fitOp, offer bool) {
 		_, fits, e := r.fragmentGeometry(next)
 		if e != nil {
 			r.fail(op.box, e)
-			return
+			return false
 		}
 		if fits || r.req.Complete {
 			if a.Complete() {
@@ -128,13 +117,26 @@ func (r *fitRun) exploreCustom(base, s fitState, op fitOp, offer bool) {
 				r.publish(next)
 			}
 		}
-		if r.status != FitExhausted {
-			return
-		}
-		if r.req.Complete {
-			break
-		}
+		return r.status == FitExhausted
+	})
+	if r.status == FitFailed {
+		return
 	}
+	if splitErr != nil {
+		// A provider may fail (or violate the protocol) after the visitor stops.
+		// Preserve an earlier structural failure, but never hide a provider error
+		// behind an otherwise voluntary stop.
+		r.status, r.err = FitFailed, &FitError{op.box, splitErr}
+		return
+	}
+	if r.status != FitExhausted {
+		return
+	}
+	if status != FitExhausted {
+		r.status = status
+		return
+	}
+
 	if offer && r.status == FitExhausted {
 		r.publish(base)
 	}

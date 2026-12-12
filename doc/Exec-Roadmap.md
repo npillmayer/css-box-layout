@@ -624,9 +624,9 @@ scoped generation/formatting with indivisible flow integration, and optional
 vertical/table fragmentation with repeated headers.
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) specifies tasks and acceptance
 criteria for BOX-EXT-00–08. The first-release gate is BOX-EXT-06; fragmentation
-follows in BOX-EXT-07–08. BOX-EXT-00–07 contracts, construction, packing, native
+follows in BOX-EXT-07–08. BOX-EXT-00–08 contracts, construction, packing, native
 adaptation, supplied-text preparation, scoped hooks, flow and shallow splitting
-are complete; BOX-EXT-08 remains unstarted. The implemented CSS
+and repeated-header table fragmentation are complete. The implemented CSS
 profile is unchanged. Record frozen implementation decisions here as packages land.
 
 Naming decision (2026-12-11): keep `Content`, following the implemented
@@ -1116,3 +1116,30 @@ Count means completed entries; Progress also includes partial/zero-height units.
 Detached custom-unit claims reject duplicate middle fragments while allowing
 adjacent fragments to compose. No placeholder, penalty or spacer-disposal policy
 was added. See [tests and proof](Extension-Exec-Roadmap.md#ext-stage-07).
+
+### BOX-EXT-08 — repeated-header tables delivered (2026-12-12)
+
+Freeze native table inspection through `SnapshotTable` and retained `content.Table`:
+whole-table column allocation, completed header/row/cell subtrees and original
+source paint remain fixed. `NewTableContent` / `NewTableBlock` explicitly opt in;
+ordinary tables stay indivisible. `TableBreakSpec.Groups` declares consecutive row
+counts, independent of incidental thead/tbody wrappers. Initial admission requires
+separate borders, top-aligned inline-only rectangular cells, auto layout and a
+body row; row/group paint stays transparent/zero-edge. Spans/collapse remain deferred.
+
+The generic `FragmentSequence` owns prefix, units, declared cuts, fixed tracks and
+opaque identity. `SplitAt` seals exact prefix/remainder pairs. Per-run fragmenter
+bindings implement an engine-owned interface; core checks ownership, fit and
+exhaustion. No facade dependency or callback enters immutable output. Repeated
+headers reuse the same Box subtree with fresh occurrence paths. Native authorization
+binds the exact prefix to one sequence; only continuation presentation suppresses
+its logical claims. Owning header events and undeclared duplication fail.
+
+Spacing/header height counts on every fragment; CSS opening/closing edges follow
+first/last fragments. Direct/flow paths retain exact grouped suffixes and can resume
+after preparation closes without reflow. Numeric, fractional, interruption and
+three-region real-font proofs pass, including source coverage, fixed columns and
+paint after all services close. Both modules pass tests/race/build/vet and production
+import inspection. [Stage evidence](Extension-Exec-Roadmap.md#ext-stage-08) records
+APIs, cases and the inspected SVG. Design stage 3 is complete; source-document
+pagination/activation/search and the deferred placeholder concept remain separate.

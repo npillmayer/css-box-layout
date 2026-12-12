@@ -77,6 +77,13 @@ func SplitCuts(b Box) []SplitCut {
 	if !b.Fragmentation().Valid() {
 		return []SplitCut{{b, 1}}
 	}
+	if seq := b.Sequence(); seq.Valid() {
+		var out []SplitCut
+		for i := len(seq.data.cuts) - 1; i >= 0; i-- {
+			out = append(out, SplitCut{b, seq.data.cuts[i]})
+		}
+		return out
+	}
 	children := b.data.children
 	out := []SplitCut{{b, len(children)}}
 	for i := len(children) - 1; i > 0; i-- {
@@ -103,8 +110,9 @@ func (a SplitAlternative) Matches(b Box) bool { return a.box.Valid() && b == a.i
 
 // SplitAt checks exact ownership before building a prefix/remainder pair. Child
 // geometry and order are retained; only the outer placements restart at zero.
-// Every fragment keeps the original fixed allocation width. No recursive cuts,
-// clipping, source repetition, spacer disposal or execution are involved.
+// Declared sequences repeat their fixed prefix; content adapters validate source
+// repetition separately. Every fragment keeps its fixed allocation width. No
+// recursive cuts, clipping, spacer disposal or execution are involved.
 func SplitAt(b Box, cut SplitCut) (SplitAlternative, error) {
 	if !b.Valid() || cut.input != b {
 		return SplitAlternative{}, fmt.Errorf("%w: foreign or stale split cut", ErrFitProtocol)
@@ -114,6 +122,9 @@ func SplitAt(b Box, cut SplitCut) (SplitAlternative, error) {
 			return SplitAlternative{}, ErrFitProtocol
 		}
 		return SplitAlternative{input: b, box: b, progress: 1}, nil
+	}
+	if b.Sequence().Valid() {
+		return splitSequence(b, cut.end)
 	}
 	n := len(b.data.children)
 	if cut.end <= 0 || cut.end > n || cut.end < n && (standaloneSpacer(b.data.children[cut.end-1].Box) || standaloneSpacer(b.data.children[cut.end].Box)) {

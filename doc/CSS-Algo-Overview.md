@@ -10,7 +10,7 @@ pagelayout using existing neutral core APIs. Supported CSS entry points are
 unchanged. BOX-EXT-05 adds neutral capability/executor contracts and cooperative
 work budgets, with scoped execution in the facade. BOX-EXT-06 adds indivisible
 custom blocks and a bounded content/flow bridge. BOX-EXT-07 adds declared shallow
-vertical fragmentation; BOX-EXT-08 table repetition remains unimplemented.
+vertical fragmentation; BOX-EXT-08 adds explicitly declared repeated-header tables.
 
 BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
@@ -1117,7 +1117,7 @@ content adapter and bounded `pagelayout.BlockFlow` bridge are described in the
 capability identity. Its immediate children remain whole, even if independently
 annotated. Plain Boxes have only whole completion. A childless Box without retained
 content is an ordinary spacer; neither adjacent boundary is admitted. No spacer is
-removed. General cuts, penalties and table repetition remain deferred.
+removed. General cuts, penalties and spacer disposal remain deferred.
 
 `SplitCuts` issues opaque input-qualified handles; `SplitAt` checks exact ownership
 and returns a sealed prefix, exact remainder and logical unit count. Remainders
@@ -1143,6 +1143,38 @@ input-version qualified; partial custom output advances `Progress` without addin
 to the completed-entry `Count`. Detached coverage includes custom unit ranges, so
 separate fragments compose but repeated middle fragments fail. Final wrapper and
 primitive bounds are checked before publication; retained painting performs no work.
+
+### Fixed sequences and native table repetition — BOX-EXT-08
+
+`SnapshotTable` exposes copied row/header/cell associations and completed column
+allocations without retaining the normalized tree. `NewFragmentSequence` constructs
+fixed geometry from one repeated prefix and declared whole units. Cuts are explicit
+unit-end boundaries; `GroupSizes` and `Tracks` return copies. Every fragment counts
+the prefix and fixed spacing. Header-only output cannot progress; zero-height units
+can. Child subtrees are shared, with fresh root/path occurrences at each placement.
+
+A sealed split retains the exact remaining units/groups, prefix, column vector,
+sequence identity and capability. Whole completion has no remainder. Body wrappers
+do not declare grouping; client-authored groups do. No cell is remeasured or cut.
+Fixed widths survive wider receivers; narrower receivers may return no-fit.
+
+Nonzero sequence capabilities require a call-local `FragmenterExecutor` in
+`StructuralFitOptions.Fragments`. The client enumerates checked `SplitAlternative`
+values. Core verifies exact input, unique progress, fitting geometry and complete
+coverage of the declared fitting cuts. Exhaustion, stop, cancellation, limits and
+errors remain distinct; selecting consumers never publish a provisional best.
+The usable budget excludes prior flow/opening edges; final replay checks closing
+edges as in shallow custom splitting. No service is stored in a result or remainder.
+
+The native content adapter explicitly authorizes presentation repetition for one
+sequence's exact header subtree. Only that prefix on continuation omits duplicate
+logical claims. Ordinary duplication still fails; headers with owning events are
+rejected before detachment. Table/row/cell source identities and paint are retained.
+CSS wrapper top edges occur on the first fragment, bottom edges on the last, and
+sides throughout. `NewTableBlock` / `NewTableContent` opt in after whole-table layout;
+ordinary native tables stay indivisible. The bounded direct/flow bridge uses the
+same fitting path. This adds no source-document pagination or activation policy.
+See the [adapter profile and proof](Extension-Exec-Roadmap.md#ext-stage-08).
 
 ## 6) Explicit deferrals (not yet)
 

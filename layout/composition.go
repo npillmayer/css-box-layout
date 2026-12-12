@@ -17,6 +17,7 @@ type boxData struct {
 	children      []Placement
 	retained      boxRetained
 	fragmentation *verticalFragmentation
+	sequence      *fragmentSequence
 }
 
 // OptionalBaseline is a metric measured from the top of a Box's allocation.
