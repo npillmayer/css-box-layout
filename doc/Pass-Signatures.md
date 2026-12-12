@@ -142,8 +142,44 @@ The text service owns the sessions it creates; configured fonts and engines rema
 borrowed. `Close` releases them in reverse creation order. The document service
 still borrows its session. Generated preparations have no `Document`; their group
 input and retained output carry origin and generated-byte ranges. All measurement,
-layout, filling and Box signatures remain shared. Scoped hook and split signatures
-remain provisional until 05/07.
+layout, filling and Box signatures remain shared. BOX-EXT-05 adds these
+engine-owned hook boundaries:
+
+```go
+// package layout; Capability retains only immutable declaration identity/name
+func NewCapability(name string) (Capability, error)
+type ContainerRequest struct { Width float32 }
+type ContainerExecutor interface {
+    ComposeContainer(context.Context, Capability, ContainerRequest) (Box, error)
+    MeasureContainer(context.Context, Capability, ContainerRequest) (IntrinsicWidths, error)
+}
+func FixedBoxIntrinsic(Box) (IntrinsicWidths, error)
+func WithWorkLimit(context.Context, uint64) context.Context
+func ChargeWork(context.Context) error
+
+// package content; PreparedInput holds only snapshot/root/exact checkpoint
+func NewPreparedInput(*PreparedSnapshot, Box, FitContinuation) (PreparedInput, error)
+type ProducerExecutor interface {
+    ProduceContent(context.Context, layout.Capability) (PreparedInput, error)
+}
+func ValidateComposition(layout.Box, [][]layout.Box, []layout.Box) error
+
+// package extension; callbacks are per-run bindings, not descriptor fields
+func NewProducer(string, []Content, map[string]string) (Producer, error)
+func NewContainer(string, ...Content) (Container, error)
+func NewExecution(ExecutionConfig) (*Execution, error)
+func (*Execution) Produce(context.Context, Producer) (Content, error)
+func (*Execution) Compose(context.Context, Container, layout.ContainerRequest) (Box, error)
+func (*Execution) Intrinsic(context.Context, Container, layout.ContainerRequest) (layout.IntrinsicWidths, error)
+```
+
+`Execution` implements both native interfaces. Its config snapshots producer and
+formatter bindings, borrows compatible LayoutServices, optionally enables producer
+preparation through a TextService, and sets one MaxWork budget per top-level
+invocation including nested work. Scoped services enforce admission, lifetime,
+resource reservation and cycle checks. The [package guide](../../pagelayout/extension/README.md#scoped-producers-and-formatters)
+contains callback contracts and examples. Split signatures remain provisional
+until BOX-EXT-07; automatic CSS/flow integration belongs to BOX-EXT-06.
 Production pagelayout packages and core must not import the facade or use its
 Content/Selection types in engine interfaces. Engine-facing contracts use native
 types defined at their owning boundaries; application code wires facade adapters

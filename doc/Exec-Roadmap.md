@@ -624,8 +624,8 @@ scoped generation/formatting with indivisible flow integration, and optional
 vertical/table fragmentation with repeated headers.
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) specifies tasks and acceptance
 criteria for BOX-EXT-00–08. The first-release gate is BOX-EXT-06; fragmentation
-follows in BOX-EXT-07–08. BOX-EXT-00–04 contracts, construction, packing, native
-adaptation and supplied-text preparation are complete; BOX-EXT-05–08 remain unstarted. The implemented CSS
+follows in BOX-EXT-07–08. BOX-EXT-00–05 contracts, construction, packing, native
+adaptation, supplied-text preparation and scoped hooks are complete; BOX-EXT-06–08 remain unstarted. The implemented CSS
 profile is unchanged. Record frozen implementation decisions here as packages land.
 
 Naming decision (2026-12-11): keep `Content`, following the implemented
@@ -784,7 +784,7 @@ fails the whole operation rather than saturating or dropping a child.
 
 **Preparation and staging boundaries**
 
-Supplied text and bound placeholders use one neutral preparation path owned by
+Supplied text uses one neutral preparation path owned by
 the content/extension facade and implemented by `preparation/typography` over
 existing typography/khipu services. Input is concrete UTF-8 text, one resolved
 style, explicit language/direction, whitespace/line-height settings, generated
@@ -1016,6 +1016,57 @@ The initial profile is single-style LTR/RTL, normal/isolate bidi, normal/pre
 whitespace, normal line height and none/manual hyphenation through configured
 services. Pre tabs expand to four spaces; no HTML parser preprocessing occurs.
 Cord/styled text is internal to preparation. Placeholder resolution, page context,
-mixed-style inputs and hooks remain later work. Core runtime and the dependency
+mixed-style inputs remain later work; BOX-EXT-05 implements scoped hooks below. Core runtime and the dependency
 direction are unchanged; the facade's module location stays provisional.
 See [stage evidence](Extension-Exec-Roadmap.md#ext-stage-04).
+
+### BOX-EXT-05 — placeholder support deferred (2026-12-12)
+
+BOX-EXT-05 covers scoped Content producers, complete container formatters and
+their execution/ownership contracts. Producers can reuse admitted Content or
+prepare concrete strings with explicit styles through BOX-EXT-04. Placeholder
+binding, interpolation, captured placeholder styling and page-context value
+binding are excluded from this stage and the first extension release.
+
+Revisit those features within the broader Typst-inspired concept requested by
+the user. Its API and evaluation model remain open; no later BOX-EXT stage is
+assigned implicitly. Track the work in the
+[extension future tasks](Extension-Exec-Roadmap.md#future-tasks). Existing supplied
+text preparation and the producer/formatter-to-flow dependency remain unchanged.
+
+### BOX-EXT-05 — scoped producer/formatter execution delivered (2026-12-12)
+
+Immutable producer/container declarations carry an opaque core Capability and
+copied input associations. Names are diagnostic, not identity. Execution config
+copies per-run bindings and borrows compatible layout/text services. Callback
+objects live only in execution; produced Content records its immutable producer
+capability, and finished Boxes retain no callback or executor.
+
+Engine-facing contracts use core/native types: `layout.ContainerExecutor` and
+`content.ProducerExecutor`, whose result is a snapshot/root/exact-checkpoint
+`PreparedInput`. This is a data bridge, not another public Content abstraction.
+The facade implements the contracts and application code injects it. No engine
+imports the facade; its module placement remains provisional.
+
+Each invocation reserves configured services, but holds no paragraph-session
+borrow across callbacks. Scoped services admit exact inputs and extracted child
+scopes, expire on return, and reject re-entry/cycles. Producers may prepare concrete
+text or reuse admitted Content; string parameters are copied uninterpreted values.
+Failed nested production rolls back only newly created preparations, in reverse
+order, preserving cleanup causes. Successful preparation belongs to the host's
+text service. Closing the executor never closes borrowed layout/text services.
+
+A complete formatter must place an intact issued complete Box for every required
+input, including empty inputs. Repeated trials are alternatives, not extra
+consumption. Distinct occurrence matching and existing coverage checks reject
+omissions, substitutions, unissued native output and undeclared duplication,
+including assemblies made through lower-level APIs. This does not derive parent
+Selections or advance flow. Intrinsic execution has measurement-only services,
+requires a provider and validates finite min/max; fixed Boxes use allocation width.
+
+One MaxWork budget spans each top-level invocation and its nested hook/service
+calls, fitting steps and intrinsic checkpoints. Local MaxSteps remains separate.
+Scoped errors are sticky; swallowing one cannot publish success. Cancellation is
+cooperative, not preemption of arbitrary callback code or a CPU-time budget.
+Placeholders remain deferred; CSS/flow integration follows in BOX-EXT-06.
+See [evidence](Extension-Exec-Roadmap.md#ext-stage-05).

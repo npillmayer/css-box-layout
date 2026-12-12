@@ -19,8 +19,12 @@ Sections 1–4 describe the shared values and examples; sections 5–10 align th
 extension contracts, ownership boundaries and three proposed implementation
 stages. The first two stages keep new composites indivisible; stage 3 adds
 declared vertical and table fragmentation. BOX-EXT-00–04 and design stage 1
-are complete; BOX-EXT-05–08 remain unstarted.
-Hook and capability binding signatures remain provisional.
+are complete. BOX-EXT-05 implements scoped producer/formatter execution;
+BOX-EXT-06–08 remain unstarted. Flow and splitting signatures remain provisional.
+Placeholder binding and interpolation are deferred (2026-12-12) to a broader
+Typst-inspired concept. Placeholder examples below are future design sketches,
+not BOX-EXT-05 or first-release requirements; see the
+[future tasks](Extension-Exec-Roadmap.md#future-tasks).
 
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) breaks these stages into
 BOX-EXT-00–08 with concrete tasks and acceptance criteria. The first release ends
@@ -184,7 +188,8 @@ the preparation sessions it creates; it returns ordinary paragraph Content for
 measurement, layout and filling. Supplied text has no Document or HTML source
 identity. Its retained origin and byte ranges describe the supplied string;
 an optional template token associates the result without claiming HTML bytes.
-Placeholder binding and scoped hook execution remain BOX-EXT-05 work.
+Scoped hook execution is implemented in BOX-EXT-05. Placeholder binding is deferred
+to the broader future concept and has no assigned implementation stage.
 
 #### Binding values before layout
 
@@ -226,16 +231,16 @@ frozen output cannot simply be rewritten to contain a wider replacement.
   line-height policy, within the existing supported text profile. Font selection
   uses already configured resources and injected services, without implicit font
   discovery or loading.
-- Both supplied strings and bound placeholders use the same preparation path.
-  Placeholder syntax is a front-end choice; all values must be known for the
-  candidate before preparation and measurement.
+- Requests contain concrete supplied strings and explicit styles. Placeholder
+  binding/interpolation is deferred; a future front end may reuse this preparation
+  path once it has produced concrete text and styling.
 - The result is reusable prepared Content, with owned or stably retained text,
   styles, paint and origin associations. Existing resource-lifetime and serialized
   service-use contracts continue to apply.
 - Preparation failure publishes no content; rejected layout trials consume
   nothing and leave earlier prepared values and selected boxes unchanged.
 
-Mixed-style generated text, placeholders embedded in existing paragraphs, total
+Mixed-style generated text, placeholder binding/interpolation, total
 page counts, forward references and arbitrary markup generation remain later
 extensions. Repeating an existing table header normally reuses prepared content
 or a finished Box and does not require new text preparation. Its presentation
@@ -656,12 +661,15 @@ between authorised presentation repetition and logical consumption. The
 generated-text preparation path is defined above; general repetition and
 owning-event extensions beyond the section-7 contract remain open.
 
-## 5. Proposed extension hooks
+## 5. Extension hooks and proposed fragmentation
 
 The extension contracts use the same Content and Box values as direct calls.
 A selected portion is still a Box; there is no separate public Fragment type or
 client-facing import operation. The sketches below describe the content/extension
-facade. Core implements neutral geometry and fitting contracts beneath it; it
+facade. BOX-EXT-05 implements producers and complete formatters through
+`Producer`/`Container` declarations and per-run `Execution` bindings; see the
+[implemented signatures](Pass-Signatures.md#extension-contract-signatures).
+Fragmentation below remains a proposal. Core implements neutral geometry and fitting contracts beneath it; it
 must not import the facade's concrete content or typography types.
 The same rule applies to production `pagelayout` packages. Engine-facing hook
 interfaces belong to the owning engine, using core/native request and result
@@ -670,7 +678,7 @@ into execution. The facade sketches below do not become engine import dependenci
 
 | Operation | Input | Result |
 | --- | --- | --- |
-| Generate prepared content | Explicit document/page context and preparation services | Content |
+| Produce prepared content | Explicit application inputs and scoped preparation services | Content |
 | Compose at a width | Prepared child Content values and scoped layout services | Box |
 | Fragment a completed box | Box, usable region dimensions and its declared breaking capability | Alternatives associating a placed Box with an exact remainder Box |
 
@@ -681,28 +689,27 @@ a live callback, preparation session or page-search workspace. Reusing the box
 requires compatible execution resources when further work is requested; inspecting
 or painting accepted output does not invoke an extension.
 
-### Generated content: context above preparation
+### Generated content: producer inputs above preparation
 
-The document-level generator binds known values before affected content is
-measured. It may use the proposed text-preparation facade:
+The producer receives explicit immutable application inputs before affected
+content is measured. It may use the text-preparation facade:
 
 ```text
-produce(context, textService) -> Content
+produce(inputs, textService) -> Content
 textService.prepare(concreteText, resolvedStyle) -> Content
 ```
 
-The context is a stable snapshot for the candidate, not mutable global page
-state. HTML/CSS placeholders use captured styling; supplied strings use explicit
-styling. Both call the same paragraph preparation path from section 2. A generator
-may also reuse existing Content. Repeated presentation of an existing Box is a
-separate operation and need not prepare text again.
+Supplied strings use explicit resolved styling and the paragraph preparation path
+from section 2. A producer may also reuse admitted existing Content. Repeated
+presentation of an existing Box is a separate operation and need not prepare text
+again. Placeholder syntax, interpolation, captured placeholder styling and
+page-context value binding belong to the deferred broader concept.
 
-Page-number interpretation and placeholder binding remain above typography and
-core. Front ends preprocess text; the preparation adapter binds configured font
+Front ends preprocess text; the preparation adapter binds configured font
 services and maps neutral inputs to typography. Generated content receives
 explicit origin and lifetime associations. Generation failure publishes no
-Content; retries cannot change content belonging to earlier candidates. Total
-page counts and forward references are outside the initial profile.
+Content; retries cannot change earlier Content or selected Boxes. Producer
+execution adds no page-number, total-page-count or forward-reference semantics.
 
 ### Width-dependent composition
 
@@ -718,32 +725,47 @@ type IntrinsicFormatter interface {
     Intrinsic(MeasureRequest) (IntrinsicWidths, error)
 }
 
-type ContentMeasurements interface {
-    Intrinsic(Content) (IntrinsicWidths, error)
+type MeasurementServices interface {
+    Check() error
+    Intrinsic(Content, IntrinsicRequest) (IntrinsicWidths, error)
+    MeasureContainer(Container, layout.ContainerRequest) (IntrinsicWidths, error)
 }
 
-type ContentLayouts interface {
-    ContentMeasurements
+type LayoutServices interface {
+    MeasurementServices
     Layout(Content, LayoutRequest) (Box, error)
+    Compose(Container, layout.ContainerRequest) (Box, error)
 }
 
 type ComposeRequest struct {
-    Items        []Content // ordered, prepared logical children
-    ContentWidth float32    // definite content allocation in CSS pixels
-    Services     ContentLayouts
+    Context      context.Context
+    Items        []Content
+    ContentWidth float32
+    Services     LayoutServices
 }
 
 type MeasureRequest struct {
-    Items     []Content
-    Services  ContentMeasurements
+    Context  context.Context
+    Items    []Content
+    Width    float32
+    Services MeasurementServices
 }
 ```
 
-Request-bound context, cancellation, work limits and source/unit information are
-omitted from this sketch. Content handles preserve their source qualification
-and exact available scope; they do not expose mutable DOM or layout nodes. The
-scoped service checks that requested content belongs to the admitted items or
-explicitly admitted generated inputs. There is no second public ItemRef model.
+`NewExecution` binds these callbacks to immutable `Container` declarations and
+borrows compatible layout services. Its configured MaxWork budget spans each
+top-level invocation, nested hook/service calls, fitting steps and intrinsic
+checkpoints. Measurement callbacks receive no final-layout capability. The scoped
+service admits exact inputs and extracted child scopes, without exposing DOM or
+mutable layout nodes. It expires on return and retains no execution/input reference
+after expiry. Service errors remain failures even if a callback ignores them.
+
+Complete output must place an intact complete issued trial for every required
+input, including empty inputs. Discarded trials do not count as consumption.
+Copied attachments or native Boxes from another invocation cannot stand in for
+an issued child result. This checks supplied child scopes; it does not derive a
+parent Selection or advance a flow register. Manual geometry/spacers remain
+ordinary Box construction, and declared source duplication is still deferred.
 
 `LayoutRequest.Width` retains its existing meaning in this design: containing
 space for CSS-derived Content, line measure for an extracted or generated
@@ -813,6 +835,11 @@ Core validates geometry and declared consumption; it does not choose which table
 rows semantically belong together or which header should repeat.
 
 ### Execution and lifetime
+
+BOX-EXT-05 supplies copied per-run bindings and native engine interfaces, with
+no engine-to-facade dependency. Successful generated preparation remains owned by
+the host text service. Failure rolls back preparations created by the invocation
+and its nested producers, without closing borrowed host services.
 
 Generation and preparation must be scheduled through compatible services before
 a result is needed for fitting. Child layout runs through the scoped service;
@@ -1027,8 +1054,9 @@ validate the declared results and continuation. Rendering remains downstream.
 
 ## 9. Three implementation stages
 
-BOX-EXT-00–04 and stage 1 are complete, including supplied-text preparation.
-Stages 2–3 remain unstarted. Reuse the implemented preparation, layout
+BOX-EXT-00–05 and stage 1 are complete, including supplied-text preparation and
+scoped producer/formatter execution. Stage 2 still requires BOX-EXT-06 flow
+integration; stage 3 remains unstarted. Reuse the implemented preparation, layout
 and fitting paths; no parallel engine or compatibility-only import API is planned.
 Construction and selection targets are frozen; later bridge/hook signatures follow
 concrete ownership proofs in their assigned packages. [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) assigns
@@ -1041,7 +1069,7 @@ Introduce the Content/Box facade over existing native results and exact
 remainders. Implement checked `Compose`, ordinary `EmptyBox`/`HSpace`/`VSpace`, and
 variadic `HBox`/`VBox` with their fixed defaults. Add the minimal supplied-text
 preparation service through the typography adapter. New composites remain
-indivisible; responsive hooks, placeholder context binding and automatic CSS
+indivisible; responsive hooks, scoped producers and automatic CSS
 embedding follow in stage 2.
 
 Acceptance criteria:
@@ -1067,21 +1095,21 @@ Acceptance criteria:
 
 ### Stage 2 — Scoped generation, formatters and indivisible integration
 
-Bind document-level producers and width-dependent formatters through explicit
-execution configuration. Capture placeholder styling and bind known candidate
-values through the same text service as supplied strings. Implement scoped
+Bind Content producers and width-dependent formatters through explicit
+execution configuration. Producers use admitted Content or concrete strings and
+styles through the existing text service. Implement scoped
 Content measurement/layout, optional intrinsic sizing, typed source admission,
 static block embedding and indivisible custom-box fitting with frozen replay.
 Start at definite width; admit auto-width only with a valid intrinsic provider.
 
 Acceptance criteria:
 
-- A supplied label and a bound `Page {pageNumber}` template use the same
-  preparation path. Equal concrete text/settings have equal layout metrics while
-  retaining their distinct origins. A new page value cannot mutate an older one.
-- Generation completes before affected measurement. No font discovery, HTML
-  reparsing or paint-time substitution is hidden in the service. Unknown total
-  page counts/forward references are rejected as outside this profile.
+- A producer prepares a concrete label or reuses admitted Content, preserving
+  origin and the ordinary measurement/layout/fill API. Different explicit inputs
+  in a new invocation cannot mutate earlier Content or selected Boxes.
+- Production completes before affected measurement; stable Content does not
+  regenerate on reuse. No font discovery, HTML reparsing or paint-time generation
+  is hidden in the service. Placeholder support remains on the future-tasks list.
 - A formatter lays out unequal child Content values at two widths and returns ordinary
   Boxes; earlier geometry/content remain unchanged. Missing intrinsic capability
   fails explicitly when auto-width measurement is requested.
@@ -1148,17 +1176,16 @@ require penalty scoring, spacer disposal, append or a scripting interpreter.
   Its ownership and outward dependency direction are fixed; its module location
   remains provisional and does not block neutral Box construction. Any relocation
   updates imports and integration-test ownership without reverse engine dependencies.
-- Typed source/capability descriptors and compatible execution binding, including
-  generated Content admission before normalization and retained remainder lookup
-  without storing live callbacks in Boxes.
+- Typed source admission for BOX-EXT-06, including generated Content admission
+  before normalization and retained remainder lookup. BOX-EXT-05 already supplies
+  immutable capability descriptors and per-run execution; Boxes retain no callbacks.
 - Checked construction of split alternatives: how declared logical coverage,
   progressing endpoints, exact remainders and authorised repetitions are bound
   to one input and verified without exposing client bookkeeping.
-- Precise generated-origin inspection fields and resolved-style/context request
-  for text preparation. Private origin qualification and serialized lifetimes are
-  frozen; BOX-EXT-04 supplies the concrete text facade, while context binding
-  remains BOX-EXT-05 work.
-  Placeholder syntax belongs to its front end; neither khipu nor core evaluates it.
+- The broader Typst-inspired concept that will include placeholders/interpolation:
+  its context access, evaluation timing and style/origin associations remain open.
+  BOX-EXT-04 already supplies concrete text preparation; placeholder support has
+  no assigned BOX-EXT stage and is not required for scoped producer execution.
 - Native-table exposure of logical rows, declared row groups and fixed column
   results, plus the division of fragment decoration and enclosing CSS edges.
 - The explicit initial repetition contract and rejection of unsupported owning

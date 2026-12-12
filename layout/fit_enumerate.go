@@ -113,6 +113,10 @@ func (r *fitRun) check(box BoxID, step bool) bool {
 		return false
 	}
 	if step {
+		if err := ChargeWork(r.ctx); err != nil {
+			r.fail(box, err)
+			return false
+		}
 		if r.req.MaxSteps > 0 && r.steps >= r.req.MaxSteps {
 			r.fail(box, ErrFitLimit)
 			return false

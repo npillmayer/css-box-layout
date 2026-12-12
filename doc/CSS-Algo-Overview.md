@@ -7,7 +7,8 @@ copied inspection, ordinary spacers, fixed `HBox`/`VBox` packing and neutral
 native retention/traversal. The pagelayout adapters expose shared Box results and
 retained painting. BOX-EXT-04 (2026-12-12) adds supplied-string preparation in
 pagelayout using existing neutral core APIs. Supported CSS entry points are
-unchanged; BOX-EXT-05–08 remain unimplemented.
+unchanged. BOX-EXT-05 adds neutral capability/executor contracts and cooperative
+work budgets, with scoped execution in the facade; BOX-EXT-06–08 remain unimplemented.
 
 BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
@@ -1000,17 +1001,26 @@ typography and retained SVG decoration are exercised by the external
 adds no core semantics or dependencies and does not enable consumer pagination.
 
 <a id="initial-extension-contract"></a>
-## Initial composition contract — BOX-EXT-01–03 implemented
+## Initial composition and hook contracts — BOX-EXT-01–05 implemented
 
 The canonical `layout.Box` is immutable finished geometry with neutral
 retained-content associations. The facade's Content remains prepared input above
 core; its current home is `pagelayout/extension`, with module location provisional. The
 [signatures](Pass-Signatures.md#extension-contract-signatures) distinguish the
-implemented core API and facade adaptation from future hooks. The
+implemented core API, facade adaptation and scoped hooks from future flow/split work. The
 [frozen decisions](Exec-Roadmap.md#extension-initial-decisions) specify ownership.
 Existing CSS trees/results/fitting remain unchanged.
 Production pagelayout packages and core must not depend on the facade. Engines
 define their own hook/input contracts; application code supplies facade adapters.
+`Capability` retains immutable declaration identity/name, not callbacks or lookup
+state. `ContainerExecutor` accepts that identity and definite width, returning a
+Box or intrinsic bounds. `FixedBoxIntrinsic` reports allocation width at both
+endpoints; descendant overflow stays in the Box. The optional context work budget
+charges fitting steps and intrinsic traversal checkpoints, alongside extension
+calls. Existing local fitting limits still apply. Calls without this budget keep
+their previous behavior; callbacks must cooperate with cancellation/work limits.
+These contracts do not admit custom CSS nodes or automatically invoke extensions
+from flow; that integration remains BOX-EXT-06.
 
 - `Compose` retains declared allocation and ordered child placements; complete
   output permits signed offsets, overlap and finite overflow. Aggregate structural

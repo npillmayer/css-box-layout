@@ -1,8 +1,8 @@
 # Extension API: staged implementation roadmap
 
-Status: BOX-EXT-00–04 complete, 2026-12-12: shared contracts, construction,
-packing, native adaptation, supplied-text preparation and retained rendering.
-Design stage 1 is complete; BOX-EXT-05–08 remain unstarted. This document turns
+Status: BOX-EXT-00–05 complete, 2026-12-12: shared contracts, construction,
+packing, native adaptation, supplied-text preparation, retained rendering and
+scoped producer/formatter execution. BOX-EXT-06–08 remain unstarted. This document turns
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) into concrete
 work packages and records implementation evidence. The supported CSS profile is
 unchanged. `Content` follows the implemented `pagelayout/extension.Content` name;
@@ -27,6 +27,8 @@ The first release ends at **BOX-EXT-06**. It provides shared prepared Content an
 finished Box values, checked manual assembly, ordinary spacers, fixed variadic
 packing, supplied-text preparation, scoped producers/formatters, and indivisible
 custom content in direct region filling and static block flow.
+Placeholder binding and interpolation are deferred to a broader Typst-inspired
+concept; they are not requirements for this release. See [future tasks](#future-tasks).
 
 BOX-EXT-07–08 add optional fragmentation. They are a separate milestone, not a
 prerequisite for the first release. Existing CSS Content fitting retains its
@@ -40,7 +42,7 @@ disable ordinary paragraph/block breaking.
 | [BOX-EXT-02](#ext-stage-02) (complete) | Ordinary spacers and fixed HBox/VBox packing | 01 | 1 |
 | [BOX-EXT-03](#ext-stage-03) (complete) | Native Content/Box adaptation and retained rendering | 02 | 1 |
 | [BOX-EXT-04](#ext-stage-04) (complete) | Supplied text through the shared preparation path | 03 | 1: standalone construction milestone |
-| [BOX-EXT-05](#ext-stage-05) | Scoped generation and complete formatters | 04 | 2 |
+| [BOX-EXT-05](#ext-stage-05) (complete) | Scoped Content producers and complete formatters | 04 | 2 |
 | [BOX-EXT-06](#ext-stage-06) | Indivisible CSS/flow integration and release audit | 05 | 2: first-release milestone |
 | [BOX-EXT-07](#ext-stage-07) | Shallow vertical fragmentation and exact remainders | 06 | 3 |
 | [BOX-EXT-08](#ext-stage-08) | Native-table extension with repeated headers | 07 and completed BOX-TABLE-00–06 | 3: fragmentation milestone |
@@ -54,7 +56,7 @@ The initial profile excludes append operations on Boxes, configurable packing
 alignment, baseline packing, glue, penalties, spacer disposal at breaks,
 scripting, inline/positioned custom embedding, and coordinated column/cell cuts.
 Generated text initially means one paragraph in one explicit style with known
-values and configured fonts. Mixed styles, inline placeholder substitution,
+values and configured fonts. Mixed styles, placeholder binding/interpolation,
 arbitrary HTML evaluation, total page counts and forward references are deferred.
 Table spans, collapsed borders and reflowing table continuations remain outside
 BOX-EXT-08.
@@ -72,7 +74,7 @@ Reuse the existing paths rather than introduce another layout engine:
   `FitFragment` is native output, neither a second public finished-box category.
 - [The typography preparation adapter](../../pagelayout/preparation/typography/README.md)
   already connects itemization, paragraph preparation, retained content and
-  fitting. Extend this path for supplied text and placeholders.
+  fitting. BOX-EXT-04 exposes this path for supplied concrete text.
 
 Core owns neutral geometry, checked assembly, fitting and continuation facts.
 `pagelayout/content` owns native scopes, payloads, origins and coverage;
@@ -366,8 +368,8 @@ size/resource/origin; HTML image admission, decoding and fetching are not added.
 Both modules pass tests, race tests, build and vet. The independent checker passes
 40 core and 22 adapter records. Production imports contain no engine-to-facade edge;
 core gains no pagelayout, typography, font or paint dependency. Facade location is
-still provisional. Supplied text is implemented in BOX-EXT-04 below; hooks, flow
-embedding and fragmentation remain BOX-EXT-05–08. The first-release gate remains
+still provisional. Supplied text and scoped hooks are implemented in BOX-EXT-04–05
+below; flow embedding and fragmentation remain BOX-EXT-06–08. The first-release gate remains
 BOX-EXT-06.
 
 <a id="ext-stage-04"></a>
@@ -425,7 +427,8 @@ preparation support in `typography` as needed. **Depends on:** BOX-EXT-03.
   requires the existing explicit-marker backend). Shared whitespace processing
   precedes itemization; pre tabs expand to four spaces. There is no HTML parser
   preprocessing, markup evaluation, mixed-style input or placeholder binding.
-  BOX-EXT-05 will bind placeholders before calling this same path.
+  Placeholder binding is deferred to [future tasks](#future-tasks), outside
+  BOX-EXT-05 and the first extension release.
 - Neutral tests cover validation before backend work, origin/ranges, empty text,
   rollback, retained ownership, cancellation, service qualification and closure.
   Typography tests compare real-font supplied/source paragraphs at two widths,
@@ -441,28 +444,31 @@ document links and visual inspection of the retained SVG proof.
 <a id="ext-stage-05"></a>
 ## BOX-EXT-05 — Introduce scoped extension execution
 
-**Owners:** the extension facade, content/preparation adapters and host context
-binding; neutral capability contracts in core. **Depends on:** BOX-EXT-04.
+**Owners:** the extension facade, content/preparation adapters and host execution
+wiring; neutral capability contracts in core. **Depends on:** BOX-EXT-04.
+
+This stage supplies scoped producer and formatter execution. Producers use
+explicit application inputs, existing admitted Content or concrete text/style
+requests through BOX-EXT-04. Placeholder syntax, interpolation, captured
+placeholder styling and page-context value binding are deferred; they are not
+part of its tasks or acceptance criteria.
 
 **Tasks**
 
-- [ ] Add explicit per-run binding for Content producers and complete container
+- [x] Add explicit per-run binding for Content producers and complete container
   formatters. Retain immutable capability descriptors in values, with compatible
   execution lookup; introduce no global mutable registry or stored live service.
-- [ ] Define engine-facing hook contracts in their owning engine packages, with
+- [x] Define engine-facing hook contracts in their owning engine packages, with
   native/core types. Implement facade adapters and application-side wiring;
   pagelayout does not import the facade to invoke an extension.
-- [ ] Provide invocation-scoped child measurement/layout for admitted Content values
+- [x] Provide invocation-scoped child measurement/layout for admitted Content values
   and explicitly admitted generated inputs. Validate ownership, required coverage,
   source context and service expiry; prevent recursive dependency cycles and
   re-entry into an already borrowed preparation service.
-- [ ] Implement definite-width composition and optional intrinsic measurement.
+- [x] Implement definite-width composition and optional intrinsic measurement.
   Auto-width requests require a valid intrinsic provider; validate finite min/max
   results. Keep fixed-Box intrinsic allocation separate from descendant overflow.
-- [ ] Bind known placeholder values and captured styling from an immutable
-  candidate context before measurement. Feed resulting text through the BOX-EXT-04
-  service, also used by supplied strings; keep placeholder syntax in its front end.
-- [ ] Thread cancellation and shared work limits through speculative calls.
+- [x] Thread cancellation and shared work limits through speculative calls.
   Preserve callback causes/origins, reject invalid output atomically, and document
   cooperative callback cancellation and serialized resource lifetimes.
 
@@ -474,12 +480,13 @@ binding; neutral capability contracts in core. **Depends on:** BOX-EXT-04.
 2. Auto-width measurement with no intrinsic provider fails explicitly. A supplied
    provider produces checked finite bounds without running final layout or hiding
    a source child's fixed-width/overflow constraints.
-3. A supplied `Page 7` label and a bound `Page {pageNumber}` placeholder with the
-   same concrete settings use one preparation path and have equal layout metrics,
-   while retaining different origins. Binding page 8 leaves page 7 unchanged.
-4. Generation precedes affected measurement; repeated use of stable Content
-   does not regenerate it. Unknown total pages and forward references are outside
-   admission. No paint-time substitution or implicit font discovery occurs.
+3. A producer can prepare a concrete label through BOX-EXT-04 or reuse explicitly
+   admitted Content. Its result uses the ordinary measurement/layout/fill APIs
+   and retains its origin. A new invocation with different explicit inputs leaves
+   earlier Content and selected Boxes unchanged.
+4. Production precedes affected measurement; repeated use of stable Content
+   does not invoke its producer again. No paint-time generation, hidden HTML
+   reparsing or implicit font discovery occurs.
 5. Foreign/stale scopes, invalid coverage, undeclared duplication, dependency
    cycles, service re-entry, cancellation and callback failure produce no partial
    selection or state advance. Earlier outputs and exact retry inputs survive.
@@ -488,6 +495,49 @@ binding; neutral capability contracts in core. **Depends on:** BOX-EXT-04.
 7. Hook execution preserves the production dependency direction: engines accept
    their own interfaces and the application injects facade adapters. No engine
    signature requires facade Content, Selection or formatter declarations.
+
+**Implemented (2026-12-12)**
+
+- Core owns opaque `layout.Capability`, `ContainerExecutor`, `ContainerRequest`,
+  `FixedBoxIntrinsic` and a shared cooperative work budget. Fitting steps and
+  intrinsic traversal checkpoints charge the same budget as nested hook/service
+  calls. Existing local `MaxSteps` caps still apply; ordinary calls without a
+  shared budget keep their prior behavior.
+- `content.ProducerExecutor` returns an immutable native `PreparedInput`
+  association: snapshot, root and exact checkpoint, without a facade type or
+  execution service. `content.ValidateComposition` checks complete issued child
+  trials, distinct occurrences, missing empty children and unadmitted output,
+  alongside existing qualified source-coverage checks.
+- The facade exposes immutable `Producer`/`Container` declarations and
+  `NewExecution(ExecutionConfig)` with copied per-run bindings and borrowed layout
+  services. `Produce` returns ordinary Content with its producer capability;
+  `Compose` returns an ordinary Box. `Intrinsic` requires `IntrinsicFormatter`
+  and validates finite ordered bounds. The executor implements both native
+  engine contracts; flow admission/invocation remains BOX-EXT-06.
+- Producer callbacks receive copied string parameters/admitted Content and scoped
+  preparation services. Formatter callbacks receive admitted Content plus scoped
+  layout/measurement; measurement callbacks cannot obtain final-layout services.
+  Every required child must occur as an intact complete issued trial; discarded
+  trials consume nothing. Retained native output from another invocation is not
+  an issued child result. Manual spacer/wrapper geometry remains ordinary Box
+  construction. This does not derive a parent Selection or flow remainder.
+- Invocation services expire and drop execution/input references on return.
+  Configured services are reserved without borrowing paragraph handles across
+  callbacks. Re-entry, recursive dependencies, stale scopes and swallowed scoped
+  failures cannot publish output. Failed/canceled producer trees release newly
+  created preparations in reverse order, preserving cleanup causes and prior
+  Content. Successful preparations remain owned by the configured text service.
+
+Evidence: [hook tests](../../pagelayout/extension/hooks_test.go),
+[lifecycle tests](../../pagelayout/extension/hook_lifecycle_test.go),
+[executable example](../../pagelayout/extension/hook_example_test.go), native
+scope/coverage tests and core capability/budget tests. The
+[real-font integration test](../../pagelayout/preparation/typography/hook_test.go)
+combines CSS-sized and produced text at two widths, checks intrinsic sizing and
+reuses frozen rendering after closure with sealed preparation counters.
+Both modules pass tests/race/build/vet; the 62-record contract checker, document
+links and production dependency audit pass. Placeholder/interpolation support
+remains on the [future-tasks list](#future-tasks), with no stage assigned.
 
 <a id="ext-stage-06"></a>
 ## BOX-EXT-06 — Integrate indivisible custom boxes into flow
@@ -637,6 +687,16 @@ adapters, a client extension, and the flow/painting proof.
 8. **Design stage 3 is complete.** Spans, collapsed borders, cell/parallel-column
    splitting, penalties and spacer disposal remain unimplemented by this roadmap.
 
+## Future tasks
+
+- [ ] Revisit placeholders and interpolation within a more general concept
+  inspired by Typst. Design its inputs, context access, evaluation timing and
+  style/origin associations before committing to a placeholder API. This includes
+  examples such as `Page {pageNumber}` and any captured placeholder styling or
+  page-context binding. Reuse the concrete-text preparation path where applicable.
+  This work has no assigned BOX-EXT stage and does not block BOX-EXT-05–08 or the
+  first extension release; it is not implicitly moved into BOX-EXT-06.
+
 ## Verification and completion evidence
 
 For each package, record changed APIs/modules, contract decisions, executed
@@ -672,7 +732,7 @@ are not runtime evidence until later packages execute them.
 - [x] BOX-EXT-02: fixed packing numeric evidence recorded (2026-12-11).
 - [x] BOX-EXT-03: native adaptation and retained rendering proof recorded (2026-12-11).
 - [x] BOX-EXT-04: supplied-text preparation and retained proof; design stage 1 complete (2026-12-12).
-- [ ] BOX-EXT-05: scoped execution and placeholder/formatter evidence recorded.
+- [x] BOX-EXT-05: scoped execution and producer/formatter evidence recorded (2026-12-12).
 - [ ] BOX-EXT-06: direct/flow proof and first-release audit; design stage 2 complete.
 - [ ] BOX-EXT-07: shallow splitting and exact continuation evidence recorded.
 - [ ] BOX-EXT-08: repeated-header proof and audit; design stage 3 complete.

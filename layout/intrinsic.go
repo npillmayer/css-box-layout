@@ -124,7 +124,7 @@ type intrinsicPass struct {
 
 func (p *intrinsicPass) canceled() error {
 	if p.call != nil {
-		return p.call.Err()
+		return ChargeWork(p.call)
 	}
 	return nil
 }

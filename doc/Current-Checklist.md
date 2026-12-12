@@ -41,8 +41,16 @@ This is a planning artifact, not the algorithm contract.
   generated origins, owned text-service lifecycle and retained mixed SVG proof
   (2026-12-12). Real-font parity, two-width reuse, exact remainders and failure
   tests pass; full pagelayout tests/race/build/vet and core checks pass. Design
-  stage 1 is complete. BOX-EXT-05–08 remain unstarted. See
+  stage 1 is complete. See
   [stage evidence](Extension-Exec-Roadmap.md#ext-stage-04).
+
+- [x] BOX-EXT-05: immutable extension capabilities, native engine contracts,
+  per-run producer/formatter bindings, temporary services, complete-child coverage,
+  optional intrinsic sizing, shared work limits and producer rollback (2026-12-12).
+  Core and pagelayout tests/race/build/vet pass, including real-font two-width
+  execution and retained rendering after closure. Engine imports remain facade
+  independent; placeholders are deferred. BOX-EXT-06–08 remain unstarted. See
+  [stage evidence](Extension-Exec-Roadmap.md#ext-stage-05).
 
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker
