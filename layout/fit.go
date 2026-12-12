@@ -252,6 +252,8 @@ type OpenContainer struct {
 }
 type fitCursor struct {
 	index           int
+	custom          CustomBlock
+	customProgress  uint64
 	point           ParagraphPosition
 	checkpoint      FitPayload
 	open            []OpenContainer
@@ -269,10 +271,11 @@ type FitContinuation struct {
 	cursor  fitCursor
 }
 type FitCursorInfo struct {
-	Next      BoxID
-	Paragraph ParagraphPosition
-	Open      []OpenContainer
-	Complete  bool
+	Next           BoxID
+	Paragraph      ParagraphPosition
+	CustomProgress uint64 // consumed immediate units of Next, independent of height
+	Open           []OpenContainer
+	Complete       bool
 }
 
 func (c FitContinuation) Valid() bool { return c.program != nil }
@@ -280,7 +283,7 @@ func (c FitContinuation) Info() FitCursorInfo {
 	if !c.Valid() {
 		return FitCursorInfo{}
 	}
-	out := FitCursorInfo{Paragraph: c.cursor.point, Open: slices.Clone(c.cursor.open), Complete: c.cursor.index == len(c.program.ops)}
+	out := FitCursorInfo{Paragraph: c.cursor.point, CustomProgress: c.cursor.customProgress, Open: slices.Clone(c.cursor.open), Complete: c.cursor.index == len(c.program.ops)}
 	if !out.Complete {
 		out.Next = c.program.ops[c.cursor.index].box
 	}
@@ -290,21 +293,23 @@ func (c FitContinuation) Info() FitCursorInfo {
 // FitPosition compares material progression within one program, independently of
 // receiving width, line count or occupied extent. It cannot resume a fit.
 type FitPosition struct {
-	program   *fitProgram
-	index     int
-	paragraph ParagraphPosition
+	program        *fitProgram
+	index          int
+	paragraph      ParagraphPosition
+	customProgress uint64
 }
 type FitPositionInfo struct {
-	Next      BoxID
-	Paragraph ParagraphPosition
-	Complete  bool
+	Next           BoxID
+	Paragraph      ParagraphPosition
+	CustomProgress uint64 // consumed immediate units of Next, independent of height
+	Complete       bool
 }
 
 func (p FitPosition) Info() FitPositionInfo {
 	if p.program == nil {
 		return FitPositionInfo{}
 	}
-	info := FitPositionInfo{Paragraph: p.paragraph, Complete: p.index == len(p.program.ops)}
+	info := FitPositionInfo{Paragraph: p.paragraph, CustomProgress: p.customProgress, Complete: p.index == len(p.program.ops)}
 	if !info.Complete {
 		info.Next = p.program.ops[p.index].box
 	}
@@ -315,6 +320,9 @@ func (p FitPosition) Compare(q FitPosition) (int, bool) {
 		return 0, false
 	}
 	if c := cmp.Compare(p.index, q.index); c != 0 {
+		return c, true
+	}
+	if c := cmp.Compare(p.customProgress, q.customProgress); c != 0 {
 		return c, true
 	}
 	return p.paragraph.Compare(q.paragraph), true
@@ -373,6 +381,7 @@ type ContainerFragment struct {
 }
 type fitResult struct {
 	customs                         map[BoxID]Box
+	customSelections                map[BoxID]CustomSelection
 	next                            FitContinuation
 	fragments                       []ParagraphFragment
 	containers                      []ContainerFragment
@@ -407,7 +416,7 @@ func (a FitAlternative) End() FitPosition {
 		return FitPosition{}
 	}
 	c := a.result.next
-	return FitPosition{c.program, c.cursor.index, c.cursor.point}
+	return FitPosition{c.program, c.cursor.index, c.cursor.point, c.cursor.customProgress}
 }
 func (a FitAlternative) Continuation() FitContinuation {
 	if a.result == nil {

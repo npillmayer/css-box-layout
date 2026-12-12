@@ -178,8 +178,8 @@ formatter bindings, borrows compatible LayoutServices, optionally enables produc
 preparation through a TextService, and sets one MaxWork budget per top-level
 invocation including nested work. Scoped services enforce admission, lifetime,
 resource reservation and cycle checks. The [package guide](../../pagelayout/extension/README.md#scoped-producers-and-formatters)
-contains callback contracts and examples. Split signatures remain provisional
-until BOX-EXT-07. BOX-EXT-06 adds explicit typed CSS/flow integration below.
+contains callback contracts and examples. BOX-EXT-07 implements shallow split
+signatures below; table-specific callbacks remain future work. BOX-EXT-06 adds explicit typed CSS/flow integration below.
 Production pagelayout packages and core must not import the facade or use its
 Content/Selection types in engine interfaces. Engine-facing contracts use native
 types defined at their owning boundaries; application code wires facade adapters
@@ -217,11 +217,46 @@ func FillBlockFlow(context.Context, BlockFlow, content.BlockRequest,
 func (BlockFlowSelection) Accept(BlockFlow) (BlockFlow, error)
 ```
 
-A successful custom selection consumes its whole entry, including zero-height
-content. Only Accept derives the selected flow suffix; rejected trials leave the
+A successful custom selection consumes whole entries or declared shallow prefixes,
+including zero-height units. `Progress` includes partial entries; `Count` records
+completed entries, and `Rest` retains the exact remaining blocks. Only Accept derives the selected flow suffix; rejected trials leave the
 original register reusable. Frozen output retains no callback, fitter or queue.
 The [package example](../../pagelayout/extension/README.md#custom-block-flow)
 shows host wiring. Existing source routing and pagination are unchanged.
+
+BOX-EXT-07 adds these implemented boundaries:
+
+```go
+// layout: built-in shallow capability, sealed cuts and exact remainder Boxes
+func WithVerticalBreaks(Box) (Box, error)
+func (Box) Fragmentation() Fragmentation
+func SplitCuts(Box) []SplitCut
+func SplitAt(Box, SplitCut) (SplitAlternative, error)
+func EnumerateSplits(context.Context, SplitRequest,
+    func(SplitAlternative) bool) (FitEnumeration, error)
+func (FitAlternative) CustomSelections() map[BoxID]CustomSelection
+// SplitAlternative: Box, Rest, Progress, Complete, Matches
+// CustomSelection: Box, Rest (CustomBlock), Progress, First, Last, Matches
+
+// content: exact remainder entries; no guessed offsets
+func EnumerateBlocks(context.Context, []Block, BlockRequest, layout.ContainerExecutor,
+    func(BlockSelection) bool) (layout.FitEnumeration, error)
+func (BlockSelection) Rest() []Block
+func (BlockSelection) Progress() bool
+
+// extension: same canonical Box, with native coverage validation
+func WithVerticalBreaks(Box) (Box, error)
+
+// pagelayout: all legal alternatives, with version-qualified acceptance
+func EnumerateBlockFlow(context.Context, BlockFlow, content.BlockRequest,
+    layout.ContainerExecutor, func(BlockFlowSelection) bool) (layout.FitEnumeration, error)
+func (BlockFlowSelection) Progress() bool
+```
+
+A cut belongs to one exact Box and its declared capability; stale/foreign handles
+fail. A complete alternative has no remainder. Nested children and fixed widths
+survive resumption. Standalone-spacer boundaries are excluded. The initial policy
+is built in; no global registry or client callback is retained in finished Boxes.
 
 <a id="table-contract-signatures"></a>
 ## Table input — BOX-TABLE-01–05 core profile complete

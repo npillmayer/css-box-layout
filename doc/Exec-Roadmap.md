@@ -624,8 +624,9 @@ scoped generation/formatting with indivisible flow integration, and optional
 vertical/table fragmentation with repeated headers.
 [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) specifies tasks and acceptance
 criteria for BOX-EXT-00–08. The first-release gate is BOX-EXT-06; fragmentation
-follows in BOX-EXT-07–08. BOX-EXT-00–05 contracts, construction, packing, native
-adaptation, supplied-text preparation and scoped hooks are complete; BOX-EXT-06–08 remain unstarted. The implemented CSS
+follows in BOX-EXT-07–08. BOX-EXT-00–07 contracts, construction, packing, native
+adaptation, supplied-text preparation, scoped hooks, flow and shallow splitting
+are complete; BOX-EXT-08 remains unstarted. The implemented CSS
 profile is unchanged. Record frozen implementation decisions here as packages land.
 
 Naming decision (2026-12-11): keep `Content`, following the implemented
@@ -1095,3 +1096,23 @@ formatter, or is explicitly completed and admitted as fixed geometry. It never
 gets a guessed continuation. New composites remain indivisible; placeholders,
 penalties, spacer disposal and table-header repetition remain deferred.
 See [stage evidence and rendering proof](Extension-Exec-Roadmap.md#ext-stage-06).
+
+### BOX-EXT-07 — shallow fragmentation delivered (2026-12-12)
+
+`WithVerticalBreaks` explicitly annotates undecorated vertical assemblies. The
+built-in capability admits immediate-child boundaries without standalone spacers;
+nested groups remain intact even when independently annotated. Checked opaque
+cuts bind exact input, prefix, remainder and logical progress. The remainder Box
+itself is continuation authority, retaining fixed width and child geometry but no
+execution service. Arbitrary split callbacks and authorized table repetition are
+BOX-EXT-08 work; no callback registry is introduced here.
+
+Structural custom fitting uses actual local budgets, then checks final enclosing
+geometry and first/last CSS edges. Exact custom remainders survive projection,
+measurement and changed-width resumption without reformatting. Content exposes
+all alternatives and selects only after exhaustive success. Persistent flow keeps
+partial remainder entries at its head and checks exact-version acceptance.
+Count means completed entries; Progress also includes partial/zero-height units.
+Detached custom-unit claims reject duplicate middle fragments while allowing
+adjacent fragments to compose. No placeholder, penalty or spacer-disposal policy
+was added. See [tests and proof](Extension-Exec-Roadmap.md#ext-stage-07).

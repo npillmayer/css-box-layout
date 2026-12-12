@@ -55,7 +55,7 @@ func (p fitReplay) LayoutInline(req InlineRequest) (InlineResult, error) {
 }
 
 func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
-	result := &fitResult{customs: maps.Clone(s.customs), fragments: slices.Clone(s.paragraphs), containers: slices.Clone(s.containers), used: UsedValuesTable{}, geometry: LayoutGeometryTable{}, markers: MarkerGeometryTable{}}
+	result := &fitResult{customs: maps.Clone(s.customs), customSelections: maps.Clone(s.customSelections), fragments: slices.Clone(s.paragraphs), containers: slices.Clone(s.containers), used: UsedValuesTable{}, geometry: LayoutGeometryTable{}, markers: MarkerGeometryTable{}}
 	if !s.progress {
 		return result, true, nil
 	}

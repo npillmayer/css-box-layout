@@ -68,6 +68,11 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 		}
 		if n.Box == BoxTable || n.Box == BoxCustom {
 			if tables[n.BoxID] {
+				if n.Box == BoxCustom && n.BoxID == p.ops[c.index].box && c.custom.Valid() {
+					copy := *n
+					copy.Custom = c.custom
+					return &copy, nil
+				}
 				return n, nil // Whole unconsumed grid; never prune individual cells.
 			}
 			return nil, nil

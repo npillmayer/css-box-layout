@@ -14,6 +14,7 @@ type customBlockData struct {
 	fixed      Box
 	capability Capability
 	children   []BoxSourceRef
+	continuing bool
 }
 
 // FixedBlock admits an immutable finished interior without resizing or execution.

@@ -49,12 +49,17 @@ This is a planning artifact, not the algorithm contract.
   optional intrinsic sizing, shared work limits and producer rollback (2026-12-12).
   Core and pagelayout tests/race/build/vet pass, including real-font two-width
   execution and retained rendering after closure. Engine imports remain facade
-  independent; placeholders are deferred. BOX-EXT-07–08 remain unstarted. See
+  independent; placeholders are deferred. BOX-EXT-08 remains unstarted. See
   [stage evidence](Extension-Exec-Roadmap.md#ext-stage-05).
 - [x] BOX-EXT-06: typed custom block admission, CSS wrapper layout, whole-box
   fitting, shared Content/direct filling, native persistent flow acceptance and
   frozen two-width rendering proof (2026-12-12). First extension release complete;
-  source-document span/search integration and fragmentation remain separate.
+  source-document span/search integration remains separate.
+- [x] BOX-EXT-07: explicit shallow cuts, checked alternatives, fixed exact remainders,
+  exhaustive direct/flow enumeration and three-region continuation (2026-12-12).
+  Nested groups keep together; spacer-adjacent cuts stay excluded. Core and
+  pagelayout tests/race/build/vet pass; the closed-service split rendering proof
+  was inspected. See [stage evidence](Extension-Exec-Roadmap.md#ext-stage-07).
 
 - [x] BOX-TABLE-00: frozen core table roles, spacing, allocation/publication,
   validation and stage gates; 70 acceptance cases and an independent checker

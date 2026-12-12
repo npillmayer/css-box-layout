@@ -48,7 +48,7 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 		}
 		stop = req.Stop.cut.index
 	}
-	if stop < c.index || stop == c.index && c.point != (ParagraphPosition{}) {
+	if stop < c.index || stop == c.index && (c.point != (ParagraphPosition{}) || c.custom.Valid()) {
 		return FitFailed, fitError(p.root, ErrInvalidFit, "stop precedes continuation")
 	}
 	// The program was validated and owns its snapshot. A paragraph envelope
@@ -69,12 +69,13 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 }
 
 type fitState struct {
-	customs    map[BoxID]Box
-	cursor     fitCursor
-	paragraphs []ParagraphFragment
-	containers []ContainerFragment
-	tables     []*fitTableFragment // Frozen only for the current fragment, never a partial cursor.
-	progress   bool
+	customs          map[BoxID]Box
+	customSelections map[BoxID]CustomSelection
+	cursor           fitCursor
+	paragraphs       []ParagraphFragment
+	containers       []ContainerFragment
+	tables           []*fitTableFragment // Frozen only for the current fragment, never a partial cursor.
+	progress         bool
 }
 
 func (s fitState) fork() fitState {
@@ -84,6 +85,7 @@ func (s fitState) fork() fitState {
 	s.containers = slices.Clone(s.containers)
 	s.tables = slices.Clone(s.tables)
 	s.customs = maps.Clone(s.customs)
+	s.customSelections = maps.Clone(s.customSelections)
 	return s
 }
 

@@ -20,8 +20,9 @@ extension contracts, ownership boundaries and three proposed implementation
 stages. The first two stages keep new composites indivisible; stage 3 adds
 declared vertical and table fragmentation. BOX-EXT-00–04 and design stage 1
 are complete. BOX-EXT-05–06 complete design stage 2 with scoped execution and
-indivisible custom flow/region placement. BOX-EXT-07–08 remain unstarted; splitting
-signatures remain provisional. The source-document pagination planner is unchanged.
+indivisible custom flow/region placement. BOX-EXT-07 implements shallow vertical
+splitting; BOX-EXT-08 table retention/repetition and client fragmenter binding
+remain future work. The source-document pagination planner is unchanged.
 Placeholder binding and interpolation are deferred (2026-12-12) to a broader
 Typst-inspired concept. Placeholder examples below are future design sketches,
 not BOX-EXT-05 or first-release requirements; see the
@@ -68,8 +69,8 @@ them with their left edges aligned. These defaults are fixed in the initial API.
 Other arrangements use explicit placements. Append, elastic glue, stretch/shrink
 optimization, arbitrary transforms and a TeX language interpreter are separate
 work. The construction model is TeX-inspired; it does not promise TeX primitive
-semantics. The fragmentation discussion below establishes intended behavior for
-a later extension without changing the initial indivisible assembly profile.
+semantics. Shallow fragmentation is explicitly enabled on finished vertical
+assemblies; ordinary construction remains indivisible by default.
 
 ### Topics for discussion
 
@@ -789,8 +790,14 @@ consume source text; authorised repetitions follow section 7.
 ### Fragmentation: placed Box and exact remainder
 
 Fragmentation is an optional capability on an otherwise indivisible Box. It
-operates on completed geometry and declared logical units. An illustrative
-contract matches the existing fitting enumerator:
+operates on completed geometry and declared logical units. BOX-EXT-07 implements
+`WithVerticalBreaks`, `SplitCuts`, checked `SplitAt` and `EnumerateSplits`. The
+initial descriptor carries a built-in shallow policy and immutable capability
+identity. A `SplitCut` belongs to one exact Box; `SplitAlternative.Rest()` is the
+exact fixed remainder and continuation. There is no separate public offset or
+client callback in this stage. See the [implemented signatures](Pass-Signatures.md#extension-contract-signatures).
+
+For BOX-EXT-08, the proposed client fragmenter contract builds on that boundary:
 
 ```go
 type BoxFragmenter interface {
@@ -898,7 +905,9 @@ Content operations remain transactional; `FlowBlock` exports a native entry.
 `pagelayout.FillBlockFlow` fits a persistent FIFO prefix and returns an explicit
 version-qualified acceptance. It is independent of source-document span planning.
 The [roadmap evidence](Extension-Exec-Roadmap.md#ext-stage-06) records the current
-API and proof. Static block embedding is the first CSS target. The custom interior forms a
+API and proof. BOX-EXT-07 adds `EnumerateBlocks` / `EnumerateBlockFlow` and exact
+partial remainder entries. Selection publishes only after exhaustion; `Progress`
+includes partial units while `Count` counts completed flow entries. Static block embedding is the first CSS target. The custom interior forms a
 containment boundary, so internal margins cannot collapse into outer flow.
 For splitting, account for already placed content and applicable wrapper edges
 when offering the usable budget and validating the final prefix. The extension
@@ -1062,7 +1071,8 @@ validate the declared results and continuation. Rendering remains downstream.
 ## 9. Three implementation stages
 
 BOX-EXT-00–06 and stages 1–2 are complete, including supplied-text preparation,
-scoped execution and bounded indivisible flow integration; stage 3 remains unstarted. Reuse the implemented preparation, layout
+scoped execution and bounded indivisible flow integration. BOX-EXT-07 completes
+the shallow vertical part of stage 3; BOX-EXT-08 remains unstarted. Reuse the implemented preparation, layout
 and fitting paths; no parallel engine or compatibility-only import API is planned.
 Construction and selection targets are frozen; later bridge/hook signatures follow
 concrete ownership proofs in their assigned packages. [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) assigns
@@ -1133,9 +1143,9 @@ Acceptance criteria:
 
 ### Stage 3 — Shallow vertical breaking and repeated-header tables
 
-Add the declared Box fragmentation capability and checked split alternatives.
-Implement immediate-child cuts with explicit keep-together grouping and exact
-remainder Boxes. Extend native-table retention/adaptation to expose logical
+BOX-EXT-07 implements the declared shallow capability, checked alternatives,
+immediate-child cuts, explicit keep-together grouping and exact remainder Boxes.
+The table portion remains BOX-EXT-08: extend native-table retention/adaptation to expose logical
 rows/groups and resolved column/cell geometry. Implement the repeated-header
 example as a client extension, with explicit presentation-repetition accounting.
 Use the same protocol in direct region filling and the flow bridge; do not

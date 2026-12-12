@@ -9,7 +9,8 @@ retained painting. BOX-EXT-04 (2026-12-12) adds supplied-string preparation in
 pagelayout using existing neutral core APIs. Supported CSS entry points are
 unchanged. BOX-EXT-05 adds neutral capability/executor contracts and cooperative
 work budgets, with scoped execution in the facade. BOX-EXT-06 adds indivisible
-custom blocks and a bounded content/flow bridge; BOX-EXT-07–08 remain unimplemented.
+custom blocks and a bounded content/flow bridge. BOX-EXT-07 adds declared shallow
+vertical fragmentation; BOX-EXT-08 table repetition remains unimplemented.
 
 BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
@@ -1008,10 +1009,12 @@ The canonical `layout.Box` is immutable finished geometry with neutral
 retained-content associations. The facade's Content remains prepared input above
 core; its current home is `pagelayout/extension`, with module location provisional. The
 [signatures](Pass-Signatures.md#extension-contract-signatures) distinguish the
-implemented core API, facade adaptation, scoped hooks and flow from future split work. The
+implemented core API, facade adaptation, scoped hooks, flow and shallow splitting
+from future table repetition. The
 [frozen decisions](Exec-Roadmap.md#extension-initial-decisions) specify ownership.
 Ordinary CSS layout and paragraph fragmentation retain their behavior. Custom
-interiors have a separate typed admission and remain indivisible.
+interiors have a separate typed admission and remain indivisible unless shallow
+vertical cuts are explicitly declared.
 Production pagelayout packages and core must not depend on the facade. Engines
 define their own hook/input contracts; application code supplies facade adapters.
 `Capability` retains immutable declaration identity/name, not callbacks or lookup
@@ -1048,7 +1051,7 @@ from flow by itself; BOX-EXT-06 adds explicit admission and whole-entry acceptan
   duplicate source consumption. Only host acceptance advances Content/registers.
 - Invalid values fail atomically. Valid empties, exhausted Content, exhaustive
   no-fit and interrupted/failed enumeration remain distinct. New compositions
-  stay indivisible until explicit BOX-EXT-07 capabilities are implemented.
+  stay indivisible unless `WithVerticalBreaks` declares immediate-child cuts.
 
 BOX-EXT-01 implements `Valid`, `Info`, `Children`, `Compose` and structured
 `BoxError`/`ErrInvalidBox` failures. A childless `Compose` can allocate zero on
@@ -1107,6 +1110,39 @@ fixed boxes report their allocation width, while CSS wrapper edges are added by
 the ordinary pass. Core stores no facade Content or page/register policy. The
 content adapter and bounded `pagelayout.BlockFlow` bridge are described in the
 [execution evidence](Extension-Exec-Roadmap.md#ext-stage-06).
+
+### Shallow custom fragmentation — BOX-EXT-07
+
+`WithVerticalBreaks` annotates a nonempty, undecorated vertical assembly with a
+capability identity. Its immediate children remain whole, even if independently
+annotated. Plain Boxes have only whole completion. A childless Box without retained
+content is an ordinary spacer; neither adjacent boundary is admitted. No spacer is
+removed. General cuts, penalties and table repetition remain deferred.
+
+`SplitCuts` issues opaque input-qualified handles; `SplitAt` checks exact ownership
+and returns a sealed prefix, exact remainder and logical unit count. Remainders
+preserve the capability and original allocation width, retaining unchanged child
+Boxes packed from zero. The remainder Box itself is continuation authority; no
+coordinate/height reconstructs consumption. A complete choice has no remainder.
+`EnumerateSplits` offers all fitting prefixes, longest first, with the existing
+Exhausted/Stopped/Failed protocol and cancellation/work limits.
+
+Custom structural fitting accounts for prior flow and opening wrapper edges before
+checking candidate interiors; final replay checks all geometry and closing edges.
+First/last wrapper facts omit opening edges on continuation and closing edges on
+partial output. `CustomSelections` carries sealed input/prefix/remainder facts;
+structural positions count partial custom units independently of height. Child
+projection and intrinsic measurement preserve exact remaining fixed geometry.
+Resumption never invokes the original formatter, even at a changed receiver width.
+Core retains no callback, facade Content, generic-register policy or page semantics.
+
+The native content adapter exposes all alternatives through `EnumerateBlocks`.
+Selecting `FitBlocks` publishes most logical progress only after exhaustion.
+`BlockSelection.Rest` preserves exact remaining entries. Flow acceptance is
+input-version qualified; partial custom output advances `Progress` without adding
+to the completed-entry `Count`. Detached coverage includes custom unit ranges, so
+separate fragments compose but repeated middle fragments fail. Final wrapper and
+primitive bounds are checked before publication; retained painting performs no work.
 
 ## 6) Explicit deferrals (not yet)
 

@@ -1,9 +1,9 @@
 # Extension API: staged implementation roadmap
 
-Status: BOX-EXT-00–06 complete, 2026-12-12: shared contracts, construction,
+Status: BOX-EXT-00–07 complete, 2026-12-12: shared contracts, construction,
 packing, native adaptation, supplied-text preparation, retained rendering and
-scoped execution and indivisible custom flow/region placement. Design stages 1–2
-are complete; BOX-EXT-07–08 remain unstarted. This document turns
+scoped execution, custom flow/region placement and declared shallow fragmentation.
+Design stages 1–2 and the vertical part of stage 3 are complete; BOX-EXT-08 remains unstarted. This document turns
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) into concrete
 work packages and records implementation evidence. Ordinary CSS behavior and
 HTML loading profiles are unchanged; typed custom block admission is explicit. `Content` follows the implemented `pagelayout/extension.Content` name;
@@ -45,7 +45,7 @@ disable ordinary paragraph/block breaking.
 | [BOX-EXT-04](#ext-stage-04) (complete) | Supplied text through the shared preparation path | 03 | 1: standalone construction milestone |
 | [BOX-EXT-05](#ext-stage-05) (complete) | Scoped Content producers and complete formatters | 04 | 2 |
 | [BOX-EXT-06](#ext-stage-06) | Indivisible CSS/flow integration and release audit | 05 | 2: first-release milestone |
-| [BOX-EXT-07](#ext-stage-07) | Shallow vertical fragmentation and exact remainders | 06 | 3 |
+| [BOX-EXT-07](#ext-stage-07) (complete) | Shallow vertical fragmentation and exact remainders | 06 | 3 |
 | [BOX-EXT-08](#ext-stage-08) | Native-table extension with repeated headers | 07 and completed BOX-TABLE-00–06 | 3: fragmentation milestone |
 
 Execute packages in this order. A package is complete only when its tasks and
@@ -632,19 +632,19 @@ fill and flow consumers. **Depends on:** BOX-EXT-06.
 
 **Tasks**
 
-- [ ] Finalize the optional fragmentation descriptor and checked alternative
+- [x] Finalize the optional fragmentation descriptor and checked alternative
   builders. Bind each placed Box, exact remainder Box, logical progress and
   immutable continuation to one qualified input and compatible capability.
-- [ ] Implement declared immediate-child cuts for vertical assemblies. Retain
+- [x] Implement declared immediate-child cuts for vertical assemblies. Retain
   nested groups and fixed child geometry; use no recursive flattening, clipping
   or height-derived reconstruction of consumption.
-- [ ] Enumerate all admitted fitting prefixes, including shorter choices and
+- [x] Enumerate all admitted fitting prefixes, including shorter choices and
   completion when available. Preserve Exhausted/Stopped/Failed; a selecting facade
   publishes a best choice or exhaustive no-fit only after complete enumeration.
-- [ ] Resume exact remainder Boxes through the same direct-fill/flow mechanism,
+- [x] Resume exact remainder Boxes through the same direct-fill/flow mechanism,
   with actual usable budgets and final wrapper/bounds validation. Advance only
   accepted choices and replay accepted prefixes without callbacks.
-- [ ] Add numeric, ownership, interruption and multi-region continuation tests.
+- [x] Add numeric, ownership, interruption and multi-region continuation tests.
   Limit initial admitted cuts to boundaries without standalone spacers; document
   that broader cuts await the deferred spacer/penalty policy.
 
@@ -668,6 +668,41 @@ fill and flow consumers. **Depends on:** BOX-EXT-06.
    changed receiving width does not silently reflow the fixed remainder.
 7. Standalone spacer cuts are not admitted, trimmed or assigned penalty values.
    Ordinary composition still retains all spacer dimensions.
+
+**Implementation evidence (2026-12-12)**
+
+- Core [fragmentation.go](../layout/fragmentation.go) adds `WithVerticalBreaks`,
+  an immutable capability descriptor, qualified `SplitCut` handles, checked
+  `SplitAt`, and exhaustive `EnumerateSplits`. The exact remainder Box is the
+  continuation; there is no client-supplied offset or callback in it. The initial
+  capability uses the built-in shallow policy. Client fragmenter binding and
+  authorized repeated headers remain BOX-EXT-08.
+- [fit_custom.go](../layout/fit_custom.go) retains each sealed `CustomSelection`
+  and carries exact fixed remainders in structural continuations. Logical position,
+  child-scope projection and intrinsic measurement preserve partial custom input.
+  Usable budgets account for prior entries/opening edges; final geometry also
+  checks closing edges, descendants and exact-owner text overflow permissions.
+- [content.Block](../../pagelayout/content/block.go) shares `EnumerateBlocks` and
+  selecting `FitBlocks` between direct filling and the persistent
+  [flow bridge](../../pagelayout/block_flow.go). `Progress` includes partial and
+  zero-height units; `Count` counts completed entries. Detached wrappers retain
+  first/last edges and disjoint custom-unit coverage, including intermediate
+  fragments with neither opening nor closing claims.
+- [Core regressions](../layout/fragmentation_test.go) cover flat/nested prefixes,
+  annotated inner groups, spacers, fixed widths, fractional fit boundaries,
+  foreign/stale/fabricated cuts, interrupted enumeration, CSS edges, exact
+  continuation, scope projection and measurement without the formatter.
+  [Direct/flow regressions](../../pagelayout/block_split_test.go) compare all legal
+  choices, three-region resumption, no-fit/retry, zero-height progress, stale
+  acceptance, duplicate intermediate coverage and failure after a provisional fit.
+- The [real-font proof](../../pagelayout/paint/typography/block_split_test.go)
+  splits native and supplied content, closes all services, resumes the fixed
+  remainder at a wider region through both APIs, and paints twice without work.
+  [split-flow.svg](../../pagelayout/extension/testdata/proof/split-flow.svg) was
+  rendered and visually inspected. Existing proofs remain unchanged.
+- Core and pagelayout release checks: full tests, race tests, build and vet.
+  Engine imports remain facade-independent; no dependency was added. Placeholders,
+  penalties, spacer disposal and table repetition remain deferred.
 
 <a id="ext-stage-08"></a>
 ## BOX-EXT-08 — Prove table fragmentation with repeated headers
@@ -773,5 +808,5 @@ are not runtime evidence until later packages execute them.
 - [x] BOX-EXT-04: supplied-text preparation and retained proof; design stage 1 complete (2026-12-12).
 - [x] BOX-EXT-05: scoped execution and producer/formatter evidence recorded (2026-12-12).
 - [x] BOX-EXT-06: direct/flow proof and first-release audit; design stage 2 complete (2026-12-12).
-- [ ] BOX-EXT-07: shallow splitting and exact continuation evidence recorded.
+- [x] BOX-EXT-07: shallow splitting and exact continuation evidence recorded.
 - [ ] BOX-EXT-08: repeated-header proof and audit; design stage 3 complete.

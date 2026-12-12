@@ -36,7 +36,8 @@ func (c FitContinuation) BlockChild(child BoxID) (FitContinuation, error) {
 	start := p.cuts[fitEdge{child, BoundaryBefore}].index
 	// Public after-cuts include adjoining ancestor exits. Find this block's own
 	// exit so the projected program cannot execute any of those parent edges.
-	// An indivisible table consists of one operation and has no separate exit.
+	// Tables and custom blocks consist of one operation with no separate exit.
+	// Partial custom progress is retained inside that operation.
 	end := start + 1
 	if node.Box != BoxTable && node.Box != BoxCustom {
 		for end <= len(p.ops) && (p.ops[end-1].kind != fitExit || p.ops[end-1].box != child) {
@@ -79,7 +80,11 @@ func (c FitContinuation) BlockChild(child BoxID) (FitContinuation, error) {
 		}
 	}
 	var cursor fitCursor
-	if c.cursor.index > start {
+	if c.cursor.index == start && node.Box == BoxCustom {
+		cursor = c.cursor
+		cursor.index = 0
+		cursor.open = nil
+	} else if c.cursor.index > start {
 		at := slices.IndexFunc(c.cursor.open, func(o OpenContainer) bool { return o.Box == child })
 		if at < 0 {
 			return FitContinuation{}, fitError(child, ErrInvalidFit, "continued child is not open")

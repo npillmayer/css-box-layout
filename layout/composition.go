@@ -13,9 +13,10 @@ import (
 type Box struct{ data *boxData }
 
 type boxData struct {
-	info     BoxInfo
-	children []Placement
-	retained boxRetained
+	info          BoxInfo
+	children      []Placement
+	retained      boxRetained
+	fragmentation *verticalFragmentation
 }
 
 // OptionalBaseline is a metric measured from the top of a Box's allocation.
