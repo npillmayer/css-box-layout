@@ -117,6 +117,7 @@ const (
 	fitEnter fitOpKind = iota
 	fitGroup
 	fitExit
+	fitCustom
 	fitTable // One indivisible operation; its internal boundaries are provenance only.
 )
 
@@ -167,15 +168,18 @@ type StructuralFitter struct {
 }
 
 // StructuralFitOptions supplies intrinsic measurement for auto-width atomics/tables,
-// visible-marker metrics and a source-font fallback. Services never enter results.
+// visible-marker metrics, custom-container execution and a source-font fallback.
+// Services never enter results.
 type StructuralFitOptions struct {
+	Containers ContainerExecutor
 	Intrinsic  IntrinsicMeasurer
 	FontSizePx float32
 	Markers    MarkerMeasurer
 }
 
 // NewStructuralFitter snapshots normalized static flow. It supports resolved
-// CSS widths/edges, margin collapse, indivisible inline atomics and GFM tables. Use
+// CSS widths/edges, margin collapse, indivisible atomics, tables and custom blocks.
+// A paragraph service is required only if the scope has paragraph/table operations. Use
 // NewStructuralFitterWithOptions for auto-width intrinsics or visible markers.
 func NewStructuralFitter(root *LayoutNode, paragraphs ParagraphFitter) (*StructuralFitter, error) {
 	return NewStructuralFitterWithOptions(root, paragraphs, StructuralFitOptions{})
@@ -187,7 +191,10 @@ func NewStructuralFitterWithOptions(root *LayoutNode, paragraphs ParagraphFitter
 	if _, err := validateTableTree(root); err != nil {
 		return nil, tableFitError(root, err)
 	}
-	if root == nil || !IsBlockLevel(root.Box) || nilInterfaceValue(paragraphs) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
+	if err := validateCustomTree(root, false); err != nil {
+		return nil, err
+	}
+	if root == nil || !IsBlockLevel(root.Box) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
 		return nil, fitError(0, ErrInvalidFit, "block root, paragraph service and valid font size required")
 	}
 	if nilInterfaceValue(options.Intrinsic) {
@@ -202,6 +209,13 @@ func NewStructuralFitterWithOptions(root *LayoutNode, paragraphs ParagraphFitter
 	p, err := snapshotFitProgram(root, options.FontSizePx)
 	if err != nil {
 		return nil, err
+	}
+	if nilInterfaceValue(paragraphs) {
+		for _, op := range p.ops {
+			if op.kind == fitGroup || op.kind == fitTable {
+				return nil, fitError(op.box, ErrInvalidFit, "paragraph service required")
+			}
+		}
 	}
 	return &StructuralFitter{program: p, paragraphs: paragraphs, options: options}, nil
 }
@@ -358,6 +372,7 @@ type ContainerFragment struct {
 	Edges       BoxEdges
 }
 type fitResult struct {
+	customs                         map[BoxID]Box
 	next                            FitContinuation
 	fragments                       []ParagraphFragment
 	containers                      []ContainerFragment

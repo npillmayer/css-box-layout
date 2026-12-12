@@ -307,7 +307,7 @@ func TestListAuditConcurrentInvocations(t *testing.T) {
 			defer wg.Done()
 			width := float32(50 + 10*i)
 			p := newListFitParagraphs(t, root, words)
-			flow, err := FlowLayout(root, markerUsed(t, root, width, 16), p, p, LayoutContext{}, LayoutOptions{marker})
+			flow, err := FlowLayout(root, markerUsed(t, root, width, 16), p, p, LayoutContext{}, LayoutOptions{Markers: marker})
 			if err != nil {
 				t.Error(err)
 				return

@@ -1,6 +1,9 @@
 package layout
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 // BuildLayoutTree builds normal-flow input. Use BuildLayoutTrees when fixed
 // boxes may occur: this entry point returns ErrFixedLayoutRequired rather than
@@ -85,6 +88,12 @@ func FlowLayout(
 	if err := markers.measure(used, opts.Markers); err != nil {
 		return nil, err
 	}
+	call := opts.Context
+	if call == nil {
+		call = context.Background()
+	}
+	custom := &customFlow{InlineLayouter: inline, ctx: call, executor: opts.Containers, boxes: map[BoxID]Box{}}
+	inline = custom
 	geom := make(LayoutGeometryTable)
 	_, err = layoutBlockContainer(root, used, geom, inline, intrinsic, true, markers)
 	if err != nil {
@@ -95,6 +104,7 @@ func FlowLayout(
 		return nil, err
 	}
 	return &LayoutResult{
+		Custom:   custom.boxes,
 		Root:     root,
 		Geometry: geom,
 		Markers:  markerGeometry,
@@ -117,6 +127,7 @@ func ComputeLayoutWithConstraints(
 // root. Treat results as read-only; use a new tree for changed styles/structure.
 // FlowLayout does not retain or mutate the caller's used-values table.
 type LayoutResult struct {
+	Custom   map[BoxID]Box // frozen interiors; positions are the owning content origins
 	Root     *LayoutNode
 	Geometry LayoutGeometryTable
 	Markers  MarkerGeometryTable
@@ -183,6 +194,18 @@ func layoutBlockContent(
 	isRoot bool,
 	markers *markerPass,
 ) (blockContentResult, error) {
+	if node.Box == BoxCustom {
+		p, ok := inline.(customLayout)
+		if !ok {
+			return blockContentResult{}, ErrUnsupportedCapability
+		}
+		b, err := p.customBox(node, used[node.BoxID].ContentWidth)
+		if err != nil {
+			return blockContentResult{}, err
+		}
+		i, _ := b.Info()
+		return blockContentResult{Height: i.Height}, nil
+	}
 	if node.Replaced != nil {
 		return blockContentResult{Height: node.Replaced.Height}, nil
 	}

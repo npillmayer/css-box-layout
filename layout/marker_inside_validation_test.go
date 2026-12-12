@@ -170,7 +170,7 @@ func TestInsideMarkerMalformedTrees(t *testing.T) {
 			if got, err := ResolveUsedValues(root, ResolveContext{}); got != nil || !errors.Is(err, ErrInvalidList) {
 				t.Fatal("used", got, err)
 			}
-			if got, err := FlowLayout(root, used, inline, measure, LayoutContext{}, LayoutOptions{service}); got != nil || !errors.Is(err, ErrInvalidList) {
+			if got, err := FlowLayout(root, used, inline, measure, LayoutContext{}, LayoutOptions{Markers: service}); got != nil || !errors.Is(err, ErrInvalidList) {
 				t.Fatal("flow", got, err)
 			}
 			if got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}, FontSizePx: 16}, measure, service); got != (IntrinsicWidths{}) || !errors.Is(err, ErrInvalidList) {
@@ -201,7 +201,7 @@ func TestInsideMarkerPlacementProtocol(t *testing.T) {
 	u := markerUsed(t, root, 100, 16)
 	service := markerMeasureFunc(testMarkerService)
 	good := InlineResult{Extent: InlineExtent{W: 10, H: 6}, Markers: []MarkerPlacement{{Marker: root.Marker.ID}}}
-	first, err := FlowLayout(root, u, resultFunc(func(InlineRequest) (InlineResult, error) { return good, nil }), nil, LayoutContext{}, LayoutOptions{service})
+	first, err := FlowLayout(root, u, resultFunc(func(InlineRequest) (InlineResult, error) { return good, nil }), nil, LayoutContext{}, LayoutOptions{Markers: service})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestInsideMarkerPlacementProtocol(t *testing.T) {
 			bad := good
 			bad.Markers = append([]MarkerPlacement(nil), good.Markers...)
 			tc.edit(&bad)
-			if res, err := FlowLayout(root, u, resultFunc(func(InlineRequest) (InlineResult, error) { return bad, nil }), nil, LayoutContext{}, LayoutOptions{service}); res != nil || !errors.Is(err, ErrMarkerProtocol) {
+			if res, err := FlowLayout(root, u, resultFunc(func(InlineRequest) (InlineResult, error) { return bad, nil }), nil, LayoutContext{}, LayoutOptions{Markers: service}); res != nil || !errors.Is(err, ErrMarkerProtocol) {
 				t.Fatal("bad placement accepted", res, err)
 			}
 			if !reflect.DeepEqual(before, first.Markers) {
@@ -243,14 +243,14 @@ func TestInsideMarkerPlacementProtocol(t *testing.T) {
 			out := markerLine(req, 8, 2)
 			out.Markers = []MarkerPlacement{{Marker: 999}}
 			return out, nil
-		}), nil, LayoutContext{}, LayoutOptions{service}); res != nil || !errors.Is(err, ErrMarkerProtocol) {
+		}), nil, LayoutContext{}, LayoutOptions{Markers: service}); res != nil || !errors.Is(err, ErrMarkerProtocol) {
 			t.Fatal("unexpected placement", res, err)
 		}
 	}
 	zero := markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) { return MarkerMetrics{}, nil })
 	if res, err := FlowLayout(root, u, resultFunc(func(req InlineRequest) (InlineResult, error) {
 		return InlineResult{Markers: []MarkerPlacement{{Marker: root.Marker.ID}}, AllowsMarginCollapse: true}, nil
-	}), nil, LayoutContext{}, LayoutOptions{zero}); res != nil || !errors.Is(err, ErrMarkerProtocol) {
+	}), nil, LayoutContext{}, LayoutOptions{Markers: zero}); res != nil || !errors.Is(err, ErrMarkerProtocol) {
 		t.Fatal("zero marker certified collapse", res, err)
 	}
 	// Retained provider data cannot alter published value geometry.
@@ -262,7 +262,7 @@ func TestInsideMarkerPlacementProtocol(t *testing.T) {
 	fractional := markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) {
 		return MarkerMetrics{Width: .1, Height: .1, Baseline: .1, Gap: .4}, nil
 	})
-	if _, err := FlowLayout(root, u, newListParagraphs(t, nil), nil, LayoutContext{}, LayoutOptions{fractional}); err != nil {
+	if _, err := FlowLayout(root, u, newListParagraphs(t, nil), nil, LayoutContext{}, LayoutOptions{Markers: fractional}); err != nil {
 		t.Fatal("fractional advance", err)
 	}
 }
@@ -280,7 +280,7 @@ func TestInsideMarkerTranslatedBounds(t *testing.T) {
 	})
 	// Each local box, marker and paragraph extent is finite, but translating
 	// the marker's right edge through its parent exceeds the coordinate domain.
-	if got, err := FlowLayout(root, markerUsed(t, root, 0, 16), newListParagraphs(t, nil), nil, LayoutContext{}, LayoutOptions{service}); got != nil || !errors.Is(err, ErrMarkerProtocol) {
+	if got, err := FlowLayout(root, markerUsed(t, root, 0, 16), newListParagraphs(t, nil), nil, LayoutContext{}, LayoutOptions{Markers: service}); got != nil || !errors.Is(err, ErrMarkerProtocol) {
 		t.Fatal("translated marker overflow", got, err)
 	}
 }

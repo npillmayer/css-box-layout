@@ -69,6 +69,9 @@ func validateNormalFlowParticipants(n *LayoutNode) error {
 	if _, err := validateTableTree(n); err != nil {
 		return err
 	}
+	if err := validateCustomTree(n, false); err != nil {
+		return err
+	}
 	if err := validateMarkerTrees(n); err != nil {
 		return err
 	}
@@ -76,6 +79,9 @@ func validateNormalFlowParticipants(n *LayoutNode) error {
 }
 
 func validateNormalFlowPositions(n *LayoutNode) error {
+	if err := validateCustomNode(n); err != nil {
+		return err
+	}
 	if n == nil {
 		return nil
 	}

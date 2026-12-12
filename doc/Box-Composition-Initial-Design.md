@@ -19,8 +19,9 @@ Sections 1–4 describe the shared values and examples; sections 5–10 align th
 extension contracts, ownership boundaries and three proposed implementation
 stages. The first two stages keep new composites indivisible; stage 3 adds
 declared vertical and table fragmentation. BOX-EXT-00–04 and design stage 1
-are complete. BOX-EXT-05 implements scoped producer/formatter execution;
-BOX-EXT-06–08 remain unstarted. Flow and splitting signatures remain provisional.
+are complete. BOX-EXT-05–06 complete design stage 2 with scoped execution and
+indivisible custom flow/region placement. BOX-EXT-07–08 remain unstarted; splitting
+signatures remain provisional. The source-document pagination planner is unchanged.
 Placeholder binding and interpolation are deferred (2026-12-12) to a broader
 Typst-inspired concept. Placeholder examples below are future design sketches,
 not BOX-EXT-05 or first-release requirements; see the
@@ -891,7 +892,13 @@ block. Source-less Content likewise needs a supported content entry, not a
 fabricated DOM node. Native tables remain tables; an optional fragmentation
 adapter exposes their logical rows and retained geometry through the common model.
 
-Static block embedding is the first CSS target. The custom interior forms a
+BOX-EXT-06 implements this boundary with `layout.CustomBlock` / `BoxCustom`,
+`content.Block`, and facade `NewBoxContent` / `NewContainerContent`. The shared
+Content operations remain transactional; `FlowBlock` exports a native entry.
+`pagelayout.FillBlockFlow` fits a persistent FIFO prefix and returns an explicit
+version-qualified acceptance. It is independent of source-document span planning.
+The [roadmap evidence](Extension-Exec-Roadmap.md#ext-stage-06) records the current
+API and proof. Static block embedding is the first CSS target. The custom interior forms a
 containment boundary, so internal margins cannot collapse into outer flow.
 For splitting, account for already placed content and applicable wrapper edges
 when offering the usable budget and validating the final prefix. The extension
@@ -1054,9 +1061,8 @@ validate the declared results and continuation. Rendering remains downstream.
 
 ## 9. Three implementation stages
 
-BOX-EXT-00–05 and stage 1 are complete, including supplied-text preparation and
-scoped producer/formatter execution. Stage 2 still requires BOX-EXT-06 flow
-integration; stage 3 remains unstarted. Reuse the implemented preparation, layout
+BOX-EXT-00–06 and stages 1–2 are complete, including supplied-text preparation,
+scoped execution and bounded indivisible flow integration; stage 3 remains unstarted. Reuse the implemented preparation, layout
 and fitting paths; no parallel engine or compatibility-only import API is planned.
 Construction and selection targets are frozen; later bridge/hook signatures follow
 concrete ownership proofs in their assigned packages. [Extension-Exec-Roadmap.md](Extension-Exec-Roadmap.md) assigns
@@ -1176,9 +1182,9 @@ require penalty scoring, spacer disposal, append or a scripting interpreter.
   Its ownership and outward dependency direction are fixed; its module location
   remains provisional and does not block neutral Box construction. Any relocation
   updates imports and integration-test ownership without reverse engine dependencies.
-- Typed source admission for BOX-EXT-06, including generated Content admission
-  before normalization and retained remainder lookup. BOX-EXT-05 already supplies
-  immutable capability descriptors and per-run execution; Boxes retain no callbacks.
+- Broader source-document pagination integration beyond BOX-EXT-06’s typed
+  custom blocks and bounded register bridge. Existing source routing, span
+  ownership and search remain separate; Boxes retain no callbacks.
 - Checked construction of split alternatives: how declared logical coverage,
   progressing endpoints, exact remainders and authorised repetitions are bound
   to one input and verified without exposing client bookkeeping.

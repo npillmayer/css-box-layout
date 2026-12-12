@@ -233,7 +233,7 @@ func TestOutsideMarkerNestedIsolationAndCollapse(t *testing.T) {
 			t.Fatal("barrier produced extra paragraph")
 		}
 		return markerLine(r, 8, 2), nil
-	}), nil, LayoutContext{}, LayoutOptions{markerMeasureFunc(testMarkerService)})
+	}), nil, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(testMarkerService)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestOutsideMarkerNestedIsolationAndCollapse(t *testing.T) {
 	item.Style.Margin.Top = lenPx(5)
 	outer := newRenderElement(11, blockDisplay, item)
 	r := buildGroupFixture(t, outer)
-	res, err := FlowLayout(r, markerUsed(t, r, 100, 16), resultFunc(func(req InlineRequest) (InlineResult, error) { return markerLine(req, 8, 2), nil }), nil, LayoutContext{}, LayoutOptions{markerMeasureFunc(testMarkerService)})
+	res, err := FlowLayout(r, markerUsed(t, r, 100, 16), resultFunc(func(req InlineRequest) (InlineResult, error) { return markerLine(req, 8, 2), nil }), nil, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(testMarkerService)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestOutsideMarkerValidationBeforeCallbacks(t *testing.T) {
 			if got, err := ResolveUsedValues(root, ResolveContext{}); got != nil || !errors.Is(err, ErrInvalidList) {
 				t.Fatal("used", got, err)
 			}
-			if got, err := FlowLayout(root, u, inline, measure, LayoutContext{}, LayoutOptions{service}); got != nil || !errors.Is(err, ErrInvalidList) {
+			if got, err := FlowLayout(root, u, inline, measure, LayoutContext{}, LayoutOptions{Markers: service}); got != nil || !errors.Is(err, ErrInvalidList) {
 				t.Fatal("flow", got, err)
 			}
 			if got, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}}, measure, nil); got != (IntrinsicWidths{}) || !errors.Is(err, ErrInvalidList) {
@@ -325,7 +325,7 @@ func TestOutsideMarkerServiceFailures(t *testing.T) {
 	for _, metrics := range []MarkerMetrics{{-1, 6, 5, 4}, {6, -1, 0, 4}, {6, 6, -1, 4}, {6, 6, 7, 4}, {6, 6, 5, -1}, {nan, 6, 5, 4}, {6, inf, 5, 4}, {6, 6, nan, 4}, {6, 6, 5, inf}, {math.MaxFloat32, 6, 5, math.MaxFloat32}} {
 		root := buildGroupFixture(t, outsideItem(1))
 		calls := 0
-		got, err := FlowLayout(root, markerUsed(t, root, 100, 16), resultFunc(func(InlineRequest) (InlineResult, error) { calls++; return InlineResult{}, nil }), nil, LayoutContext{}, LayoutOptions{markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) { return metrics, nil })})
+		got, err := FlowLayout(root, markerUsed(t, root, 100, 16), resultFunc(func(InlineRequest) (InlineResult, error) { calls++; return InlineResult{}, nil }), nil, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) { return metrics, nil })})
 		if got != nil || !errors.Is(err, ErrMarkerProtocol) || calls != 0 {
 			t.Fatal("bad metrics", metrics, err, calls)
 		}
@@ -345,7 +345,7 @@ func TestOutsideMarkerServiceFailures(t *testing.T) {
 		r := buildGroupFixture(t, outsideItem(1))
 		used := markerUsed(t, r, 100, 16)
 		r.Style.FontSizePx = font
-		if got, err := FlowLayout(r, used, nil, nil, LayoutContext{}, LayoutOptions{markerMeasureFunc(testMarkerService)}); got != nil || !errors.Is(err, ErrInvalidList) {
+		if got, err := FlowLayout(r, used, nil, nil, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(testMarkerService)}); got != nil || !errors.Is(err, ErrInvalidList) {
 			t.Fatal("invalid source font used fallback", got, err)
 		}
 	}
@@ -366,7 +366,7 @@ func TestOutsideMarkerServiceFailures(t *testing.T) {
 				out := markerLine(req, 0, 0)
 				tc.edit(&out)
 				return out, nil
-			}), nil, LayoutContext{}, LayoutOptions{markerMeasureFunc(testMarkerService)})
+			}), nil, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(testMarkerService)})
 			if got != nil || !errors.Is(err, ErrMarkerProtocol) {
 				t.Fatal("bad anchor", got, err)
 			}

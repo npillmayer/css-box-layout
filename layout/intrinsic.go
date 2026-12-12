@@ -25,6 +25,15 @@ func MeasureIntrinsic(root *LayoutNode, ctx ResolveContext, measure IntrinsicMea
 }
 
 func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext, measure IntrinsicMeasurer, markers MarkerMeasurer) (IntrinsicWidths, error) {
+	return MeasureIntrinsicWithContainers(call, root, ctx, measure, markers, nil)
+}
+
+// MeasureIntrinsicWithContainers adds explicit custom measurement services to the
+// ordinary intrinsic pass. No formatter composition or text layout occurs.
+func MeasureIntrinsicWithContainers(call context.Context, root *LayoutNode, ctx ResolveContext, measure IntrinsicMeasurer, markers MarkerMeasurer, containers ContainerExecutor) (IntrinsicWidths, error) {
+	if call == nil {
+		return IntrinsicWidths{}, ErrInvalidFit
+	}
 	if err := call.Err(); err != nil {
 		return IntrinsicWidths{}, err
 	}
@@ -32,6 +41,9 @@ func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext
 		return IntrinsicWidths{}, nil
 	}
 	if _, err := validateTableTree(root); err != nil {
+		return IntrinsicWidths{}, err
+	}
+	if err := validateCustomTree(root, false); err != nil {
 		return IntrinsicWidths{}, err
 	}
 	if (!IsBlockContainer(root.Box) && root.Box != BoxTable) || !finite(ctx.ContainingBlock.W) || ctx.ContainingBlock.W < 0 || !finite(ctx.FontSizePx) || ctx.FontSizePx < 0 {
@@ -51,7 +63,7 @@ func measureIntrinsic(call context.Context, root *LayoutNode, ctx ResolveContext
 	}
 	metrics := newMarkerMetrics(markers)
 	metrics.resolveFonts(root, ctx.FontSizePx)
-	pass := intrinsicPass{call: call, measure: measure, markers: metrics, bounds: make(map[BoxID]IntrinsicWidths)}
+	pass := intrinsicPass{customs: containers, customWidth: ctx.ContainingBlock.W, call: call, measure: measure, markers: metrics, bounds: make(map[BoxID]IntrinsicWidths)}
 	w, _, err := pass.border(root, ctx)
 	if err != nil {
 		return IntrinsicWidths{}, err
@@ -67,6 +79,9 @@ func validateMeasureTree(n *LayoutNode, seen map[BoxID]bool) error {
 		return fmt.Errorf("invalid or repeated intrinsic box %d", n.BoxID)
 	}
 	seen[n.BoxID] = true
+	if err := validateCustomNode(n); err != nil {
+		return err
+	}
 	if err := validateListNode(n); err != nil {
 		return fmt.Errorf("box %d: %w", n.BoxID, err)
 	}
@@ -116,10 +131,12 @@ func addIntrinsic(w IntrinsicWidths, extra float64) (IntrinsicWidths, error) {
 }
 
 type intrinsicPass struct {
-	call    context.Context
-	measure IntrinsicMeasurer
-	markers *markerMetrics
-	bounds  map[BoxID]IntrinsicWidths // Content bounds only; no retained layout payload.
+	customs     ContainerExecutor
+	customWidth float32
+	call        context.Context
+	measure     IntrinsicMeasurer
+	markers     *markerMetrics
+	bounds      map[BoxID]IntrinsicWidths // Content bounds only; no retained layout payload.
 }
 
 func (p *intrinsicPass) canceled() error {
@@ -196,7 +213,26 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 	}
 	ctx := ResolveContext{FontSizePx: font, widthUnresolved: true}
 	var w IntrinsicWidths
-	if n.Box == BoxTable {
+	if n.Box == BoxCustom {
+		var err error
+		if n.Custom.Fixed().Valid() {
+			w, err = FixedBoxIntrinsic(n.Custom.Fixed())
+		} else if nilInterfaceValue(p.customs) {
+			err = ErrUnsupportedCapability
+		} else {
+			call := p.call
+			if call == nil {
+				call = context.Background()
+			}
+			w, err = p.customs.MeasureContainer(call, n.Custom.Capability(), ContainerRequest{Width: p.customWidth})
+		}
+		if err != nil {
+			return IntrinsicWidths{}, err
+		}
+		if !validIntrinsic(w) {
+			return IntrinsicWidths{}, ErrInvalidBox
+		}
+	} else if n.Box == BoxTable {
 		var err error
 		w, err = p.tableContent(n, font)
 		if err != nil {

@@ -11,6 +11,9 @@ func validateAtomicWidths(n *LayoutNode) error {
 		return fmt.Errorf("box %d: invalid replaced leaf", n.BoxID)
 	}
 	if n.Box == BoxInlineBlock {
+		if containsCustom(n) {
+			return fmt.Errorf("%w: custom block in atomic interior", ErrUnsupportedCapability)
+		}
 		s := styleOrDefault(n.Style)
 		if s.Width.Kind != LenAuto && (s.Width.Kind > LenEm || !finite(s.Width.Value) || s.Width.Value < 0) {
 			return fmt.Errorf("atomic box %d: invalid atomic width", n.BoxID)

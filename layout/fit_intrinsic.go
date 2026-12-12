@@ -18,7 +18,7 @@ type IntrinsicRequest struct {
 // Consumed children and atomics contribute nothing. Unresolved percentage
 // dependencies remain errors. The service and its borrowed views are call-local.
 func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRequest, measure IntrinsicMeasurer) (IntrinsicWidths, error) {
-	if f == nil || f.program == nil || ctx == nil || nilInterfaceValue(measure) || !finite(req.Width) || req.Width < 0 {
+	if f == nil || f.program == nil || ctx == nil || !finite(req.Width) || req.Width < 0 {
 		return IntrinsicWidths{}, fitError(0, ErrInvalidFit, "fitter, context, measurer and finite nonnegative width required")
 	}
 	p := f.program
@@ -44,7 +44,7 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 		if op.kind == fitGroup {
 			groups[op.box] = true
 		}
-		if op.kind == fitTable {
+		if op.kind == fitTable || op.kind == fitCustom {
 			tables[op.box] = true
 		}
 	}
@@ -66,7 +66,7 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 		if consumed[n.BoxID] || n.Box == BoxMarker && c.consumedMarkers[n.BoxID] {
 			return nil, nil
 		}
-		if n.Box == BoxTable {
+		if n.Box == BoxTable || n.Box == BoxCustom {
 			if tables[n.BoxID] {
 				return n, nil // Whole unconsumed grid; never prune individual cells.
 			}
@@ -116,7 +116,7 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 	if root == nil {
 		return IntrinsicWidths{}, nil
 	}
-	pass := intrinsicPass{call: ctx, measure: scoped, markers: f.markerMetrics(), bounds: map[BoxID]IntrinsicWidths{}}
+	pass := intrinsicPass{customs: f.options.Containers, customWidth: req.Width, call: ctx, measure: scoped, markers: f.markerMetrics(), bounds: map[BoxID]IntrinsicWidths{}}
 	w, _, err := pass.border(root, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: f.options.FontSizePx})
 	if err != nil {
 		return IntrinsicWidths{}, err
@@ -134,6 +134,9 @@ type scopeIntrinsicMeasurer struct {
 }
 
 func (m scopeIntrinsicMeasurer) MeasureInline(req InlineMeasureRequest) (IntrinsicWidths, error) {
+	if nilInterfaceValue(m.inner) {
+		return IntrinsicWidths{}, ErrUnsupportedFit
+	}
 	if req.Group.BoxID == m.group {
 		var err error
 		req.Checkpoint, err = cloneFitPayload(m.checkpoint)

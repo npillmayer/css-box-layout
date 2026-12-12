@@ -49,14 +49,14 @@ func TestOutsideMarkerWidthsResizeAndFailures(t *testing.T) {
 		return out, nil
 	})
 	u := markerUsed(t, root, 100, 16)
-	first, err := FlowLayout(root, u, inline, nil, LayoutContext{}, LayoutOptions{service})
+	first, err := FlowLayout(root, u, inline, nil, LayoutContext{}, LayoutOptions{Markers: service})
 	if err != nil {
 		t.Fatal(err)
 	}
 	oldMarkers, oldGeometry := maps.Clone(first.Markers), maps.Clone(first.Geometry)
 	for _, tc := range []struct{ width, font, height, x float32 }{{60, 16, 20, -36}, {100, 20, 10, -38}} {
 		values := markerUsed(t, root, tc.width, tc.font)
-		res, err := FlowLayout(root, values, inline, nil, LayoutContext{}, LayoutOptions{service})
+		res, err := FlowLayout(root, values, inline, nil, LayoutContext{}, LayoutOptions{Markers: service})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,12 +73,12 @@ func TestOutsideMarkerWidthsResizeAndFailures(t *testing.T) {
 	styled.Style.FontSizePx = 18
 	styled.Children()[0].Style = &ComputedStyle{Width: lenAuto(), FontSizePx: 32}
 	sr := buildGroupFixture(t, styled)
-	if _, err := FlowLayout(sr, markerUsed(t, sr, 100, 12), inline, nil, LayoutContext{}, LayoutOptions{service}); err != nil || fonts[len(fonts)-1] != 18 {
+	if _, err := FlowLayout(sr, markerUsed(t, sr, 100, 12), inline, nil, LayoutContext{}, LayoutOptions{Markers: service}); err != nil || fonts[len(fonts)-1] != 18 {
 		t.Fatal("source font", fonts, err)
 	}
 	// The supplied service is unused for markerless items.
 	prev := markerCalls
-	if res, err := FlowLayout(plain, markerUsed(t, plain, 100, 0), inline, nil, LayoutContext{}, LayoutOptions{service}); err != nil || len(res.Markers) != 0 || markerCalls != prev {
+	if res, err := FlowLayout(plain, markerUsed(t, plain, 100, 0), inline, nil, LayoutContext{}, LayoutOptions{Markers: service}); err != nil || len(res.Markers) != 0 || markerCalls != prev {
 		t.Fatal("none requested metrics", err)
 	}
 	boom := errors.New("provider failed")
@@ -90,7 +90,7 @@ func TestOutsideMarkerWidthsResizeAndFailures(t *testing.T) {
 		} else {
 			in = resultFunc(func(InlineRequest) (InlineResult, error) { return InlineResult{}, boom })
 		}
-		if res, err := FlowLayout(root, u, in, nil, LayoutContext{}, LayoutOptions{ms}); res != nil || !errors.Is(err, boom) {
+		if res, err := FlowLayout(root, u, in, nil, LayoutContext{}, LayoutOptions{Markers: ms}); res != nil || !errors.Is(err, boom) {
 			t.Fatal("lost callback cause/partial result", res, err)
 		}
 	}
@@ -211,7 +211,7 @@ func TestOutsideMarkerFixedAtomicForest(t *testing.T) {
 		}
 		return markerLine(req, 8, 2), nil
 	})
-	if got, err := FlowLayout(flow, markerUsed(t, flow, 100, 16), flowInline, measure, LayoutContext{}, LayoutOptions{service}); err != nil || len(got.Markers) != 1 {
+	if got, err := FlowLayout(flow, markerUsed(t, flow, 100, 16), flowInline, measure, LayoutContext{}, LayoutOptions{Markers: service}); err != nil || len(got.Markers) != 1 {
 		t.Fatal("flow atomic marker", got, err)
 	}
 	if f, err := NewStructuralFitter(flow, fitTestParagraphs(nil)); f == nil || err != nil {
@@ -249,7 +249,7 @@ func TestOutsideMarkerZeroLineAndFallbackCollapse(t *testing.T) {
 		out := markerLine(req, 0, 0)
 		out.AllowsMarginCollapse = true
 		return out, nil
-	}), nil, LayoutContext{}, LayoutOptions{markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) { return MarkerMetrics{}, nil })}); got != nil || !errors.Is(err, ErrMarkerProtocol) {
+	}), nil, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) { return MarkerMetrics{}, nil })}); got != nil || !errors.Is(err, ErrMarkerProtocol) {
 		t.Fatal("zero-line collapse certificate accepted", err)
 	}
 }
@@ -260,7 +260,7 @@ func TestOutsideMarkerCoordinateOverflow(t *testing.T) {
 	input := outsideItem(1)
 	input.Style.Padding.Left = lenPx(math.MaxFloat32 / 2)
 	root := buildGroupFixture(t, input)
-	if got, err := FlowLayout(root, markerUsed(t, root, math.MaxFloat32/2, 16), resultFunc(func(r InlineRequest) (InlineResult, error) { return markerLine(r, 0, 0), nil }), nil, LayoutContext{}, LayoutOptions{markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) {
+	if got, err := FlowLayout(root, markerUsed(t, root, math.MaxFloat32/2, 16), resultFunc(func(r InlineRequest) (InlineResult, error) { return markerLine(r, 0, 0), nil }), nil, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) {
 		return MarkerMetrics{Width: math.MaxFloat32, Height: 6, Baseline: 5}, nil
 	})}); got != nil || !errors.Is(err, ErrMarkerProtocol) {
 		t.Fatal("local marker overflow", got, err)
@@ -273,7 +273,7 @@ func TestOutsideMarkerCoordinateOverflow(t *testing.T) {
 	s.Margin.Left = lenPx(-math.MaxFloat32)
 	block.Style = &s
 	root = buildGroupFixture(t, newRenderElement(1, blockDisplay, block))
-	if got, err := FlowLayout(root, markerUsed(t, root, 0, 16), resultFunc(func(r InlineRequest) (InlineResult, error) { return markerLine(r, 0, 0), nil }), nil, LayoutContext{}, LayoutOptions{markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) {
+	if got, err := FlowLayout(root, markerUsed(t, root, 0, 16), resultFunc(func(r InlineRequest) (InlineResult, error) { return markerLine(r, 0, 0), nil }), nil, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(func(MarkerMeasureRequest) (MarkerMetrics, error) {
 		return MarkerMetrics{Width: math.MaxFloat32 / 2}, nil
 	})}); got != nil || !errors.Is(err, ErrMarkerProtocol) {
 		t.Fatal("translated marker overflow", got, err)

@@ -1070,3 +1070,28 @@ Scoped errors are sticky; swallowing one cannot publish success. Cancellation is
 cooperative, not preemption of arbitrary callback code or a CPU-time budget.
 Placeholders remain deferred; CSS/flow integration follows in BOX-EXT-06.
 See [evidence](Extension-Exec-Roadmap.md#ext-stage-05).
+
+### BOX-EXT-06 — indivisible custom flow delivered (2026-12-12)
+
+Core uses explicit CustomBlock descriptors and BoxCustom normalization, never a
+replaced-image, table or ordinary-block disguise. Fixed geometry and formatter
+capabilities stay immutable; logical child identities survive normalization.
+CSS resolves the static wrapper; responsive output must match its interior width.
+Containment prevents inner margin collapse. Each custom entry is one fitting
+operation with frozen replay and exact zero-height progress. BoxFits restores
+all structural bounds and exact-owner text exceptions without overflow tolerance.
+
+Content owns Block admission, FitBlocks and detached wrapper paint/source facts.
+The facade keeps Content/Box/Selection, adding NewBoxContent, NewContainerContent
+and Execution.Layout/Fill. Content.FlowBlock exports only the native payload.
+Root pagelayout owns a bounded BlockFlow over Register[content.Block], with
+speculative prefix selection and exact-version Accept. Applying a selection to
+an advanced state fails; branching again from the original immutable version is
+legal. No generic-register policy or engine-to-facade import was added.
+
+The bridge does not change source-document Pagination, spans, activation, search,
+dynamic-template constraints or HTML loading. Prepared native input enters a
+formatter, or is explicitly completed and admitted as fixed geometry. It never
+gets a guessed continuation. New composites remain indivisible; placeholders,
+penalties, spacer disposal and table-header repetition remain deferred.
+See [stage evidence and rendering proof](Extension-Exec-Roadmap.md#ext-stage-06).

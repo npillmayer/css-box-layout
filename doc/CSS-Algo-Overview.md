@@ -8,7 +8,8 @@ native retention/traversal. The pagelayout adapters expose shared Box results an
 retained painting. BOX-EXT-04 (2026-12-12) adds supplied-string preparation in
 pagelayout using existing neutral core APIs. Supported CSS entry points are
 unchanged. BOX-EXT-05 adds neutral capability/executor contracts and cooperative
-work budgets, with scoped execution in the facade; BOX-EXT-06–08 remain unimplemented.
+work budgets, with scoped execution in the facade. BOX-EXT-06 adds indivisible
+custom blocks and a bounded content/flow bridge; BOX-EXT-07–08 remain unimplemented.
 
 BOX-TABLE-00–05 (2026-12-10) freeze the
 [initial table target contract](#initial-table-contract),
@@ -1001,15 +1002,16 @@ typography and retained SVG decoration are exercised by the external
 adds no core semantics or dependencies and does not enable consumer pagination.
 
 <a id="initial-extension-contract"></a>
-## Initial composition and hook contracts — BOX-EXT-01–05 implemented
+## Initial composition and hook contracts — BOX-EXT-01–06 implemented
 
 The canonical `layout.Box` is immutable finished geometry with neutral
 retained-content associations. The facade's Content remains prepared input above
 core; its current home is `pagelayout/extension`, with module location provisional. The
 [signatures](Pass-Signatures.md#extension-contract-signatures) distinguish the
-implemented core API, facade adaptation and scoped hooks from future flow/split work. The
+implemented core API, facade adaptation, scoped hooks and flow from future split work. The
 [frozen decisions](Exec-Roadmap.md#extension-initial-decisions) specify ownership.
-Existing CSS trees/results/fitting remain unchanged.
+Ordinary CSS layout and paragraph fragmentation retain their behavior. Custom
+interiors have a separate typed admission and remain indivisible.
 Production pagelayout packages and core must not depend on the facade. Engines
 define their own hook/input contracts; application code supplies facade adapters.
 `Capability` retains immutable declaration identity/name, not callbacks or lookup
@@ -1020,7 +1022,7 @@ charges fitting steps and intrinsic traversal checkpoints, alongside extension
 calls. Existing local fitting limits still apply. Calls without this budget keep
 their previous behavior; callbacks must cooperate with cancellation/work limits.
 These contracts do not admit custom CSS nodes or automatically invoke extensions
-from flow; that integration remains BOX-EXT-06.
+from flow by itself; BOX-EXT-06 adds explicit admission and whole-entry acceptance.
 
 - `Compose` retains declared allocation and ordered child placements; complete
   output permits signed offsets, overlap and finite overflow. Aggregate structural
@@ -1078,6 +1080,33 @@ data; [construction evidence](Extension-Exec-Roadmap.md#ext-stage-01) and
 [native rendering evidence](Extension-Exec-Roadmap.md#ext-stage-03) cover the implemented
 subset. Core gains no concrete typography, DOM, painting, page-policy
 or script dependency. Penalties and spacer disposal remain undecided.
+
+### Indivisible custom blocks — BOX-EXT-06
+
+`FixedBlock` and `FormattedBlock` construct immutable `CustomBlock` descriptors.
+`RenderNode.Custom` normalizes to `BoxCustom` without anonymous paragraph grouping,
+retaining capability and ordered logical child references. There are no CSS child
+nodes inside this boundary. Explicit `LayoutNode` input follows the same checks.
+The initial profile is static block flow, excluding inline, positioned, table and
+list-marker ancestry. The interior establishes containment; external CSS margins
+still adjoin siblings. Source-less entries need no DOM or preparation scaffolding.
+
+`FlowLayout` borrows `LayoutOptions.Containers` and optional Context. Fixed interiors
+preserve geometry; responsive formatters receive the resolved content width and
+must return that allocation width. LayoutResult.Custom stores frozen interiors by
+wrapper BoxID. The StructuralFitter uses one operation per custom entry and exposes
+its frozen interiors through FitAlternative.Custom. Wrapper geometry remains in
+Geometry/UsedValues, and acceptance accounts for all earlier flow and wrapper edges.
+A complete layout may overflow; finite fitting must enclose all structural facts.
+`BoxFits` preserves exact paragraph-owner horizontal exceptions but never relaxes
+structural or vertical checks. No fit consumes nothing; zero-height consumption
+advances the structural cursor. Replay invokes no formatter.
+
+`MeasureIntrinsicWithContainers` supplies the optional measurement-only executor;
+fixed boxes report their allocation width, while CSS wrapper edges are added by
+the ordinary pass. Core stores no facade Content or page/register policy. The
+content adapter and bounded `pagelayout.BlockFlow` bridge are described in the
+[execution evidence](Extension-Exec-Roadmap.md#ext-stage-06).
 
 ## 6) Explicit deferrals (not yet)
 

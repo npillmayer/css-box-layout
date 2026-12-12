@@ -927,3 +927,31 @@ causes for `errors.Is`/`errors.As`. Limits and cancellation are cooperative betw
 structural steps, table cell measurements/completion requests and paragraph
 yields/calls. Results retain a private structural
 snapshot, never caller nodes or execution services. Concurrent use requires concurrency-safe paragraph/intrinsic services.
+
+## Custom block interiors
+
+`FixedBlock(box)` admits finished geometry; `FormattedBlock(capability, children...)`
+admits a responsive complete formatter with copied logical child identities.
+Set the descriptor on `RenderNode.Custom` or explicitly on a `BoxCustom` LayoutNode.
+A custom node is a static, contained block leaf with no CSS child nodes. The first
+profile excludes inline, positioned, table and list-marker ancestry.
+
+CSS resolves the wrapper's width, padding, borders and external margins. The
+interior stays contained. Fixed Boxes preserve dimensions; responsive callbacks
+receive the resolved content width and must return that allocation width.
+`LayoutOptions.Containers` and `StructuralFitOptions.Containers` borrow the
+engine-owned ContainerExecutor. Whole layout publishes frozen interiors in
+LayoutResult.Custom; finite alternatives expose copied associations through
+FitAlternative.Custom. Their origins are the wrapper content origins in Geometry.
+
+The structural fitter treats each custom block as one operation, including at
+zero height. Rejection advances no continuation. Width/height checks include
+retained descendants and wrapper edges, with only the exact existing paragraph
+owner's horizontal text exception. `BoxFits` checks the same finished facts
+without invoking services. A paragraph service may be nil for a custom-only
+structural scope. `MeasureIntrinsicWithContainers` supplies optional custom
+measurement; no layout is performed during intrinsic measurement.
+
+See [runtime examples](custom_test.go) and the
+[cross-module bridge](../doc/Extension-Exec-Roadmap.md#ext-stage-06). Core neither
+imports the facade nor decides flow acceptance, page policy or fragmentation.

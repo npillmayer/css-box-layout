@@ -1,6 +1,9 @@
 package layout
 
-import "github.com/npillmayer/css-box-layout/text"
+import (
+	"context"
+	"github.com/npillmayer/css-box-layout/text"
+)
 
 type NodeID uint64
 
@@ -18,5 +21,7 @@ type BuildOptions struct {
 }
 
 type LayoutOptions struct {
-	Markers MarkerMeasurer
+	Context    context.Context   // custom execution; nil uses context.Background
+	Containers ContainerExecutor // borrowed only for this call
+	Markers    MarkerMeasurer
 }

@@ -1,11 +1,12 @@
 # Extension API: staged implementation roadmap
 
-Status: BOX-EXT-00–05 complete, 2026-12-12: shared contracts, construction,
+Status: BOX-EXT-00–06 complete, 2026-12-12: shared contracts, construction,
 packing, native adaptation, supplied-text preparation, retained rendering and
-scoped producer/formatter execution. BOX-EXT-06–08 remain unstarted. This document turns
+scoped execution and indivisible custom flow/region placement. Design stages 1–2
+are complete; BOX-EXT-07–08 remain unstarted. This document turns
 [Box-Composition-Initial-Design.md](Box-Composition-Initial-Design.md) into concrete
-work packages and records implementation evidence. The supported CSS profile is
-unchanged. `Content` follows the implemented `pagelayout/extension.Content` name;
+work packages and records implementation evidence. Ordinary CSS behavior and
+HTML loading profiles are unchanged; typed custom block admission is explicit. `Content` follows the implemented `pagelayout/extension.Content` name;
 `Box` denotes the common finished result. BOX-EXT-00 freezes initial ownership,
 construction and selection targets. Native/text bridge and hook signatures are
 settled in their assigned later packages. Core now implements `layout.Box`,
@@ -369,8 +370,8 @@ Both modules pass tests, race tests, build and vet. The independent checker pass
 40 core and 22 adapter records. Production imports contain no engine-to-facade edge;
 core gains no pagelayout, typography, font or paint dependency. Facade location is
 still provisional. Supplied text and scoped hooks are implemented in BOX-EXT-04–05
-below; flow embedding and fragmentation remain BOX-EXT-06–08. The first-release gate remains
-BOX-EXT-06.
+below; BOX-EXT-06 adds flow embedding and completes the first-release gate.
+Fragmentation remains BOX-EXT-07–08.
 
 <a id="ext-stage-04"></a>
 ## BOX-EXT-04 — Prepare supplied text as Content
@@ -513,7 +514,7 @@ part of its tasks or acceptance criteria.
   services. `Produce` returns ordinary Content with its producer capability;
   `Compose` returns an ordinary Box. `Intrinsic` requires `IntrinsicFormatter`
   and validates finite ordered bounds. The executor implements both native
-  engine contracts; flow admission/invocation remains BOX-EXT-06.
+  engine contracts; BOX-EXT-06 below supplies flow admission/invocation.
 - Producer callbacks receive copied string parameters/admitted Content and scoped
   preparation services. Formatter callbacks receive admitted Content plus scoped
   layout/measurement; measurement callbacks cannot obtain final-layout services.
@@ -547,20 +548,20 @@ remains on the [future-tasks list](#future-tasks), with no stage assigned.
 
 **Tasks**
 
-- [ ] Add explicit typed admission for finished Boxes and complete custom
+- [x] Add explicit typed admission for finished Boxes and complete custom
   containers. Preserve custom identity and logical children through normalization;
   do not disguise them as tables, images or ordinary source blocks.
-- [ ] Implement static block embedding: CSS resolves outer width/edges/margins,
+- [x] Implement static block embedding: CSS resolves outer width/edges/margins,
   then places the fixed Box or asks the formatter for its interior. Contain
   interior margins and validate the returned allocation and retained bounds.
-- [ ] Connect direct finite filling and the flow bridge to whole-box fit/no-fit.
+- [x] Connect direct finite filling and the flow bridge to whole-box fit/no-fit.
   Use the actual remaining receiver budget after prior flow and wrapper edges;
   keep selection speculative until the host accepts it. The bridge translates
   facade values to engine-owned payloads; root pagelayout imports no facade.
-- [ ] Carry exact logical progress and frozen replay through the flow payload and
+- [x] Carry exact logical progress and frozen replay through the flow payload and
   persistent register versions. Keep generic register storage free of layout
   policy; record acceptance once even for zero-height logical content.
-- [ ] Produce a bounded flow/region rendering proof, run the first-release audit
+- [x] Produce a bounded flow/region rendering proof, run the first-release audit
   and update implemented contracts and examples. Keep new composites indivisible.
 
 **Acceptance criteria**
@@ -584,6 +585,44 @@ remains on the [future-tasks list](#future-tasks), with no stage assigned.
    Core and affected sibling checks pass with recorded proof evidence, including
    the production import graph: flow integration adds no engine-to-facade edge.
    **Design stage 2 and the first extension release are complete.**
+
+**Implemented evidence (2026-12-12)**
+
+- Core `CustomBlock` admission uses `FixedBlock` or `FormattedBlock`, carried by
+  `RenderNode.Custom` / `LayoutNode.Custom` and normalized as `BoxCustom`. Its
+  immutable capability and ordered logical child identities survive normalization.
+  Static block flow is supported; inline, positioned, table and list-marker
+  ancestry remain outside this custom profile.
+- `FlowLayout` and `StructuralFitter` resolve ordinary CSS wrapper geometry and
+  retain custom interiors separately. Responsive allocations must equal the
+  resolved content width; fixed interiors keep their dimensions. One structural
+  operation consumes each custom entry, including zero-height entries. Replay
+  uses frozen Boxes, never callbacks. `BoxFits` checks descendant allocations and
+  exact-owner text permissions without using aggregate text overflow as permission.
+- The content adapter exposes immutable `content.Block` entries, `FitBlocks`
+  and `MeasureBlock`. The facade's `NewBoxContent` / `NewContainerContent` return
+  ordinary `Content`; `Execution.Layout` / `Fill` return ordinary `Selection`.
+  `Content.FlowBlock` exports the engine payload. Logical children remain
+  inspectable; no DOM node or source position is invented for the custom wrapper.
+- Root `pagelayout.BlockFlow` wraps a persistent `Register[content.Block]`.
+  `FillBlockFlow` trials whole FIFO prefixes; `Accept` validates the exact input
+  version and returns its suffix. Rejecting a trial leaves that version intact.
+  Reapplying acceptance to an advanced version fails. Persistent branching from
+  the original version remains legal. Generic registers gained no layout policy.
+- This is a bounded region/flow bridge. Existing source-document `Pagination`,
+  span ownership, search, dynamic templates and HTML admission keep their current
+  profile. Native prepared input enters a custom formatter, or is explicitly
+  completed and admitted as a fixed Box; no continuation is inferred from geometry.
+- Regressions: [core](../layout/custom_test.go),
+  [direct/flow acceptance](../../pagelayout/block_flow_test.go), and
+  [retained real-font rendering](../../pagelayout/paint/typography/block_flow_test.go).
+  The [SVG proof](../../pagelayout/extension/testdata/proof/custom-flow.svg) uses
+  native and supplied text, nonzero CSS wrapper edges, two widths, prior flow,
+  rejection and successful retry. Painting runs twice after all execution closes,
+  with shaping/fitting/formatter counters sealed; the proof is visually inspected.
+- Validation: full tests, race tests, build and vet in core and pagelayout;
+  fixture verification and production import audit. No engine imports the facade;
+  no dependency was added. BOX-EXT-07–08 and placeholders remain future work.
 
 <a id="ext-stage-07"></a>
 ## BOX-EXT-07 — Add shallow vertical fragmentation
@@ -733,6 +772,6 @@ are not runtime evidence until later packages execute them.
 - [x] BOX-EXT-03: native adaptation and retained rendering proof recorded (2026-12-11).
 - [x] BOX-EXT-04: supplied-text preparation and retained proof; design stage 1 complete (2026-12-12).
 - [x] BOX-EXT-05: scoped execution and producer/formatter evidence recorded (2026-12-12).
-- [ ] BOX-EXT-06: direct/flow proof and first-release audit; design stage 2 complete.
+- [x] BOX-EXT-06: direct/flow proof and first-release audit; design stage 2 complete (2026-12-12).
 - [ ] BOX-EXT-07: shallow splitting and exact continuation evidence recorded.
 - [ ] BOX-EXT-08: repeated-header proof and audit; design stage 3 complete.

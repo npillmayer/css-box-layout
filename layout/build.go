@@ -60,7 +60,9 @@ func buildLayoutTrees(renderRoot *RenderNode, opts BuildOptions, trace *normaliz
 	gen := &treeBuilder{boxIDGen: newBoxIDGen(), options: opts, trace: trace}
 	rootID := gen.newRoot(renderRoot.ID)
 	var root *LayoutNode
-	if renderRoot.Display.Inner == InnerTable {
+	if renderRoot.Custom.Valid() {
+		root, err = buildCustomNode(renderRoot, rootID, style)
+	} else if renderRoot.Display.Inner == InnerTable {
 		root, err = gen.buildTableNode(renderRoot, BoxTable, rootID, style)
 	} else if style.Position == PositionFixed {
 		err = gen.divertFixed(renderRoot, rootID, style)

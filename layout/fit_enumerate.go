@@ -69,6 +69,7 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 }
 
 type fitState struct {
+	customs    map[BoxID]Box
 	cursor     fitCursor
 	paragraphs []ParagraphFragment
 	containers []ContainerFragment
@@ -82,6 +83,7 @@ func (s fitState) fork() fitState {
 	s.paragraphs = slices.Clone(s.paragraphs)
 	s.containers = slices.Clone(s.containers)
 	s.tables = slices.Clone(s.tables)
+	s.customs = maps.Clone(s.customs)
 	return s
 }
 
@@ -178,6 +180,10 @@ func (r *fitRun) explore(base fitState, offer bool) {
 	if !r.check(op.box, true) {
 		return
 	}
+	if op.kind == fitCustom {
+		r.exploreCustom(base, s, op, offer)
+		return
+	}
 	if op.kind == fitTable {
 		r.exploreTable(base, s, op, offer)
 		return
@@ -261,6 +267,10 @@ func (r *fitRun) finishChild(s *fitState) bool {
 }
 
 func (r *fitRun) paragraphs(s fitState, op fitOp) []fitChoice {
+	if nilInterfaceValue(r.fitter.paragraphs) {
+		r.fail(op.box, ErrUnsupportedFit)
+		return nil
+	}
 	checkpoint, err := cloneFitPayload(s.cursor.checkpoint)
 	if err != nil {
 		r.fail(op.box, err)

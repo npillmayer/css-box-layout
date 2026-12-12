@@ -38,7 +38,7 @@ func (c FitContinuation) BlockChild(child BoxID) (FitContinuation, error) {
 	// exit so the projected program cannot execute any of those parent edges.
 	// An indivisible table consists of one operation and has no separate exit.
 	end := start + 1
-	if node.Box != BoxTable {
+	if node.Box != BoxTable && node.Box != BoxCustom {
 		for end <= len(p.ops) && (p.ops[end-1].kind != fitExit || p.ops[end-1].box != child) {
 			end++
 		}
@@ -105,8 +105,15 @@ func (c FitContinuation) BlockChild(child BoxID) (FitContinuation, error) {
 // Subsequent enumeration must pass the intended continuation; zero starts at
 // this program's root. Normal independently constructed fitters remain distinct.
 func NewStructuralFitterFrom(from FitContinuation, paragraphs ParagraphFitter, options StructuralFitOptions) (*StructuralFitter, error) {
-	if !from.Valid() || nilInterfaceValue(paragraphs) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
+	if !from.Valid() || !finite(options.FontSizePx) || options.FontSizePx < 0 {
 		return nil, fitError(0, ErrInvalidFit, "continuation, paragraph service and valid source font required")
+	}
+	if nilInterfaceValue(paragraphs) {
+		for _, op := range from.program.ops {
+			if op.kind == fitGroup || op.kind == fitTable {
+				return nil, ErrInvalidFit
+			}
+		}
 	}
 	font := from.program.fontSizePx
 	if from.cursor.fontSizePx > 0 {

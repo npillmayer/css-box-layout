@@ -23,6 +23,9 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 		if err := validateTextOverflowOwner(src); err != nil {
 			return nil, &FitError{src.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
 		}
+		if err := validateCustomNode(src); err != nil {
+			return nil, err
+		}
 		n := *src
 		if err := validateListNode(src); err != nil {
 			return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
@@ -89,12 +92,16 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 			if block {
 				kind = fitEnter
 			}
+			if n.Box == BoxCustom {
+				kind = fitCustom
+			}
 			if table {
 				kind = fitTable
 			}
 			p.ops = append(p.ops, fitOp{kind, n.BoxID, owner})
 		}
 		switch {
+		case n.Box == BoxCustom:
 		case isTableBox(n.Box):
 			// The complete profile was validated before snapshotting. Structural
 			// table children do not follow the ordinary block normalization rule.
@@ -132,7 +139,7 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 			}
 			n.Children = append(n.Children, child)
 		}
-		if block && !table && !interior {
+		if block && !table && n.Box != BoxCustom && !interior {
 			p.ops = append(p.ops, fitOp{fitExit, n.BoxID, owner})
 		}
 		order++

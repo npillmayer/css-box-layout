@@ -165,7 +165,26 @@ func composeBox(spec CompositionSpec, retained boxRetained) (Box, error) {
 
 func (b Box) bounds() (Rect, Rect, error) {
 	var allocation, content boundsUnion
-	err := walkBox(b, func(part Box, x, y float64, _ []int) error {
+	err := b.includeBounds(&allocation, &content, 0, 0)
+	if err != nil {
+		return Rect{}, Rect{}, err
+	}
+	a, err := allocation.rectangle()
+	if err != nil {
+		return Rect{}, Rect{}, err
+	}
+	c, err := content.rectangle()
+	if err != nil {
+		return Rect{}, Rect{}, err
+	}
+	return a, c, nil
+}
+
+// includeBounds rebuilds translated bounds from original placements/facts;
+// translating an already rounded aggregate can introduce spurious overflow.
+func (b Box) includeBounds(allocation, content *boundsUnion, ox, oy float64) error {
+	return walkBox(b, func(part Box, x, y float64, _ []int) error {
+		x, y = x+ox, y+oy
 		include := func(r Rect, x, y float64) error {
 			if err := allocation.include(r, x, y); err != nil {
 				return err
@@ -191,18 +210,6 @@ func (b Box) bounds() (Rect, Rect, error) {
 		}
 		return nil
 	})
-	if err != nil {
-		return Rect{}, Rect{}, err
-	}
-	a, err := allocation.rectangle()
-	if err != nil {
-		return Rect{}, Rect{}, err
-	}
-	c, err := content.rectangle()
-	if err != nil {
-		return Rect{}, Rect{}, err
-	}
-	return a, c, nil
 }
 
 // walkBox traverses actual occurrences in declared preorder without recursion

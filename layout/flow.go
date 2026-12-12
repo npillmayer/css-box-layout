@@ -111,6 +111,9 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 		return nil, err
 	}
 	if isTextNode(r.HTMLNode()) {
+		if r.Custom.Valid() {
+			return nil, buildError(r.ID, ErrUnsupportedCapability)
+		}
 		text, err := buildText(r, gen.options, style.WhiteSpace)
 		if err != nil {
 			return nil, err
@@ -125,6 +128,16 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 	}
 	if gen.tableContext.cell && (display.Kind != DisplayBox || display.Outer != OuterInline || style.Position != PositionStatic || (display.Inner != InnerFlow && r.Replaced == nil)) {
 		return nil, buildError(r.ID, fmt.Errorf("%w: cells accept inline content and sized replaced leaves only", ErrUnsupportedTable))
+	}
+	if r.Custom.Valid() {
+		if gen.tableContext.forbidden || gen.tableContext.inline || gen.tableContext.cell {
+			return nil, buildError(r.ID, ErrUnsupportedCapability)
+		}
+		node, err := buildCustomNode(r, gen.newChild(parentBoxID), style)
+		if err != nil {
+			return nil, err
+		}
+		return []FlowItem{BlockItem(node)}, nil
 	}
 	if display.Kind == DisplayInternal {
 		return nil, buildError(r.ID, fmt.Errorf("%w: internal role outside its table parent", ErrInvalidTable))

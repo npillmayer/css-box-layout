@@ -9,6 +9,7 @@ type Edges struct{ Top, Right, Bottom, Left float32 }
 // LayoutNode is structural input. Geometry belongs to result tables, not nodes;
 // callers and adapters must treat a published tree and its styles as immutable.
 type LayoutNode struct {
+	Custom           CustomBlock      // explicit indivisible block interior; no source children
 	collapsibleText  bool             // derived from source text and computed white-space during build
 	markerFontSizePx float32          // generated leaf's source font before anonymous normalization
 	Replaced         *ReplacedContent // copied during build; no children or paragraph strut
@@ -53,13 +54,14 @@ const (
 	BoxTableRowGroup // body group
 	BoxTableRow
 	BoxTableCell
+	BoxCustom // explicit fixed or formatted block interior
 )
 
 // IsBlockContainer describes ordinary block/paragraph ownership, independent of
 // outer participation. Cells own inline groups; table principals dispatch separately.
 func IsBlockContainer(kind BoxKind) bool {
 	switch kind {
-	case BoxBlock, BoxAnonymousBlock, BoxInlineBlock, BoxTableCell:
+	case BoxBlock, BoxAnonymousBlock, BoxInlineBlock, BoxTableCell, BoxCustom:
 		return true
 	default:
 		return false
@@ -68,7 +70,7 @@ func IsBlockContainer(kind BoxKind) bool {
 
 // IsBlockLevel excludes inline-blocks, which participate atomically in inline flow.
 func IsBlockLevel(kind BoxKind) bool {
-	return kind == BoxBlock || kind == BoxAnonymousBlock || kind == BoxTable
+	return kind == BoxBlock || kind == BoxAnonymousBlock || kind == BoxTable || kind == BoxCustom
 }
 
 type FormattingContextKind uint8

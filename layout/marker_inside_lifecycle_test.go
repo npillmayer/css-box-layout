@@ -94,7 +94,7 @@ func TestInsideMarkerAutoAtomicAndFixedLifecycle(t *testing.T) {
 				}
 				geom, markers = res.Geometry, res.Markers
 			} else {
-				res, err := FlowLayout(root, markerUsed(t, root, width, 16), p, p, LayoutContext{}, LayoutOptions{service})
+				res, err := FlowLayout(root, markerUsed(t, root, width, 16), p, p, LayoutContext{}, LayoutOptions{Markers: service})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -133,7 +133,7 @@ func TestInsideMarkerAutoAtomicAndFixedLifecycle(t *testing.T) {
 				t.Fatal("partial fixed output", res, err)
 			}
 		} else {
-			if res, err := FlowLayout(root, markerUsed(t, root, 100, 16), bad, p, LayoutContext{}, LayoutOptions{service}); res != nil || !errors.Is(err, boom) {
+			if res, err := FlowLayout(root, markerUsed(t, root, 100, 16), bad, p, LayoutContext{}, LayoutOptions{Markers: service}); res != nil || !errors.Is(err, boom) {
 				t.Fatal("partial flow output", res, err)
 			}
 		}
@@ -198,7 +198,7 @@ func TestInsideMarkerMeasurementDependencies(t *testing.T) {
 			if w, err := MeasureIntrinsic(root, ResolveContext{ContainingBlock: Rect{W: 100}, FontSizePx: tc.font}, p, tc.service); w != (IntrinsicWidths{}) || !errors.Is(err, tc.cause) {
 				t.Fatal("measurement failure", w, err)
 			}
-			if res, err := FlowLayout(root, markerUsed(t, root, 100, tc.font), p, p, LayoutContext{}, LayoutOptions{tc.service}); res != nil || !errors.Is(err, tc.cause) {
+			if res, err := FlowLayout(root, markerUsed(t, root, 100, tc.font), p, p, LayoutContext{}, LayoutOptions{Markers: tc.service}); res != nil || !errors.Is(err, tc.cause) {
 				t.Fatal("layout failure", res, err)
 			}
 			if p.layouts != 0 || p.measures != 0 {
@@ -218,7 +218,7 @@ func TestInsideMarkerMeasurementDependencies(t *testing.T) {
 			}
 			return MarkerMetrics{Width: font, Height: 6, Baseline: 5, Gap: 4}, nil
 		})
-		res, err := FlowLayout(root, markerUsed(t, root, 100, font), p, nil, LayoutContext{}, LayoutOptions{service})
+		res, err := FlowLayout(root, markerUsed(t, root, 100, font), p, nil, LayoutContext{}, LayoutOptions{Markers: service})
 		if err != nil || calls != 1 || res.Markers[root.Marker.ID].Rect.W != font {
 			t.Fatal("font metric lifetime", res, calls, err)
 		}
@@ -235,7 +235,7 @@ func TestInsideMarkerMixedWithOutside(t *testing.T) {
 		}
 		root := buildGroupFixture(t, parent)
 		p := newListParagraphs(t, map[NodeID][]float32{3: {24}})
-		res, err := FlowLayout(root, markerUsed(t, root, 100, 16), p, p, LayoutContext{}, LayoutOptions{markerMeasureFunc(testMarkerService)})
+		res, err := FlowLayout(root, markerUsed(t, root, 100, 16), p, p, LayoutContext{}, LayoutOptions{Markers: markerMeasureFunc(testMarkerService)})
 		if err != nil {
 			t.Fatal(err)
 		}

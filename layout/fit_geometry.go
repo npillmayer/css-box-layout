@@ -41,6 +41,7 @@ func cloneFitParagraphs(input []ParagraphFragment) []ParagraphFragment {
 // Replay only frozen paragraphs and table geometry. Pruning atomic descendants
 // prevents FlowLayout from re-realizing them; accepted interiors are merged below.
 type fitReplay struct {
+	customs    map[BoxID]Box
 	paragraphs map[BoxID]ParagraphFragment
 	tables     map[BoxID]*fitTableFragment
 }
@@ -54,7 +55,7 @@ func (p fitReplay) LayoutInline(req InlineRequest) (InlineResult, error) {
 }
 
 func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
-	result := &fitResult{fragments: slices.Clone(s.paragraphs), containers: slices.Clone(s.containers), used: UsedValuesTable{}, geometry: LayoutGeometryTable{}, markers: MarkerGeometryTable{}}
+	result := &fitResult{customs: maps.Clone(s.customs), fragments: slices.Clone(s.paragraphs), containers: slices.Clone(s.containers), used: UsedValuesTable{}, geometry: LayoutGeometryTable{}, markers: MarkerGeometryTable{}}
 	if !s.progress {
 		return result, true, nil
 	}
@@ -62,7 +63,7 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 	for _, c := range s.containers {
 		containers[c.Box] = c
 	}
-	paragraphs := fitReplay{paragraphs: map[BoxID]ParagraphFragment{}, tables: map[BoxID]*fitTableFragment{}}
+	paragraphs := fitReplay{customs: s.customs, paragraphs: map[BoxID]ParagraphFragment{}, tables: map[BoxID]*fitTableFragment{}}
 	for _, p := range s.paragraphs {
 		paragraphs.paragraphs[p.Group] = p
 	}
@@ -235,6 +236,15 @@ func (r *fitRun) fragmentGeometry(s fitState) (*fitResult, bool, error) {
 		rect.Y += y
 		if err := include(rect); err != nil {
 			return nil, false, err
+		}
+	}
+	for id, box := range s.customs {
+		x, y := fitContentOrigin(id, result.geometry)
+		if err := box.includeBounds(&allocation, &content, float64(x), float64(y)); err != nil {
+			return nil, false, fmt.Errorf("%w: custom bounds: %w", ErrInvalidFit, err)
+		}
+		if !boxFitsAt(box, r.req.Width, r.req.Height, float64(x), float64(y), r.req.DeferVerticalBounds) {
+			fits = false
 		}
 	}
 	if !finite(w) || !finite(h) {

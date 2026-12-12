@@ -216,7 +216,7 @@ func TestInsideMarkerContractFixtures(t *testing.T) {
 			if err != nil || w != (IntrinsicWidths{f.Expected.Intrinsic[0], f.Expected.Intrinsic[1]}) {
 				t.Fatal("intrinsics", w, err)
 			}
-			result, err := FlowLayout(root, used, p, p, LayoutContext{}, LayoutOptions{service})
+			result, err := FlowLayout(root, used, p, p, LayoutContext{}, LayoutOptions{Markers: service})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -296,7 +296,7 @@ func TestInsideMarkerBeforeBlockFixture(t *testing.T) {
 		if err != nil || w != (IntrinsicWidths{f.Expected.Intrinsic[0], f.Expected.Intrinsic[1]}) {
 			t.Fatal(w, err)
 		}
-		res, err := FlowLayout(root, markerUsed(t, root, 100, 16), p, nil, LayoutContext{}, LayoutOptions{service})
+		res, err := FlowLayout(root, markerUsed(t, root, 100, 16), p, nil, LayoutContext{}, LayoutOptions{Markers: service})
 		if err != nil {
 			t.Fatal(err)
 		}

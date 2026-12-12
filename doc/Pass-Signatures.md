@@ -179,11 +179,49 @@ preparation through a TextService, and sets one MaxWork budget per top-level
 invocation including nested work. Scoped services enforce admission, lifetime,
 resource reservation and cycle checks. The [package guide](../../pagelayout/extension/README.md#scoped-producers-and-formatters)
 contains callback contracts and examples. Split signatures remain provisional
-until BOX-EXT-07; automatic CSS/flow integration belongs to BOX-EXT-06.
+until BOX-EXT-07. BOX-EXT-06 adds explicit typed CSS/flow integration below.
 Production pagelayout packages and core must not import the facade or use its
 Content/Selection types in engine interfaces. Engine-facing contracts use native
 types defined at their owning boundaries; application code wires facade adapters
 to them. Relocating the facade does not change this direction.
+
+BOX-EXT-06 adds these implemented boundaries (all receivers use CSS pixels):
+
+```go
+// layout: input descriptors never hold execution
+func FixedBlock(Box) (CustomBlock, error)
+func FormattedBlock(Capability, ...BoxSourceRef) (CustomBlock, error)
+// RenderNode.Custom / LayoutNode.Custom; normalized kind BoxCustom
+// LayoutOptions and StructuralFitOptions borrow Containers ContainerExecutor
+func (FitAlternative) Custom() map[BoxID]Box
+func BoxFits(Box, float32, float32) (bool, error)
+func MeasureIntrinsicWithContainers(context.Context, *LayoutNode, ResolveContext,
+    IntrinsicMeasurer, MarkerMeasurer, ContainerExecutor) (IntrinsicWidths, error)
+
+// content: immutable native admission/selection, no facade dependency
+func NewBlock(BlockSpec) (Block, error)
+func FitBlocks(context.Context, []Block, BlockRequest, layout.ContainerExecutor) (BlockSelection, error)
+func MeasureBlock(context.Context, Block, float32, layout.ContainerExecutor) (layout.IntrinsicWidths, error)
+
+// extension: same Content / Box / Selection model
+func NewBoxContent(Box, BlockOptions) (Content, error)
+func NewContainerContent(Container, BlockOptions) (Content, error)
+func (Content) FlowBlock() (content.Block, error)
+func (*Execution) Layout(context.Context, Content, LayoutRequest) (Selection, error)
+func (*Execution) Fill(context.Context, Content, FillRequest) (Selection, error)
+
+// pagelayout: bounded FIFO bridge, independent of source-document Pagination
+func NewBlockFlow(registers.Register[content.Block]) (BlockFlow, error)
+func FillBlockFlow(context.Context, BlockFlow, content.BlockRequest,
+    layout.ContainerExecutor) (BlockFlowSelection, error)
+func (BlockFlowSelection) Accept(BlockFlow) (BlockFlow, error)
+```
+
+A successful custom selection consumes its whole entry, including zero-height
+content. Only Accept derives the selected flow suffix; rejected trials leave the
+original register reusable. Frozen output retains no callback, fitter or queue.
+The [package example](../../pagelayout/extension/README.md#custom-block-flow)
+shows host wiring. Existing source routing and pagination are unchanged.
 
 <a id="table-contract-signatures"></a>
 ## Table input — BOX-TABLE-01–05 core profile complete

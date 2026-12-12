@@ -14,6 +14,7 @@ type ReplacedContent struct{ Height float32 }
 // HTML must identify an element or text node; other DOM nodes are filtered by
 // the adapter. Display must be explicit for elements and zero for text nodes.
 type RenderNode struct {
+	Custom   CustomBlock // typed admission; no source children
 	Replaced *ReplacedContent
 	ID       NodeID
 	HTML     *html.Node
