@@ -33,33 +33,48 @@ type fitAtomic struct {
 	markers    MarkerGeometryTable
 }
 
+// Item returns the accepted border dimensions and box identity.
 func (a AtomicFragment) Item() RealizedAtomic {
 	if a.interior == nil {
 		return RealizedAtomic{}
 	}
 	return a.interior.item
 }
-func (a AtomicFragment) Owner() BoxID               { return a.owner }
+
+// Owner returns the block whose paragraph placed the atomic box.
+func (a AtomicFragment) Owner() BoxID { return a.owner }
+
+// Placement returns the border origin relative to the owner’s content.
 func (a AtomicFragment) Placement() AtomicPlacement { return a.placement }
+
+// Geometry returns a copy of the interior geometry in atomic-local coordinates.
 func (a AtomicFragment) Geometry() LayoutGeometryTable {
 	if a.interior == nil {
 		return nil
 	}
 	return maps.Clone(a.interior.geometry)
 }
+
+// UsedValues returns a copy of the values resolved for this interior.
 func (a AtomicFragment) UsedValues() UsedValuesTable {
 	if a.interior == nil {
 		return nil
 	}
 	return maps.Clone(a.interior.used)
 }
+
+// Paragraphs returns the interior paragraphs with cloned output payloads.
 func (a AtomicFragment) Paragraphs() []ParagraphFragment {
 	if a.interior == nil {
 		return nil
 	}
 	return cloneFitParagraphs(a.interior.paragraphs)
 }
+
+// Atomics returns the newly placed occurrences in placement order.
 func (p ParagraphFragment) Atomics() []AtomicFragment { return slices.Clone(p.atomics) }
+
+// Atomics collects the selected paragraphs’ newly placed occurrences in order.
 func (a FitAlternative) Atomics() []AtomicFragment {
 	if a.result == nil {
 		return nil

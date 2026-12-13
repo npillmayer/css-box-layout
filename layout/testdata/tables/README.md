@@ -1,14 +1,8 @@
-# BOX-TABLE-00 acceptance data
+# Native table fixtures
 
-Status: accepted core contract data, 2026-12-10; BOX-TABLE-01–05 construction,
-intrinsic measurement, preliminary resolution, width finalization and whole-tree
-geometry, plus indivisible structural fitting, are implemented.
-The [target contract](../../../doc/CSS-Algo-Overview.md#initial-table-contract),
-[typed input](../../../doc/Pass-Signatures.md#table-contract-signatures),
-and [execution stages](../../../doc/Tables-Exec-Roadmap.md) own the semantics.
-Separate BOX-TABLE-06 [consumer evidence](../../../doc/Tables-Exec-Roadmap.md#table-stage-06)
-covers GFM, w3c-dom, real fonts and retained SVG painting. These core fixtures
-remain independent of those modules and resources.
+Use the [input and sizing rules](../../../doc/Tables.md) to interpret the grid.
+Compare the [numeric enclosure rules](../../../doc/Tables.md#numeric-enclosure)
+and [finite receiver checks](../../../doc/Tables.md#finite-receivers) separately.
 
 `box-table-00.json` contains literal expected results, independent of production
 layout code. `verify.py` checks schema, arithmetic, published float32 values and
@@ -18,49 +12,15 @@ scenario coverage without importing or calling core. Run:
 python3 layout/testdata/tables/verify.py
 ```
 
-This verifies the design data only. The runtime evidence below separately checks
-callback requests, identities, error causes and immutable lifetimes. Scenario
-records are test specifications, not runnable paragraph checkpoints.
+Run the structural, measurement, allocation and fitting cases from the module root.
 
-BOX-TABLE-01 runtime evidence is in [table_test.go](../../table_test.go) and
-[table_gates_test.go](../../table_gates_test.go): all five structural cases and
-19 construction-time rejections, plus source/ownership, ancestry, enumeration
-and gate regressions. BOX-TABLE-02 now executes `nonzero-em-missing-font` during
-resolution; build still preserves unresolved em values.
+```sh
+go test ./layout -run 'Table|_tables' -count=1
+```
 
-[table_sizing_test.go](../../table_sizing_test.go) executes the intrinsic portions
-of all eight `widths` and seven `tables` fixtures, plus all three `length_resolution`
-fixtures. It also checks pending values, effective fonts, bounds/protocol errors,
-overflow, cache ownership, retries and concurrent reuse. These tests do not yet
-certify heights, geometry or fit traces.
-
-[table_widths_test.go](../../table_widths_test.go) executes all eight selected
-`widths`, all four `cell_receivers` and the horizontal portions of all seven
-`tables` fixtures through private finalization. Additional tests cover margin
-budgets, font/descendant resolution, finite interpolation-enclosure overflow,
-maximum-finite spacing, cache reuse, failure/cancellation and copied/concurrent
-ownership. BOX-TABLE-04 enables public flow and BOX-TABLE-05 enables fitting;
-fixed tables remain unsupported.
-
-[table_layout_test.go](../../table_layout_test.go) executes the complete seven
-`tables` fixtures and nine-record `geometry` oracle through public flow, including
-one final call per cell, realized images, natural paragraph heights, shared row
-allocations and composed cell coordinates. Additional regressions cover multirow
-bodies, zero spacing/separate borders, margin and marker barriers, fractional
-height/placement budgets, overflow, service/protocol errors, resize and concurrent
-ownership. Real typography, painting and indivisible fit traces remain unverified
-by this whole-tree milestone.
-
-[fit_table_test.go](../../fit_table_test.go) executes the seven table fixtures in
-finite and complete fitting and the six `fit_traces` plus scope scenarios. It
-checks before/after cuts, whole-table child rebinding, exact remaining intrinsics,
-changed-width retries, zero-height progress, strict physical bounds, retained
-cell/image output and copied/concurrent ownership.
-[fit_table_protocol_test.go](../../fit_table_protocol_test.go) adds completion
-failure, stop, cancellation, work-limit, marker, font and overflow-policy cases.
 The [public example](../../table_example_test.go) demonstrates measurement,
-wrapping and indivisible fitting with deterministic services. Real typography
-and painting are covered by the separate consumer proof linked above.
+wrapping and indivisible fitting with deterministic services. For the source
+profile see [native HTML tables](../../../../pagelayout/doc/CONTENT-LOADING.md#native-tables).
 
 ## Conventions and services
 
@@ -127,18 +87,12 @@ of one inward receiver would produce the preceding float32 number. Endpoint
 excess at an outward max-content bound and nonfinite/negative inputs have
 separate cases. JSON strings `NaN` and `+Inf` denote injected nonfinite input.
 
-## Coverage and owning stages
+## Find the corresponding test
 
-| Group | Runtime obligation |
+| Fixture | Test |
 | --- | --- |
-| `length_resolution` | BOX-TABLE-02: source/fallback font and zero-em spacing, without typography dependencies |
-| `structure`, `rejections` | BOX-TABLE-01: shape, typed values, suppression, errors and source ownership; later entry points repeat validation |
-| `widths`, `cell_receivers` | BOX-TABLE-02/03: intrinsic bounds, column selection, publication, late margins and receivers |
-| `tables`, `geometry` | BOX-TABLE-04: wrapping, row allocation, coordinate composition, images and empty cells |
-| `lifetime` | BOX-TABLE-02–05: callback ordering, rollback and copied ownership |
-| `fit_traces`, `scope` | BOX-TABLE-05: whole-table consumption, retries, completion, scopes and strict fit |
-| `entrypoint_gates` | BOX-TABLE-01–05: temporary rejection and eventual support, including hand-built trees |
-
-The structural scenario symbols describe typed roles, not HTML parsing.
-Adapter preconditions are exercised in BOX-TABLE-06; their tests and CSS
-property resolution remain outside these BOX-TABLE-00 core fixtures.
+| `structure`, `rejections`, `entrypoint_gates` | [Construction](../../table_test.go) and [input validation](../../table_gates_test.go) |
+| `length_resolution`, intrinsic `widths` | [Sizing](../../table_sizing_test.go) |
+| Final `widths`, `cell_receivers` | [Allocation](../../table_widths_test.go) |
+| `tables`, `geometry` | [Whole layout](../../table_layout_test.go) |
+| `fit_traces`, `scope`, `lifetime` | [Fitting](../../fit_table_test.go) and [service protocol](../../fit_table_protocol_test.go) |

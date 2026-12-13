@@ -186,3 +186,71 @@ func TestClientFragmenterFailureAfterVisitorStop(t *testing.T) {
 		t.Fatal(status, err)
 	}
 }
+
+func TestSequenceCutsValidateAndRebase(t *testing.T) {
+	unit := splitUnit(t, 6, 2)
+	spec := FragmentSequenceSpec{
+		Prefix: unit, Units: []Box{unit, unit, unit, unit},
+		Tracks: []float32{2, 4}, Width: 8, InsetX: 1, SpacingY: 1,
+	}
+	for _, cuts := range [][]int{{0, 4}, {1, 1, 4}, {3, 2, 4}, {1, 5}, {1, 2}} {
+		spec.Cuts = cuts
+		if b, err := NewFragmentSequence(spec); b.Valid() || !errors.Is(err, ErrFitProtocol) {
+			t.Fatalf("invalid cuts %v: valid=%t, err=%v", cuts, b.Valid(), err)
+		}
+	}
+
+	spec.Cuts = []int{1, 3, 4}
+	box, err := NewFragmentSequence(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec.Cuts[0], spec.Tracks[0], spec.Units[0] = 4, 0, Box{}
+	choices := splitChoices(t, box, 8, 7) // Prefix, one unit and three gaps.
+	if len(choices) != 1 || choices[0].Progress() != 1 {
+		t.Fatalf("expected one unit, got %v", splitHeights(choices))
+	}
+	rest := choices[0].Rest().Sequence()
+	if !reflect.DeepEqual(rest.GroupSizes(), []int{2, 1}) || !reflect.DeepEqual(rest.Tracks(), []float32{2, 4}) {
+		t.Fatalf("remainder groups %v, tracks %v", rest.GroupSizes(), rest.Tracks())
+	}
+	if got := splitHeights(splitChoices(t, choices[0].Rest(), 8, 10)); !reflect.DeepEqual(got, []float32{10}) {
+		t.Fatalf("expected the next pair to stay together, got %v", got)
+	}
+}
+
+func TestFragmenterMustOfferDistinctZeroHeightCuts(t *testing.T) {
+	key, err := NewCapability("rows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unit := splitUnit(t, 10, 0)
+	box, err := NewFragmentSequence(FragmentSequenceSpec{
+		Capability: key, Width: 10, Prefix: unit, Units: []Box{unit, unit},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The whole sequence and its first unit have equal dimensions. Reporting
+	// only the complete alternative must fail the coverage check.
+	onlyWhole := testFragmenter(func(_ context.Context, _ Capability, q SplitRequest, yield func(SplitAlternative) bool) (FitEnumeration, error) {
+		a, err := SplitAt(q.Box, SplitCuts(q.Box)[0])
+		if err != nil {
+			return FitFailed, err
+		}
+		if !yield(a) {
+			return FitStopped, nil
+		}
+		return FitExhausted, nil
+	})
+	req := SplitRequest{Box: box, Width: 10}
+	status, err := executeSplits(t.Context(), req, onlyWhole, func(SplitAlternative) bool { return true })
+	if status != FitFailed || !errors.Is(err, ErrFitProtocol) {
+		t.Fatalf("omitted equal-height cut: status=%v, err=%v", status, err)
+	}
+	req.Complete = true
+	status, err = executeSplits(t.Context(), req, onlyWhole, func(SplitAlternative) bool { return true })
+	if status != FitExhausted || err != nil {
+		t.Fatalf("complete request: status=%v, err=%v", status, err)
+	}
+}

@@ -16,6 +16,7 @@ type BuildError struct {
 	Err     error
 }
 
+// Error includes the offending source ID when available.
 func (e *BuildError) Error() string {
 	if e.HasNode {
 		return fmt.Sprintf("node %d: %v", e.NodeID, e.Err)
@@ -23,6 +24,7 @@ func (e *BuildError) Error() string {
 	return fmt.Sprintf("tree rooted at node %d: %v", e.RootID, e.Err)
 }
 
+// Unwrap exposes the validation or text reader error.
 func (e *BuildError) Unwrap() error { return e.Err }
 
 func buildError(id NodeID, err error) error {

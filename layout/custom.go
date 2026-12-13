@@ -6,9 +6,9 @@ import (
 	"slices"
 )
 
-// CustomBlock is immutable, explicitly admitted block content. It retains either
-// finished geometry or a formatter capability, never execution services. Logical
-// children are inspection identities; they are not CSS children or resumable cuts.
+// CustomBlock supplies the interior of a static block with no CSS children.
+// Set [RenderNode.Custom] to a [FixedBlock] or [FormattedBlock]. The wrapper
+// owns the CSS edges. The interior determines which splits are available.
 type CustomBlock struct{ data *customBlockData }
 type customBlockData struct {
 	fixed      Box
@@ -25,8 +25,10 @@ func FixedBlock(box Box) (CustomBlock, error) {
 	return CustomBlock{&customBlockData{fixed: box}}, nil
 }
 
-// FormattedBlock preserves the complete formatter's logical input order. Exact
-// child scopes and coverage remain the executor's responsibility.
+// FormattedBlock associates a formatter with a copy of its ordered child
+// references. Bind a [ContainerExecutor] using the same capability. Once a
+// split is selected, the fitter resumes the fixed remainder without asking
+// the formatter to lay out the children again.
 func FormattedBlock(capability Capability, children ...BoxSourceRef) (CustomBlock, error) {
 	if !capability.Valid() {
 		return CustomBlock{}, ErrInvalidCapability
@@ -38,19 +40,27 @@ func FormattedBlock(capability Capability, children ...BoxSourceRef) (CustomBloc
 	}
 	return CustomBlock{&customBlockData{capability: capability, children: slices.Clone(children)}}, nil
 }
+
+// Valid reports whether b describes a fixed or formatted interior.
 func (b CustomBlock) Valid() bool { return b.data != nil }
+
+// Capability identifies the formatter. Fixed blocks return the zero value.
 func (b CustomBlock) Capability() Capability {
 	if !b.Valid() {
 		return Capability{}
 	}
 	return b.data.capability
 }
+
+// Children returns a copy of the formatter’s logical input references.
 func (b CustomBlock) Children() []BoxSourceRef {
 	if !b.Valid() {
 		return nil
 	}
 	return slices.Clone(b.data.children)
 }
+
+// Fixed returns the finished interior, or an invalid box for a formatted block.
 func (b CustomBlock) Fixed() Box {
 	if !b.Valid() {
 		return Box{}
@@ -93,7 +103,8 @@ func validateCustomNode(n *LayoutNode) error {
 		return nil
 	}
 	s := styleOrDefault(n.Style)
-	if n.Box != BoxCustom || !n.Custom.Valid() || !n.EstablishesBFC || len(n.Children) != 0 || n.Replaced != nil || n.Marker != nil || s.List != nil || s.Table != nil || s.Position != PositionStatic || n.AllowTextOverflow {
+	if n.Box != BoxCustom || !n.Custom.Valid() || !n.EstablishesBFC || len(n.Children) != 0 ||
+		n.Replaced != nil || n.Marker != nil || s.List != nil || s.Table != nil || s.Position != PositionStatic || n.AllowTextOverflow {
 		return fmt.Errorf("%w: custom block requires static contained leaf without source children", ErrUnsupportedCapability)
 	}
 	return nil
@@ -116,7 +127,9 @@ func containsCustom(n *LayoutNode) bool {
 
 func buildCustomNode(r *RenderNode, id BoxID, style *ComputedStyle) (*LayoutNode, error) {
 	n := &LayoutNode{BoxID: id, NodeID: r.ID, Box: BoxCustom, FC: FCBlock, EstablishesBFC: true, Style: style, Custom: r.Custom}
-	if r.Display.Kind != DisplayBox || r.Display.Outer != OuterBlock || (r.Display.Inner != InnerFlow && r.Display.Inner != InnerFlowRoot) || r.Display.ListItem || r.Replaced != nil || len(r.Children()) != 0 {
+	if r.Display.Kind != DisplayBox || r.Display.Outer != OuterBlock ||
+		(r.Display.Inner != InnerFlow && r.Display.Inner != InnerFlowRoot) ||
+		r.Display.ListItem || r.Replaced != nil || len(r.Children()) != 0 {
 		return nil, buildError(r.ID, fmt.Errorf("%w: custom admission requires static block flow without source children", ErrUnsupportedCapability))
 	}
 	if err := validateCustomNode(n); err != nil {
@@ -143,49 +156,12 @@ func (p *customFlow) customBox(n *LayoutNode, width float32) (Box, error) {
 	}
 	return b, err
 }
+
 func (p *customFlow) LayoutInline(req InlineRequest) (InlineResult, error) {
 	if nilInterfaceValue(p.InlineLayouter) {
 		return InlineResult{}, fmt.Errorf("inline layouter required")
 	}
 	return p.InlineLayouter.LayoutInline(req)
-}
-
-// BoxFits checks every retained structural allocation and exact owner's text
-// policy. It never lays out, clips, splits or consumes anything. Zero sizes fit
-// normally; the adapter owns their logical acceptance.
-func BoxFits(box Box, width, height float32) (bool, error) {
-	if !box.Valid() || !finite(width) || !finite(height) || width < 0 || height < 0 {
-		return false, ErrInvalidBox
-	}
-	return boxFitsAt(box, width, height, 0, 0, false), nil
-}
-
-func boxFitsAt(box Box, width, height float32, ox, oy float64, deferY bool) bool {
-	fits := true
-	check := func(rect Rect, x, y float64, textOverflow bool) {
-		left, top := x+float64(rect.X), y+float64(rect.Y)
-		right, bottom := left+float64(rect.W), top+float64(rect.H)
-		if !finiteCSS(left) || !finiteCSS(top) || !finiteCSS(right) || !finiteCSS(bottom) || !textOverflow && (left < 0 || right > float64(width)) || !deferY && (top < 0 || bottom > float64(height)) {
-			fits = false
-		}
-	}
-	_ = walkBox(box, func(b Box, x, y float64, _ []int) error {
-		x, y = x+ox, y+oy
-		check(Rect{W: b.data.info.Width, H: b.data.info.Height}, x, y, false)
-		for _, a := range b.data.retained.allocations {
-			check(a.bounds, x+a.x, y+a.y, false)
-		}
-		for _, p := range b.data.retained.paragraphs {
-			px, py := x+float64(p.x), y+float64(p.y)
-			check(Rect{W: p.extent.W, H: p.extent.H}, px, py, false)
-			if p.extent.W > p.ownerWidth || !p.allowTextOverflow && !textFitsWidth(p.textBounds, p.ownerWidth) {
-				fits = false
-			}
-			check(p.textBounds, px, py, p.allowTextOverflow)
-		}
-		return nil
-	})
-	return fits
 }
 
 func validateCustomTree(root *LayoutNode, forbidden bool) error {

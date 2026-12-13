@@ -38,14 +38,50 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 	if c.index == len(p.ops) {
 		return IntrinsicWidths{}, nil
 	}
-	groups := map[BoxID]bool{}
-	tables := map[BoxID]bool{}
-	for _, op := range p.ops[c.index:] {
-		if op.kind == fitGroup {
-			groups[op.box] = true
+	scoped := p.remainingMeasurer(c, measure)
+	root, err := p.remainingTree(ctx, c, scoped.consumed)
+	if err != nil || root == nil {
+		return IntrinsicWidths{}, err
+	}
+	pass := intrinsicPass{
+		customs: f.options.Containers, customWidth: req.Width, call: ctx,
+		measure: scoped, markers: f.markerMetrics(), bounds: map[BoxID]IntrinsicWidths{},
+	}
+	w, _, err := pass.border(root, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: f.options.FontSizePx})
+	if err != nil {
+		return IntrinsicWidths{}, err
+	}
+	return w, nil
+}
+
+// Only the first pending paragraph may have an accepted prefix. Preserve the
+// source order of consumed occurrences for the backend's checkpoint.
+func (p *fitProgram) remainingMeasurer(c fitCursor, measure IntrinsicMeasurer) scopeIntrinsicMeasurer {
+	scoped := scopeIntrinsicMeasurer{inner: measure, point: c.point, checkpoint: c.checkpoint}
+	for _, a := range c.locked {
+		scoped.consumed = append(scoped.consumed, a.item.BoxID)
+	}
+	if p.ops[c.index].kind == fitGroup {
+		scoped.group = p.ops[c.index].box
+		for _, id := range p.markerOrder {
+			m := p.markers[id]
+			if m.group == scoped.group && m.occurrence.Position == ListPositionInside && c.consumedMarkers[id] {
+				scoped.consumedMarkers = append(scoped.consumedMarkers, id)
+			}
 		}
-		if op.kind == fitTable || op.kind == fitCustom {
-			tables[op.box] = true
+	}
+	return scoped
+}
+
+// Keep unconsumed leaves and their ancestors. Tables and atomic interiors
+// are measured whole. A partially consumed custom block already has a fixed
+// remainder, so measuring it must not invoke its original formatter.
+func (p *fitProgram) remainingTree(ctx context.Context, c fitCursor, atomics []BoxID) (*LayoutNode, error) {
+	pending := map[BoxID]bool{}
+	for _, op := range p.ops[c.index:] {
+		switch op.kind {
+		case fitGroup, fitTable, fitCustom:
+			pending[op.box] = true
 		}
 	}
 	opened := map[BoxID]bool{}
@@ -53,10 +89,8 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 		opened[o.Box] = !o.OpeningPending
 	}
 	consumed := map[BoxID]bool{}
-	var consumedIDs []BoxID
-	for _, a := range c.locked {
-		consumed[a.item.BoxID] = true
-		consumedIDs = append(consumedIDs, a.item.BoxID)
+	for _, id := range atomics {
+		consumed[id] = true
 	}
 	var prune func(*LayoutNode) (*LayoutNode, error)
 	prune = func(n *LayoutNode) (*LayoutNode, error) {
@@ -66,22 +100,23 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 		if consumed[n.BoxID] || n.Box == BoxMarker && c.consumedMarkers[n.BoxID] {
 			return nil, nil
 		}
-		if n.Box == BoxTable || n.Box == BoxCustom {
-			if tables[n.BoxID] {
-				if n.Box == BoxCustom && n.BoxID == p.ops[c.index].box && c.custom.Valid() {
-					copy := *n
-					copy.Custom = c.custom
-					return &copy, nil
-				}
-				return n, nil // Whole unconsumed grid; never prune individual cells.
+		switch n.Box {
+		case BoxTable, BoxCustom:
+			if !pending[n.BoxID] {
+				return nil, nil
 			}
-			return nil, nil
-		}
-		if n.Box == BoxInlineBlock {
+			if n.Box == BoxCustom && n.BoxID == p.ops[c.index].box && c.custom.Valid() {
+				copy := *n
+				copy.Custom = c.custom
+				return &copy, nil
+			}
 			return n, nil
-		} // whole unconsumed atomic interior
-		if n.Box == BoxAnonymousInline && !groups[n.BoxID] {
-			return nil, nil
+		case BoxInlineBlock:
+			return n, nil
+		case BoxAnonymousInline:
+			if !pending[n.BoxID] {
+				return nil, nil
+			}
 		}
 		copy := *n
 		copy.Children = nil
@@ -104,29 +139,7 @@ func (f *StructuralFitter) MeasureIntrinsic(ctx context.Context, req IntrinsicRe
 		}
 		return &copy, nil
 	}
-	root, err := prune(p.tree)
-	if err != nil {
-		return IntrinsicWidths{}, err
-	}
-	scoped := scopeIntrinsicMeasurer{inner: measure, point: c.point, checkpoint: c.checkpoint, consumed: consumedIDs}
-	if p.ops[c.index].kind == fitGroup {
-		scoped.group = p.ops[c.index].box
-		for _, id := range p.markerOrder {
-			m := p.markers[id]
-			if m.group == scoped.group && m.occurrence.Position == ListPositionInside && c.consumedMarkers[id] {
-				scoped.consumedMarkers = append(scoped.consumedMarkers, id)
-			}
-		}
-	}
-	if root == nil {
-		return IntrinsicWidths{}, nil
-	}
-	pass := intrinsicPass{customs: f.options.Containers, customWidth: req.Width, call: ctx, measure: scoped, markers: f.markerMetrics(), bounds: map[BoxID]IntrinsicWidths{}}
-	w, _, err := pass.border(root, ResolveContext{ContainingBlock: Rect{W: req.Width}, FontSizePx: f.options.FontSizePx})
-	if err != nil {
-		return IntrinsicWidths{}, err
-	}
-	return w, nil
+	return prune(p.tree)
 }
 
 type scopeIntrinsicMeasurer struct {

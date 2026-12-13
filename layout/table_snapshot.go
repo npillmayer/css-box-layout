@@ -12,6 +12,9 @@ type tableSnapshot struct {
 	columns                   []float32
 	rows                      []TableRowSnapshot
 }
+
+// TableRowSnapshot describes one row in source order. Frame is relative to
+// the content origin of Group. Cells lists box IDs in column order.
 type TableRowSnapshot struct {
 	Row, Group BoxID
 	Header     bool
@@ -19,43 +22,60 @@ type TableRowSnapshot struct {
 	Cells      []BoxID
 }
 
+// Valid reports whether t describes a completed table.
 func (t TableSnapshot) Valid() bool { return t.data != nil }
+
+// Table returns the table principal’s box ID.
 func (t TableSnapshot) Table() BoxID {
 	if !t.Valid() {
 		return 0
 	}
 	return t.data.table
 }
+
+// HeaderGroup returns the ID of the group containing the header row.
 func (t TableSnapshot) HeaderGroup() BoxID {
 	if !t.Valid() {
 		return 0
 	}
 	return t.data.header
 }
+
+// BodyGroup returns the body group ID, or zero for a header-only table.
 func (t TableSnapshot) BodyGroup() BoxID {
 	if !t.Valid() {
 		return 0
 	}
 	return t.data.body
 }
+
+// Width returns the table content width in CSS pixels, including grid spacing.
 func (t TableSnapshot) Width() float32 {
 	if !t.Valid() {
 		return 0
 	}
 	return t.data.width
 }
+
+// Spacing returns horizontal and vertical border spacing in CSS pixels.
 func (t TableSnapshot) Spacing() (float32, float32) {
 	if !t.Valid() {
 		return 0, 0
 	}
 	return t.data.spacingX, t.data.spacingY
 }
+
+// Columns returns a copy of the column widths, measured between the outer
+// border edges of each cell and excluding intercolumn spacing.
 func (t TableSnapshot) Columns() []float32 {
 	if !t.Valid() {
 		return nil
 	}
 	return slices.Clone(t.data.columns)
 }
+
+// Rows returns the header followed by body rows. The caller owns the
+// returned slice and each row’s Cells slice.
 func (t TableSnapshot) Rows() []TableRowSnapshot {
 	if !t.Valid() {
 		return nil
@@ -67,9 +87,13 @@ func (t TableSnapshot) Rows() []TableRowSnapshot {
 	return out
 }
 
-// SnapshotTable records a completed native table from its normalized input and
-// final result maps. It performs no sizing and grants no fragmentation authority.
-// Inputs must remain immutable during this call; output does not retain them.
+// SnapshotTable records the row identities and column allocations of a
+// completed native table. Pass the normalized table root together with
+// [FitAlternative.UsedValues] and [FitAlternative.Geometry] from the same
+// selection. [ResolveUsedValues] alone leaves table widths pending.
+//
+// The snapshot owns copies of the data. To repeat a header, assemble the
+// finished header and row boxes separately with [NewFragmentSequence].
 func SnapshotTable(root *LayoutNode, used UsedValuesTable, geometry LayoutGeometryTable) (TableSnapshot, error) {
 	if root == nil || root.Box != BoxTable {
 		return TableSnapshot{}, ErrInvalidTable
@@ -81,31 +105,47 @@ func SnapshotTable(root *LayoutNode, used UsedValuesTable, geometry LayoutGeomet
 	if !ok || u.WidthPending || u.EdgesPending {
 		return TableSnapshot{}, ErrInvalidTable
 	}
-	s := &tableSnapshot{table: root.BoxID, header: root.Children[0].BoxID, width: u.ContentWidth, spacingX: u.tableSpacing.x, spacingY: u.tableSpacing.y}
-	for gi, group := range root.Children {
-		if gi > 0 {
+	s := &tableSnapshot{
+		table: root.BoxID, header: root.Children[0].BoxID,
+		width: u.ContentWidth, spacingX: u.tableSpacing.x, spacingY: u.tableSpacing.y,
+	}
+	for _, group := range root.Children {
+		if group.Box == BoxTableRowGroup {
 			s.body = group.BoxID
 		}
 		for _, row := range group.Children {
-			g, ok := geometry[row.BoxID]
-			if !ok || !validBoundsRect(g.Frame) {
-				return TableSnapshot{}, ErrInvalidTable
+			if err := s.appendRow(group, row, geometry); err != nil {
+				return TableSnapshot{}, err
 			}
-			r := TableRowSnapshot{Row: row.BoxID, Group: group.BoxID, Header: gi == 0, Frame: g.Frame}
-			for ci, cell := range row.Children {
-				c, ok := geometry[cell.BoxID]
-				if !ok || !validBoundsRect(c.Frame) || !validBoundsRect(c.Content) {
-					return TableSnapshot{}, ErrInvalidTable
-				}
-				if len(s.rows) == 0 {
-					s.columns = append(s.columns, c.Frame.W)
-				} else if c.Frame.W != s.columns[ci] {
-					return TableSnapshot{}, ErrInvalidTable
-				}
-				r.Cells = append(r.Cells, cell.BoxID)
-			}
-			s.rows = append(s.rows, r)
 		}
 	}
 	return TableSnapshot{s}, nil
+}
+
+// Validation guarantees a rectangular grid with the header first. Use the
+// published cell frames to recover the shared tracks. Reconstructing them
+// from content widths would lose the inward rounding of cell receivers.
+func (s *tableSnapshot) appendRow(group, row *LayoutNode, geometry LayoutGeometryTable) error {
+	g, ok := geometry[row.BoxID]
+	if !ok || !validBoundsRect(g.Frame) {
+		return ErrInvalidTable
+	}
+	r := TableRowSnapshot{
+		Row: row.BoxID, Group: group.BoxID, Header: group.Box == BoxTableHeaderGroup,
+		Frame: g.Frame, Cells: make([]BoxID, len(row.Children)),
+	}
+	for i, cell := range row.Children {
+		c, ok := geometry[cell.BoxID]
+		if !ok || !validBoundsRect(c.Frame) || !validBoundsRect(c.Content) {
+			return ErrInvalidTable
+		}
+		if r.Header {
+			s.columns = append(s.columns, c.Frame.W)
+		} else if c.Frame.W != s.columns[i] {
+			return ErrInvalidTable
+		}
+		r.Cells[i] = cell.BoxID
+	}
+	s.rows = append(s.rows, r)
+	return nil
 }

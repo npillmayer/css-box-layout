@@ -2,6 +2,58 @@ package layout
 
 import "fmt"
 
+type fitOpKind uint8
+
+const (
+	fitEnter fitOpKind = iota
+	fitGroup
+	fitExit
+	fitCustom
+	fitTable // One indivisible operation; its internal boundaries are provenance only.
+)
+
+type fitOp struct {
+	kind       fitOpKind
+	box, owner BoxID
+}
+
+type fitEdge struct {
+	box  BoxID
+	edge BoundaryEdge
+}
+
+type fitCut struct {
+	index    int
+	boundary StructuralBoundary
+}
+
+// fitProgram stores every source boundary in all. Only boundaries in cuts
+// correspond to positions in the executable list of operations.
+type fitProgram struct {
+	root BoxID
+	// Nonzero for a detached paragraph. Its undecorated owner is private scratch
+	// structure, excluded from published geometry and container occurrences.
+	paragraphOwner BoxID
+	// Source-font context survives projection into a child subtree.
+	fontSizePx  float32
+	ops         []fitOp
+	cuts        map[fitEdge]fitCut
+	all         map[fitEdge]StructuralBoundary
+	tree        *LayoutNode
+	nodes       map[BoxID]*LayoutNode
+	atomics     map[BoxID][]BoxID
+	markers     map[BoxID]fitMarker
+	markerFonts map[BoxID]float32 // source item, including items outside a paragraph envelope
+	markerOrder []BoxID
+}
+
+func (p *fitProgram) start() fitCursor {
+	if p.paragraphOwner != 0 {
+		return fitCursor{index: 1, open: []OpenContainer{{Box: p.paragraphOwner, OpeningPending: true, ClosingPending: true}}}
+	}
+	return fitCursor{}
+}
+
 // Own the structure as well as the styles: continuations must survive edits to
 // the caller's input. Atomic/table interiors get provenance, but no resumable cuts.
 func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, error) {
@@ -12,152 +64,23 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 	if err := validateMarkerTreesWithDetached(detached, root); err != nil {
 		return nil, &FitError{root.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
 	}
-	descriptors := map[*MarkerOccurrence]*MarkerOccurrence{}
-	p := &fitProgram{root: root.BoxID, fontSizePx: fallbackFont, cuts: map[fitEdge]fitCut{}, all: map[fitEdge]StructuralBoundary{}, nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{}, markerFonts: map[BoxID]float32{}}
-	var order uint64
-	var walk func(*LayoutNode, BoxID, BoxID, bool, bool, float32) (*LayoutNode, error)
-	walk = func(src *LayoutNode, owner, group BoxID, interior, inTable bool, font float32) (*LayoutNode, error) {
-		if src == nil || src.BoxID == 0 || p.nodes[src.BoxID] != nil {
-			return nil, fitError(0, ErrInvalidFit, "nil, duplicate or zero box identity")
-		}
-		if err := validateTextOverflowOwner(src); err != nil {
-			return nil, &FitError{src.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
-		}
-		if err := validateCustomNode(src); err != nil {
-			return nil, err
-		}
-		n := *src
-		if err := validateListNode(src); err != nil {
-			return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
-		}
-		style := styleOrDefault(src.Style)
-		if err := validateComputedStyle(style); err != nil {
-			return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
-		}
-		if style.Position != PositionStatic {
-			return nil, fitError(n.BoxID, ErrUnsupportedFit, "positioned material")
-		}
-		if style.FontSizePx > 0 {
-			font = style.FontSizePx
-		}
-		inTable = inTable || src.Box == BoxTable
-		// Table length preflight already checked its source-font chain and
-		// permits zero-em edges without a font. Keep ordinary fitting's policy.
-		if !inTable && font == 0 && fixedStyleUsesEm(style) {
-			return nil, fitError(n.BoxID, ErrInvalidFit, "em length requires a positive font size")
-		}
-		style = cloneComputedStyle(style)
-		n.Style, n.Children = &style, nil
-		if src.Marker != nil {
-			if descriptors[src.Marker] == nil {
-				m := *src.Marker
-				descriptors[src.Marker] = &m
-			}
-			n.Marker = descriptors[src.Marker]
-			if src.Box != BoxMarker {
-				p.markerFonts[src.BoxID] = font
-			}
-		}
-		if src.Replaced != nil {
-			value := *src.Replaced
-			n.Replaced = &value
-		}
-		p.nodes[n.BoxID] = &n
-		if n.Box == BoxMarker {
-			n.Style = nil
-			if _, ok := p.markerFonts[n.Marker.Item]; !ok {
-				// An anonymous wrapper is not the source item. Zero preserves
-				// its need for explicit fallback context when bound independently.
-				p.markerFonts[n.Marker.Item] = n.markerFontSizePx
-			}
-			return &n, nil // generated leaves have no public source boundaries
-		}
-		block, atomic, table := IsBlockLevel(n.Box), n.Box == BoxInlineBlock, n.Box == BoxTable
-		if atomic {
-			p.atomics[group] = append(p.atomics[group], n.BoxID)
-			interior = true
-		}
-		if block || atomic || n.Box == BoxTableCell {
-			owner = n.BoxID
-		}
-		if n.Box == BoxAnonymousInline {
-			group = n.BoxID
-		}
-		order++
-		before := StructuralBoundary{Root: p.root, Box: n.BoxID, Group: group, Edge: BoundaryBefore, Order: order}
-		p.all[fitEdge{n.BoxID, BoundaryBefore}] = before
-		if !interior && (block || n.Box == BoxAnonymousInline) {
-			p.cuts[fitEdge{n.BoxID, BoundaryBefore}] = fitCut{len(p.ops), before}
-			kind := fitGroup
-			if block {
-				kind = fitEnter
-			}
-			if n.Box == BoxCustom {
-				kind = fitCustom
-			}
-			if table {
-				kind = fitTable
-			}
-			p.ops = append(p.ops, fitOp{kind, n.BoxID, owner})
-		}
-		switch {
-		case n.Box == BoxCustom:
-		case isTableBox(n.Box):
-			// The complete profile was validated before snapshotting. Structural
-			// table children do not follow the ordinary block normalization rule.
-		case block || atomic:
-			if n.Replaced == nil && len(src.Children) == 0 {
-				return nil, fitError(n.BoxID, ErrInvalidFit, "normalized container needs an empty group")
-			}
-			inline := len(src.Children) == 1 && src.Children[0] != nil && src.Children[0].Box == BoxAnonymousInline
-			for _, c := range src.Children {
-				if c == nil || !inline && !IsBlockLevel(c.Box) {
-					return nil, fitError(n.BoxID, ErrInvalidFit, "mixed or unnormalized block children")
-				}
-			}
-		case n.Box == BoxInline || n.Box == BoxAnonymousInline:
-			for _, c := range src.Children {
-				if c == nil || c.Box != BoxInline && c.Box != BoxText && c.Box != BoxInlineBlock && c.Box != BoxMarker {
-					return nil, fitError(n.BoxID, ErrInvalidFit, "unnormalized inline children")
-				}
-			}
-		case n.Box == BoxText:
-			if len(src.Children) != 0 || n.Text.Range.End < n.Text.Range.Start {
-				return nil, fitError(n.BoxID, ErrInvalidFit, "invalid text leaf")
-			}
-		default:
-			return nil, fitError(n.BoxID, ErrUnsupportedFit, "box kind")
-		}
-		childGroup := group
-		if atomic {
-			childGroup = 0
-		}
-		for _, c := range src.Children {
-			child, err := walk(c, owner, childGroup, interior || table, inTable, font)
-			if err != nil {
-				return nil, err
-			}
-			n.Children = append(n.Children, child)
-		}
-		if block && !table && n.Box != BoxCustom && !interior {
-			p.ops = append(p.ops, fitOp{fitExit, n.BoxID, owner})
-		}
-		order++
-		after := StructuralBoundary{Root: p.root, Box: n.BoxID, Group: group, Edge: BoundaryAfter, Order: order}
-		p.all[fitEdge{n.BoxID, BoundaryAfter}] = after
-		if !interior && (block || n.Box == BoxAnonymousInline) {
-			p.cuts[fitEdge{n.BoxID, BoundaryAfter}] = fitCut{len(p.ops), after}
-		}
-		return &n, nil
+	p := &fitProgram{
+		root: root.BoxID, fontSizePx: fallbackFont,
+		cuts: map[fitEdge]fitCut{}, all: map[fitEdge]StructuralBoundary{},
+		nodes: map[BoxID]*LayoutNode{}, atomics: map[BoxID][]BoxID{},
+		markerFonts: map[BoxID]float32{},
 	}
-	var err error
-	p.tree, err = walk(root, 0, 0, false, false, fallbackFont)
+	builder := fitSnapshotBuilder{program: p, descriptors: map[*MarkerOccurrence]*MarkerOccurrence{}}
+	tree, err := builder.walk(root, fitAncestry{font: fallbackFont})
 	if err != nil {
 		return nil, err
 	}
-	if err = validateAtomicWidths(p.tree); err != nil {
+	p.tree = tree
+	if err := validateAtomicWidths(p.tree); err != nil {
 		return nil, &FitError{root.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
 	}
+	// Closing edges travel with the last child. A stop cannot leave an
+	// otherwise empty ancestor to be closed in the next frame.
 	for key, cut := range p.cuts {
 		if key.edge == BoundaryAfter {
 			for cut.index < len(p.ops) && p.ops[cut.index].kind == fitExit {
@@ -168,4 +91,183 @@ func snapshotFitProgramWithDetached(root *LayoutNode, fallbackFont float32, deta
 	}
 	p.initMarkers()
 	return p, nil
+}
+
+// The marker descriptor map belongs only to construction. Retaining it on the
+// program would also retain pointers into the caller's tree.
+type fitSnapshotBuilder struct {
+	program     *fitProgram
+	descriptors map[*MarkerOccurrence]*MarkerOccurrence
+	order       uint64
+}
+
+// Pass ancestry by value so entering an atomic or table cannot suppress
+// boundaries or change the inherited font of a later sibling.
+type fitAncestry struct {
+	owner, group      BoxID
+	interior, inTable bool
+	font              float32
+}
+
+func (b *fitSnapshotBuilder) walk(src *LayoutNode, scope fitAncestry) (*LayoutNode, error) {
+	n, err := b.copyNode(src, &scope)
+	if err != nil || n.Box == BoxMarker {
+		return n, err // Generated leaves have no source boundaries.
+	}
+	if err := validateFitChildren(src); err != nil {
+		return nil, err
+	}
+
+	p := b.program
+	if n.Box == BoxInlineBlock {
+		p.atomics[scope.group] = append(p.atomics[scope.group], n.BoxID)
+		scope.interior = true
+	}
+	if IsBlockLevel(n.Box) || n.Box == BoxInlineBlock || n.Box == BoxTableCell {
+		scope.owner = n.BoxID
+	}
+	if n.Box == BoxAnonymousInline {
+		scope.group = n.BoxID
+	}
+	cut := !scope.interior && (IsBlockLevel(n.Box) || n.Box == BoxAnonymousInline)
+	b.boundary(n.BoxID, scope.group, BoundaryBefore, cut)
+	kind := fitOperation(n.Box)
+	if cut {
+		p.ops = append(p.ops, fitOp{kind, n.BoxID, scope.owner})
+	}
+
+	childScope := scope
+	if n.Box == BoxInlineBlock {
+		childScope.group = 0
+	}
+	if n.Box == BoxTable {
+		childScope.interior = true
+	}
+	for _, c := range src.Children {
+		child, err := b.walk(c, childScope)
+		if err != nil {
+			return nil, err
+		}
+		n.Children = append(n.Children, child)
+	}
+	if cut && kind == fitEnter {
+		p.ops = append(p.ops, fitOp{fitExit, n.BoxID, scope.owner})
+	}
+	b.boundary(n.BoxID, scope.group, BoundaryAfter, cut)
+	return n, nil
+}
+
+// A group, table or custom block consumes one operation. Only ordinary
+// containers need paired enter and exit operations around their children.
+func fitOperation(box BoxKind) fitOpKind {
+	switch box {
+	case BoxAnonymousInline:
+		return fitGroup
+	case BoxCustom:
+		return fitCustom
+	case BoxTable:
+		return fitTable
+	default:
+		return fitEnter
+	}
+}
+
+func (b *fitSnapshotBuilder) boundary(box, group BoxID, edge BoundaryEdge, cut bool) {
+	p := b.program
+	b.order++
+	key := fitEdge{box, edge}
+	position := StructuralBoundary{Root: p.root, Box: box, Group: group, Edge: edge, Order: b.order}
+	p.all[key] = position
+	if cut {
+		p.cuts[key] = fitCut{len(p.ops), position}
+	}
+}
+
+func (b *fitSnapshotBuilder) copyNode(src *LayoutNode, scope *fitAncestry) (*LayoutNode, error) {
+	if src == nil || src.BoxID == 0 || b.program.nodes[src.BoxID] != nil {
+		return nil, fitError(0, ErrInvalidFit, "nil, duplicate or zero box identity")
+	}
+	if err := validateTextOverflowOwner(src); err != nil {
+		return nil, &FitError{src.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+	}
+	if err := validateCustomNode(src); err != nil {
+		return nil, err
+	}
+	n := *src
+	if err := validateListNode(src); err != nil {
+		return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+	}
+	style := styleOrDefault(src.Style)
+	if err := validateComputedStyle(style); err != nil {
+		return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+	}
+	if style.Position != PositionStatic {
+		return nil, fitError(n.BoxID, ErrUnsupportedFit, "positioned material")
+	}
+	if style.FontSizePx > 0 {
+		scope.font = style.FontSizePx
+	}
+	scope.inTable = scope.inTable || src.Box == BoxTable
+	// Table length preflight already checked its source-font chain and
+	// permits zero-em edges without a font. Keep ordinary fitting's policy.
+	if !scope.inTable && scope.font == 0 && fixedStyleUsesEm(style) {
+		return nil, fitError(n.BoxID, ErrInvalidFit, "em length requires a positive font size")
+	}
+	style = cloneComputedStyle(style)
+	n.Style, n.Children = &style, nil
+	if src.Marker != nil {
+		if b.descriptors[src.Marker] == nil {
+			m := *src.Marker
+			b.descriptors[src.Marker] = &m
+		}
+		n.Marker = b.descriptors[src.Marker]
+		if src.Box != BoxMarker {
+			b.program.markerFonts[src.BoxID] = scope.font
+		}
+	}
+	if src.Replaced != nil {
+		value := *src.Replaced
+		n.Replaced = &value
+	}
+	b.program.nodes[n.BoxID] = &n
+	if n.Box == BoxMarker {
+		n.Style = nil
+		if _, ok := b.program.markerFonts[n.Marker.Item]; !ok {
+			// An anonymous wrapper is not the source item. Zero preserves
+			// its need for explicit fallback context when bound independently.
+			b.program.markerFonts[n.Marker.Item] = n.markerFontSizePx
+		}
+	}
+	return &n, nil
+}
+
+func validateFitChildren(n *LayoutNode) error {
+	switch {
+	case n.Box == BoxCustom || isTableBox(n.Box):
+		// Custom leaves and table participants have their own shape checks.
+		return nil
+	case IsBlockLevel(n.Box) || n.Box == BoxInlineBlock:
+		if n.Replaced == nil && len(n.Children) == 0 {
+			return fitError(n.BoxID, ErrInvalidFit, "normalized container needs an empty group")
+		}
+		inline := len(n.Children) == 1 && n.Children[0] != nil && n.Children[0].Box == BoxAnonymousInline
+		for _, c := range n.Children {
+			if c == nil || !inline && !IsBlockLevel(c.Box) {
+				return fitError(n.BoxID, ErrInvalidFit, "mixed or unnormalized block children")
+			}
+		}
+	case n.Box == BoxInline || n.Box == BoxAnonymousInline:
+		for _, c := range n.Children {
+			if c == nil || c.Box != BoxInline && c.Box != BoxText && c.Box != BoxInlineBlock && c.Box != BoxMarker {
+				return fitError(n.BoxID, ErrInvalidFit, "unnormalized inline children")
+			}
+		}
+	case n.Box == BoxText:
+		if len(n.Children) != 0 || n.Text.Range.End < n.Text.Range.Start {
+			return fitError(n.BoxID, ErrInvalidFit, "invalid text leaf")
+		}
+	default:
+		return fitError(n.BoxID, ErrUnsupportedFit, "box kind")
+	}
+	return nil
 }

@@ -71,6 +71,7 @@ type BoxError struct {
 	Err      error
 }
 
+// Error includes the child index when the failure concerns a placement.
 func (e *BoxError) Error() string {
 	if e.HasChild {
 		return fmt.Sprintf("box child %d: %v", e.Child, e.Err)
@@ -78,6 +79,7 @@ func (e *BoxError) Error() string {
 	return fmt.Sprintf("box: %v", e.Err)
 }
 
+// Unwrap exposes the construction error and its underlying cause.
 func (e *BoxError) Unwrap() error { return e.Err }
 
 func invalidBox(err error) error {
@@ -115,12 +117,11 @@ func Compose(spec CompositionSpec) (Box, error) {
 	return composeBox(spec, boxRetained{})
 }
 
-// composeBox is the private native-retention boundary. Its public adapter shape
-// is BOX-EXT-03 work; ordinary CompositionSpec cannot submit arbitrary payloads
-// or asserted aggregate bounds. Existing Boxes already own their snapshots and
-// need no payload cloning when reused as children.
+// Compose and NewRetainedBox validate the same placement and bounds rules.
+// Reused children already own their snapshots. Only the new parent’s
+// attachment needs copying.
 func composeBox(spec CompositionSpec, retained boxRetained) (Box, error) {
-	if !finite(spec.Width) || !finite(spec.Height) || spec.Width < 0 || spec.Height < 0 {
+	if !validDimension(spec.Width) || !validDimension(spec.Height) {
 		return Box{}, invalidBox(fmt.Errorf("dimensions must be finite and nonnegative"))
 	}
 	baseline := spec.Baseline
@@ -163,6 +164,46 @@ func composeBox(spec CompositionSpec, retained boxRetained) (Box, error) {
 	b.data.retained.output = output
 	b.data.info.AllocationBounds, b.data.info.ContentBounds = allocation, content
 	return b, nil
+}
+
+// BoxFits checks every retained structural allocation and exact owner's text
+// policy. It never lays out, clips, splits or consumes anything. Zero sizes fit
+// normally; the adapter owns their logical acceptance.
+func BoxFits(box Box, width, height float32) (bool, error) {
+	if !box.Valid() || !validDimension(width) || !validDimension(height) {
+		return false, ErrInvalidBox
+	}
+	return boxFitsAt(box, width, height, 0, 0, false), nil
+}
+
+func boxFitsAt(box Box, width, height float32, ox, oy float64, deferY bool) bool {
+	fits := true
+	check := func(rect Rect, x, y float64, textOverflow bool) {
+		left, top := x+float64(rect.X), y+float64(rect.Y)
+		right, bottom := left+float64(rect.W), top+float64(rect.H)
+		if !finiteCSS(left) || !finiteCSS(top) || !finiteCSS(right) || !finiteCSS(bottom) ||
+			!textOverflow && (left < 0 || right > float64(width)) ||
+			!deferY && (top < 0 || bottom > float64(height)) {
+			fits = false
+		}
+	}
+	_ = walkBox(box, func(b Box, x, y float64, _ []int) error {
+		x, y = x+ox, y+oy
+		check(Rect{W: b.data.info.Width, H: b.data.info.Height}, x, y, false)
+		for _, a := range b.data.retained.allocations {
+			check(a.bounds, x+a.x, y+a.y, false)
+		}
+		for _, p := range b.data.retained.paragraphs {
+			px, py := x+float64(p.x), y+float64(p.y)
+			check(Rect{W: p.extent.W, H: p.extent.H}, px, py, false)
+			if p.extent.W > p.ownerWidth || !p.allowTextOverflow && !textFitsWidth(p.textBounds, p.ownerWidth) {
+				fits = false
+			}
+			check(p.textBounds, px, py, p.allowTextOverflow)
+		}
+		return nil
+	})
+	return fits
 }
 
 func (b Box) bounds() (Rect, Rect, error) {

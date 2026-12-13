@@ -45,6 +45,14 @@ func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, e
 	return used, nil
 }
 
+// LayoutOptions supplies services used by [FlowLayout]. Containers is needed
+// for formatted custom blocks. Markers measures visible list markers.
+type LayoutOptions struct {
+	Context    context.Context   // custom execution; nil uses context.Background
+	Containers ContainerExecutor // borrowed only for this call
+	Markers    MarkerMeasurer
+}
+
 // FlowLayout computes fresh geometry without mutating root or used. Callbacks
 // must honor the read-only input contract and keep retained results per invocation.
 // On failure no result is returned; previous results and inputs remain unchanged.
@@ -52,12 +60,15 @@ func ResolveUsedValues(root *LayoutNode, ctx ResolveContext) (UsedValuesTable, e
 // tables retain shared track allocations separately from inward receivers.
 // Complete layout retains actual overflow; finite-frame fitting checks enclosure
 // separately and does not clamp overflowing material.
-// The initial GFM table profile supports complete layout; fitting stays separate.
+//
+// Supply an [InlineLayouter] for each tree containing inline groups, even
+// empty ones. Auto-width inline blocks and tables also need an
+// [IntrinsicMeasurer]. The containing width comes from [ResolveUsedValues].
 func FlowLayout(
 	root *LayoutNode,
 	used UsedValuesTable,
-	inline InlineLayouter, // black box, produces group extent and atomic placements
-	intrinsic IntrinsicMeasurer, // measures groups for auto sizing; fixed-width flow does not call it
+	inline InlineLayouter,
+	intrinsic IntrinsicMeasurer,
 	ctx LayoutContext,
 	opts LayoutOptions,
 ) (*LayoutResult, error) {
@@ -210,48 +221,7 @@ func layoutBlockContent(
 		return blockContentResult{Height: node.Replaced.Height}, nil
 	}
 	if isInlineOnlyBlockContainer(node) {
-		if nilInterfaceValue(inline) {
-			return blockContentResult{}, fmt.Errorf("box %d: inline layouter required", node.BoxID)
-		}
-		inlineRoot := node.Children[0]
-		inside, err := markers.inline(inlineRoot)
-		if err != nil {
-			return blockContentResult{}, err
-		}
-		items, err := layoutAtomicInteriors(inlineRoot, used, geom, inline, intrinsic, markers)
-		if err != nil {
-			return blockContentResult{}, err
-		}
-		result, err := inline.LayoutInline(InlineRequest{
-			Group: inlineRoot, OwnerID: node.BoxID, AllowTextOverflow: node.AllowTextOverflow, ContentWidth: used[node.BoxID].ContentWidth,
-			Used:      usedValuesView{table: used},
-			Atomics:   realizedAtomicsView{items: items},
-			FirstLine: markers.minimum(node.BoxID),
-			Markers:   append([]InlineMarker(nil), inside...),
-		})
-		if err != nil {
-			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
-		}
-		extent := result.Extent
-		if !finite(extent.W) || !finite(extent.H) || extent.W < 0 || extent.H < 0 {
-			return blockContentResult{}, fmt.Errorf("inline group %d: invalid layout extent %+v", inlineRoot.BoxID, extent)
-		}
-		if _, err := paragraphTextBounds(extent, result.TextBounds); err != nil {
-			return blockContentResult{}, fmt.Errorf("inline group %d: %w", inlineRoot.BoxID, err)
-		}
-		if err := markers.acceptAnchor(node.BoxID, result); err != nil {
-			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
-		}
-		if err := markers.acceptInside(node.BoxID, inside, result); err != nil {
-			return blockContentResult{}, fmt.Errorf("inline group %d (owner %d): %w", inlineRoot.BoxID, node.BoxID, err)
-		}
-		if result.AllowsMarginCollapse && (extent.H != 0 || len(items) != 0 || len(result.Atomics) != 0) {
-			return blockContentResult{}, fmt.Errorf("inline group %d: margin collapse requires zero height and no atomics", inlineRoot.BoxID)
-		}
-		if err := placeAtomics(result.Atomics, items, node.BoxID, geom); err != nil {
-			return blockContentResult{}, fmt.Errorf("inline group %d: %w", inlineRoot.BoxID, err)
-		}
-		return blockContentResult{Height: extent.H, Through: result.AllowsMarginCollapse}, nil
+		return layoutInlineContent(node, used, geom, inline, intrinsic, markers)
 	}
 	h, margins, err := layoutBlockChildrenVertical(node, used, geom, inline, intrinsic, isRoot, markers)
 	if err != nil {

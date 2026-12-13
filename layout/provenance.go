@@ -25,6 +25,7 @@ type StructuralBoundary struct {
 	Order            uint64
 }
 
+// BoundaryDisposition indicates whether a source endpoint survived normalization.
 type BoundaryDisposition string
 
 const (
@@ -61,6 +62,8 @@ type NormalizationProvenance struct {
 	boundaries []StructuralBoundary
 }
 
+// Sources returns source records in input preorder. The caller owns both
+// the records and their nested occurrence slices.
 func (p *NormalizationProvenance) Sources() []SourceBoundaries {
 	if p == nil {
 		return nil

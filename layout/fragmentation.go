@@ -11,13 +11,20 @@ import (
 type Fragmentation struct{ data *verticalFragmentation }
 type verticalFragmentation struct{ capability Capability }
 
+// Valid reports whether the box has a fragmentation declaration. A valid
+// declaration can still admit only a completion cut.
 func (f Fragmentation) Valid() bool { return f.data != nil }
+
+// Capability returns the declaration identity retained on remainders.
+// Built-in sequences can have a valid declaration with a zero capability.
 func (f Fragmentation) Capability() Capability {
 	if !f.Valid() {
 		return Capability{}
 	}
 	return f.data.capability
 }
+
+// Fragmentation returns the box's declaration, or the zero value for a plain box.
 func (b Box) Fragmentation() Fragmentation {
 	if !b.Valid() {
 		return Fragmentation{}
@@ -55,14 +62,16 @@ func WithVerticalBreaks(b Box) (Box, error) {
 	data.fragmentation = &verticalFragmentation{capability}
 	return Box{&data}, nil
 }
+
 func hasBoxRetention(b Box) bool {
 	r := b.data.retained
 	return len(r.allocations) > 0 || len(r.paragraphs) > 0 || !nilInterfaceValue(r.output)
 }
+
 func standaloneSpacer(b Box) bool { return len(b.data.children) == 0 && !hasBoxRetention(b) }
 
-// SplitCut is authority for one immediate-child boundary of one exact Box.
-// It cannot be constructed from a height, child count or another Box's cut.
+// SplitCut identifies a permitted boundary of one exact [Box]. Obtain cuts
+// from [SplitCuts]. A cut for the original box cannot be used on its remainder.
 type SplitCut struct {
 	input Box
 	end   int
@@ -87,25 +96,41 @@ func SplitCuts(b Box) []SplitCut {
 	children := b.data.children
 	out := []SplitCut{{b, len(children)}}
 	for i := len(children) - 1; i > 0; i-- {
-		if !standaloneSpacer(children[i-1].Box) && !standaloneSpacer(children[i].Box) {
+		if canSplitVertical(children, i) {
 			out = append(out, SplitCut{b, i})
 		}
 	}
 	return out
 }
 
-// SplitAlternative seals an exact input, prefix, remainder and logical advance.
-// The remainder is already a finished Box and is the continuation: it needs no
-// offset reconstruction or callback. A complete alternative has an invalid Rest.
+// Completion keeps every spacer. A partial cut cannot leave a standalone
+// spacer at either edge of the break.
+func canSplitVertical(children []Placement, end int) bool {
+	return end > 0 && end <= len(children) && (end == len(children) ||
+		!standaloneSpacer(children[end-1].Box) && !standaloneSpacer(children[end].Box))
+}
+
+// SplitAlternative pairs a finished prefix with its exact remainder. Obtain
+// alternatives from [SplitAt] or [EnumerateSplits]. The zero value is invalid.
 type SplitAlternative struct {
 	input, box, rest Box
 	progress         uint64
 }
 
-func (a SplitAlternative) Box() Box           { return a.box }
-func (a SplitAlternative) Rest() Box          { return a.rest }
-func (a SplitAlternative) Progress() uint64   { return a.progress }
-func (a SplitAlternative) Complete() bool     { return a.box.Valid() && !a.rest.Valid() }
+// Box returns the finished prefix, including any repeated header.
+func (a SplitAlternative) Box() Box { return a.box }
+
+// Rest returns the box to split next, or an invalid box after completion.
+func (a SplitAlternative) Rest() Box { return a.rest }
+
+// Progress counts units consumed from this input, including zero-height units.
+// A plain box counts as one. A repeated prefix contributes no units.
+func (a SplitAlternative) Progress() uint64 { return a.progress }
+
+// Complete reports whether the alternative consumes its entire input.
+func (a SplitAlternative) Complete() bool { return a.box.Valid() && !a.rest.Valid() }
+
+// Matches reports whether this alternative came from this exact box.
 func (a SplitAlternative) Matches(b Box) bool { return a.box.Valid() && b == a.input }
 
 // SplitAt checks exact ownership before building a prefix/remainder pair. Child
@@ -127,7 +152,7 @@ func SplitAt(b Box, cut SplitCut) (SplitAlternative, error) {
 		return splitSequence(b, cut.end)
 	}
 	n := len(b.data.children)
-	if cut.end <= 0 || cut.end > n || cut.end < n && (standaloneSpacer(b.data.children[cut.end-1].Box) || standaloneSpacer(b.data.children[cut.end].Box)) {
+	if !canSplitVertical(b.data.children, cut.end) {
 		return SplitAlternative{}, ErrFitProtocol
 	}
 	if cut.end == n {
@@ -143,6 +168,7 @@ func SplitAt(b Box, cut SplitCut) (SplitAlternative, error) {
 	}
 	return SplitAlternative{b, prefix, rest, uint64(cut.end)}, nil
 }
+
 func verticalPart(b Box, source []Placement, continued bool) (Box, error) {
 	children := make([]Placement, len(source))
 	var y float32
@@ -167,11 +193,19 @@ type SplitRequest struct {
 	MaxSteps      uint64
 }
 
+func (req SplitRequest) accepts(a SplitAlternative) (bool, error) {
+	if req.Complete {
+		return a.Complete(), nil
+	}
+	return BoxFits(a.Box(), req.Width, req.Height)
+}
+
 // EnumerateSplits visits every fitting declared prefix, longest first. A false
 // visitor stops immediately. Cancellation and limits are failures, never an
 // exhaustive no-fit result. Published alternatives retain no service or trial.
 func EnumerateSplits(ctx context.Context, req SplitRequest, yield func(SplitAlternative) bool) (FitEnumeration, error) {
-	if ctx == nil || yield == nil || !req.Box.Valid() || !finite(req.Width) || !finite(req.Height) || req.Width < 0 || req.Height < 0 || req.Complete && req.Height != 0 {
+	if ctx == nil || yield == nil || !req.Box.Valid() || !validDimension(req.Width) || !validDimension(req.Height) ||
+		req.Complete && req.Height != 0 {
 		return FitFailed, ErrInvalidFit
 	}
 	var steps uint64
@@ -190,25 +224,17 @@ func EnumerateSplits(ctx context.Context, req SplitRequest, yield func(SplitAlte
 		if err != nil {
 			return FitFailed, err
 		}
-		if req.Complete && !a.Complete() {
-			continue
+		fits, err := req.accepts(a)
+		if err != nil {
+			return FitFailed, err
 		}
-		fits := req.Complete
-		if !fits {
-			fits, err = BoxFits(a.Box(), req.Width, req.Height)
-			if err != nil {
-				return FitFailed, err
-			}
-		}
-		if fits {
-			if !yield(a) {
-				return FitStopped, nil
-			}
+		if fits && !yield(a) {
+			return FitStopped, nil
 		}
 		if err := ctx.Err(); err != nil {
 			return FitFailed, err
 		}
-		if req.Complete {
+		if req.Complete { // SplitCuts always starts with whole-box completion.
 			break
 		}
 	}

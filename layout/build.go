@@ -2,10 +2,18 @@ package layout
 
 import (
 	"fmt"
-	"github.com/npillmayer/css-box-layout/text"
 
+	"github.com/npillmayer/css-box-layout/text"
 	"golang.org/x/net/html"
 )
+
+// BuildOptions supplies read-only access to text external to the render tree.
+type BuildOptions struct {
+	// ReadText returns exactly the UTF-8 bytes referenced by ref. When nil,
+	// HTML.Data must contain exactly that referenced range (not the whole source).
+	// Errors, invalid UTF-8 and incorrect lengths fail the build without a tree.
+	ReadText func(ref text.TextRef) (string, error)
+}
 
 // LayoutTrees separates normal-flow input from fixed roots. IDs are unique
 // across both branches of one build. Fixed roots are in source preorder;

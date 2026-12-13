@@ -5,6 +5,10 @@ import (
 	"golang.org/x/net/html"
 )
 
+// NodeID identifies a render node in the caller's source. Zero is valid.
+// A split inline can produce several boxes with the same NodeID.
+type NodeID uint64
+
 // ReplacedContent is an explicitly sized, non-text inline leaf. Width comes
 // from Style.Width (fixed px); Height is content height in CSS pixels.
 // Payload ownership stays with the adapter/renderer. Zero dimensions are valid.
@@ -32,6 +36,7 @@ type RenderNode struct {
 	ChildrenNodes []*RenderNode
 }
 
+// Children returns the borrowed child slice in source order, or nil for a nil node.
 func (r *RenderNode) Children() []*RenderNode {
 	if r == nil {
 		return nil
@@ -39,6 +44,7 @@ func (r *RenderNode) Children() []*RenderNode {
 	return r.ChildrenNodes
 }
 
+// HTMLNode returns the underlying HTML node, or nil for a nil receiver.
 func (r *RenderNode) HTMLNode() *html.Node {
 	if r == nil {
 		return nil

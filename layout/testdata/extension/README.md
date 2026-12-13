@@ -1,11 +1,8 @@
-# BOX-EXT-00 acceptance data
+# Composition and packing fixtures
 
-Status: frozen contract expectations, 2026-12-11. BOX-EXT-01–02 execute the
-construction and packing subsets in Go tests; BOX-EXT-03 adds native adapter
-and retained rendering evidence. Fragmentation remains future work. The
-[frozen decisions](../../../doc/Exec-Roadmap.md#extension-initial-decisions),
-[target signatures](../../../doc/Pass-Signatures.md#extension-contract-signatures)
-and [execution packages](../../../doc/Extension-Exec-Roadmap.md) own the contract.
+Use the [finished-box contract](../../../doc/API.md#finished-boxes) and
+[declared cuts](../../../doc/API.md#declared-fragmentation) to interpret
+allocations, coverage and legal prefixes.
 
 `box-ext-00.json` contains literal independent expected results. `verify.py` uses
 only Python's standard library and imports no production code. It checks case
@@ -47,43 +44,17 @@ data is optional; core has no runtime or default-check dependency on pagelayout.
   retained descendant facts; it must not recalculate arbitrary native output from
   this simple root-only equation. In the native packing cases, B's border origins
   are `(2,30)` vertically and `(44,4)` horizontally. Root spacing is applied once.
-- Grouping fixtures verify retained tree shape now. Their future prefix heights
-  describe the agreed shallow-cut policy for BOX-EXT-07, not currently callable
-  fragmentation. No standalone spacer sits at those proposed cut boundaries.
+- Use the grouping fixtures to compare nested tree shapes and the eligible
+  immediate cuts. Neither boundary adjacent to a standalone spacer is legal.
 
-## Runtime evidence and remaining obligations
-
-| Data | Implementing package / obligation |
-| --- | --- |
-| Composition, baseline and relevant rejection cases | BOX-EXT-01 complete: actual checked construction, nested bounds, errors and copied inspection |
-| Packing, zero axes, fractional publication and packer overflow | BOX-EXT-02 complete: actual constructors and fixed packing |
-| Native envelopes, identity and payload lifetime | BOX-EXT-01 covers private retained facts; BOX-EXT-03 adds native adaptation, detached source/paint retention and a [rendering proof](../../../../pagelayout/extension/testdata/proof/README.md) |
-| Source/zero-height coverage and selection outcomes in pagelayout data | BOX-EXT-03 covers native scopes/selection and zero-size coverage; 04–06 retain supplied-text and host-acceptance work |
-| Grouping and future prefixes | BOX-EXT-01–02 retain manual/packed groups; BOX-EXT-07 still must execute declared splitting |
-
-[Construction tests](../../composition_test.go) execute the three composition
-fixtures, five baselines and 11 non-packer rejection cases. The `empty` fixture
-operations exercise the same dimension contract through childless `Compose`.
-[Packing tests](../../packing_test.go) execute all ten packing cases, both grouping
-cases, both packer rejections on both axes, and all five invalid-dimension cases
-through `EmptyBox`. They also cover invalid spacers/children, retained zero-size
-children, input/inspection ownership, child baselines and signed overflow.
-Independent literal expectations cover both axes' fractional/subnormal advances,
-including an operand lost in a float64 sum, and nested fractional groups whose
-published total differs from a flattened assembly. Native-envelope packing checks
-retain the original frame offsets and payload order without reapplying margins.
-[Private retention tests](../../composition_retained_test.go) exercise the three
-published native envelopes, cloned payload lifetime and independently qualified
-local IDs; they are not public native-adapter or real painting evidence.
-Additional runtime checks cover detached inspection, zero axes, nested groups,
-concurrent reuse, per-owner text permission, retained payload order and numeric
-publication from original facts rather than cached rounded aggregates. Run:
+## Run the Go cases
 
 ```sh
-go test ./layout -run 'TestCompose|TestSpacer|TestPacking|ExampleCompose|ExampleHBox' -count=1
+go test ./layout -run 'Compose|Spacer|Packing|Split|FragmentSequence|ExampleHBox' -count=1
 ```
 
-Schema/arithmetic verification cannot establish cloned ownership, callback counts,
-painting, error causality or exact continuation behavior. Those prose scenarios
-remain required runtime tests in the named packages. Invalid construction must
-publish no partial Box; all alternatives preserve original inputs and prior output.
+Compare [construction](../../composition_test.go), [packing](../../packing_test.go)
+and [retention](../../composition_retained_test.go) for signed overflow,
+nested groups and copied inspection. The [split cases](../../fragmentation_test.go)
+exercise eligible prefixes and exact remainders. For source-backed output see
+the [rendering example](../../../../pagelayout/extension/testdata/proof/README.md).

@@ -2,12 +2,13 @@ package layout
 
 import (
 	"fmt"
-	"github.com/npillmayer/css-box-layout/text"
 	"unicode/utf8"
 
+	"github.com/npillmayer/css-box-layout/text"
 	"golang.org/x/net/html"
 )
 
+// FlowKind identifies how a child participates in its parent’s flow.
 type FlowKind uint8
 
 const (
@@ -15,27 +16,26 @@ const (
 	FlowBlock
 )
 
+// FlowItem pairs a node with its participation before anonymous grouping.
 type FlowItem struct {
 	Kind FlowKind
 	Node *LayoutNode
 }
 
+// InlineItem marks n for inclusion in an inline run.
 func InlineItem(n *LayoutNode) FlowItem { return FlowItem{Kind: FlowInline, Node: n} }
-func BlockItem(n *LayoutNode) FlowItem  { return FlowItem{Kind: FlowBlock, Node: n} }
 
-// Entry point for a block container (BoxBlock / BoxAnonymousBlock / BoxInlineBlock):
+// BlockItem marks n as a block separating adjacent inline runs.
+func BlockItem(n *LayoutNode) FlowItem { return FlowItem{Kind: FlowBlock, Node: n} }
+
 func buildBlockContainer(gen *treeBuilder, r *RenderNode, box BoxKind, boxID BoxID) (*LayoutNode, error) {
-	return buildBlockContainerWithFont(gen, r, box, boxID, 0, text.WhiteSpaceNormal)
-}
-
-func buildBlockContainerWithFont(gen *treeBuilder, r *RenderNode, box BoxKind, boxID BoxID, inheritedFont float32, inheritedWhitespace text.WhiteSpace) (*LayoutNode, error) {
 	if r == nil {
 		return nil, nil
 	}
 	if r.Replaced != nil {
 		return nil, buildError(r.ID, fmt.Errorf("replaced leaf cannot be a block container"))
 	}
-	style, err := buildStyle(r, inheritedFont, inheritedWhitespace)
+	style, err := buildStyle(r, 0, text.WhiteSpaceNormal)
 	if err != nil {
 		return nil, err
 	}
@@ -80,20 +80,13 @@ func buildBlockContainerWithStyle(gen *treeBuilder, r *RenderNode, box BoxKind, 
 	}, nil
 }
 
-// Builds an inline-level subtree, but may return hoisted blocks as FlowBlock items:
 func buildInlineFlow(gen *treeBuilder, r *RenderNode, parentBoxID BoxID) ([]FlowItem, error) {
 	return buildInlineFlowWithFont(gen, r, parentBoxID, 0, text.WhiteSpaceNormal)
 }
 
-func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID, inheritedFont float32, inheritedWhitespace text.WhiteSpace) (result []FlowItem, failure error) {
-	defer func() {
-		if gen.trace != nil && r != nil && failure == nil {
-			for _, item := range result {
-				gen.trace.record(r.ID, item.Node)
-			}
-		}
-	}()
-
+// Record the complete emitted run for this source before the parent groups
+// it. An inline element may emit several fragments and hoisted blocks.
+func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID, inheritedFont float32, inheritedWhitespace text.WhiteSpace) ([]FlowItem, error) {
 	if r == nil {
 		return nil, nil
 	}
@@ -101,8 +94,7 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 	if err := validateRenderDisplay(r); err != nil {
 		return nil, err
 	}
-	display := r.Display
-	if display.Kind == DisplayNone {
+	if r.Display.Kind == DisplayNone {
 		return nil, nil
 	}
 
@@ -110,22 +102,41 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 	if err != nil {
 		return nil, err
 	}
+	var items []FlowItem
 	if isTextNode(r.HTMLNode()) {
-		if r.Custom.Valid() {
-			return nil, buildError(r.ID, ErrUnsupportedCapability)
-		}
-		text, err := buildText(r, gen.options, style.WhiteSpace)
-		if err != nil {
-			return nil, err
-		}
-		if text == nil {
-			return nil, nil
-		}
-		text.Style = style
-		text.BoxID = gen.newChild(parentBoxID)
-		text.NodeID = r.ID
-		return []FlowItem{InlineItem(text)}, nil
+		items, err = gen.textFlow(r, parentBoxID, style)
+	} else {
+		items, err = gen.elementFlow(r, parentBoxID, style)
 	}
+	if err == nil && gen.trace != nil {
+		for _, item := range items {
+			gen.trace.record(r.ID, item.Node)
+		}
+	}
+	return items, err
+}
+
+func (gen *treeBuilder) textFlow(r *RenderNode, parentBoxID BoxID, style *ComputedStyle) ([]FlowItem, error) {
+	if r.Custom.Valid() {
+		return nil, buildError(r.ID, ErrUnsupportedCapability)
+	}
+	leaf, err := buildText(r, gen.options, style.WhiteSpace)
+	if err != nil {
+		return nil, err
+	}
+	if leaf == nil {
+		return nil, nil
+	}
+	leaf.Style = style
+	leaf.BoxID = gen.newChild(parentBoxID)
+	leaf.NodeID = r.ID
+	return []FlowItem{InlineItem(leaf)}, nil
+}
+
+// Handle source ancestry restrictions before fixed diversion or inline
+// splitting can remove an enclosing node from the normalized tree.
+func (gen *treeBuilder) elementFlow(r *RenderNode, parentBoxID BoxID, style *ComputedStyle) ([]FlowItem, error) {
+	display := r.Display
 	if gen.tableContext.cell && (display.Kind != DisplayBox || display.Outer != OuterInline || style.Position != PositionStatic || (display.Inner != InnerFlow && r.Replaced == nil)) {
 		return nil, buildError(r.ID, fmt.Errorf("%w: cells accept inline content and sized replaced leaves only", ErrUnsupportedTable))
 	}
@@ -160,8 +171,14 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 		return nil, nil
 	}
 
+	return gen.normalFlow(r, parentBoxID, style)
+}
+
+func (gen *treeBuilder) normalFlow(r *RenderNode, parentBoxID BoxID, style *ComputedStyle) ([]FlowItem, error) {
+	display := r.Display
 	if r.Replaced != nil {
-		if display.Outer != OuterInline || len(r.Children()) != 0 || style.Width.Kind != LenPx || !finite(style.Width.Value) || style.Width.Value < 0 || !finite(r.Replaced.Height) || r.Replaced.Height < 0 {
+		if display.Outer != OuterInline || len(r.Children()) != 0 || style.Width.Kind != LenPx ||
+			!validDimension(style.Width.Value) || !validDimension(r.Replaced.Height) {
 			return nil, buildError(r.ID, fmt.Errorf("replaced leaf requires inline display, no children and finite nonnegative fixed dimensions"))
 		}
 		size := *r.Replaced
@@ -169,30 +186,7 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 	}
 	switch display {
 	case Display{Kind: DisplayBox, Outer: OuterInline, Inner: InnerFlow}:
-		previous := gen.tableContext
-		gen.tableContext.inline = true
-		defer func() { gen.tableContext = previous }()
-		flow := make([]FlowItem, 0, len(r.Children()))
-		for _, child := range r.Children() {
-			items, err := buildInlineFlowWithFont(gen, child, parentBoxID, style.FontSizePx, style.WhiteSpace)
-			if err != nil {
-				return nil, err
-			}
-			flow = append(flow, items...)
-		}
-		if containsBlockFlow(flow) {
-			proto := &LayoutNode{Style: style, NodeID: r.ID, Box: BoxInline, FC: FCInline}
-			return wrapInlineRunsForElement(gen.boxIDGen, proto, flow, parentBoxID), nil
-		}
-		boxID := gen.newChild(parentBoxID)
-		return []FlowItem{InlineItem(&LayoutNode{
-			Style:    style,
-			BoxID:    boxID,
-			NodeID:   r.ID,
-			Box:      BoxInline,
-			FC:       FCInline,
-			Children: inlineChildren(flow),
-		})}, nil
+		return gen.inlineElement(r, parentBoxID, style)
 	case Display{Kind: DisplayBox, Outer: OuterInline, Inner: InnerFlowRoot}:
 		boxID := gen.newChild(parentBoxID)
 		node, err := buildBlockContainerWithStyle(gen, r, BoxInlineBlock, boxID, style)
@@ -212,6 +206,33 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 	default:
 		return nil, buildError(r.ID, fmt.Errorf("%w: %s", ErrUnsupportedDisplay, display))
 	}
+}
+
+func (gen *treeBuilder) inlineElement(r *RenderNode, parentBoxID BoxID, style *ComputedStyle) ([]FlowItem, error) {
+	previous := gen.tableContext
+	gen.tableContext.inline = true
+	defer func() { gen.tableContext = previous }()
+	flow := make([]FlowItem, 0, len(r.Children()))
+	for _, child := range r.Children() {
+		items, err := buildInlineFlowWithFont(gen, child, parentBoxID, style.FontSizePx, style.WhiteSpace)
+		if err != nil {
+			return nil, err
+		}
+		flow = append(flow, items...)
+	}
+	if containsBlockFlow(flow) {
+		proto := &LayoutNode{Style: style, NodeID: r.ID, Box: BoxInline, FC: FCInline}
+		return wrapInlineRunsForElement(gen.boxIDGen, proto, flow, parentBoxID), nil
+	}
+	boxID := gen.newChild(parentBoxID)
+	return []FlowItem{InlineItem(&LayoutNode{
+		Style:    style,
+		BoxID:    boxID,
+		NodeID:   r.ID,
+		Box:      BoxInline,
+		FC:       FCInline,
+		Children: inlineChildren(flow),
+	})}, nil
 }
 
 func buildText(r *RenderNode, opts BuildOptions, whitespace text.WhiteSpace) (*LayoutNode, error) {
@@ -245,27 +266,9 @@ func buildText(r *RenderNode, opts BuildOptions, whitespace text.WhiteSpace) (*L
 	return &LayoutNode{Box: BoxText, Text: ref, collapsibleText: whitespace.CollapsesEntirely(content)}, nil
 }
 
-/*
-* Behavior of normalizeBlockChildren
-
-A. If flow contains only FlowBlock items:
-  - return their nodes directly
-
-B. If it contains only FlowInline items:
-  - return exactly one BoxAnonymousInline containing all inline nodes
-
-C. If it contains both:
- 1. scan runs; for each maximal run of inline items:
-    1.1 create BoxAnonymousBlock
-    1.1.1 create BoxAnonymousInline containing the inline nodes
-    1.2 -append that anonymous block as a child
- 2. append block items as-is in order
-
-This single function enforces the core invariant across:
-- normal blocks (BoxBlock)
-- anonymous blocks (BoxAnonymousBlock)
-- inline-block containers (BoxInlineBlock) internally
-*/
+// An empty or inline-only container keeps one paragraph group. Once a block
+// occurs, every surviving inline run needs its own anonymous block owner.
+// Suppress collapsible whitespace only in that mixed-flow case.
 func normalizeBlockChildren(gen *boxIDGen, flow []FlowItem, parentBoxID BoxID) ([]*LayoutNode, error) {
 	if len(flow) == 0 {
 		return []*LayoutNode{wrapInAnonymousInline(gen, parentBoxID, nil)}, nil
@@ -326,8 +329,6 @@ func normalizeBlockChildren(gen *boxIDGen, flow []FlowItem, parentBoxID BoxID) (
 	return children, nil
 }
 
-// === Helpers ==========================================================
-
 func wrapInAnonymousInline(gen *boxIDGen, parentBoxID BoxID, inlines []*LayoutNode) *LayoutNode {
 	return &LayoutNode{
 		BoxID:    gen.newChild(parentBoxID),
@@ -350,8 +351,8 @@ func wrapInlineRunAsAnonymousBlock(gen *boxIDGen, parentBoxID BoxID, inlines []*
 	}
 }
 
-// For split+hoist: take mixed flow returned from building an inline element’s children
-// and wrap each inline run inside a BoxInline for that element (same ID).
+// Hoist blocks out of an inline element. Each intervening inline run gets
+// a distinct BoxID while retaining the source NodeID and computed style.
 func wrapInlineRunsForElement(gen *boxIDGen, proto *LayoutNode, flow []FlowItem, parentBoxID BoxID) []FlowItem {
 	if proto == nil {
 		return nil

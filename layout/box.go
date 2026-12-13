@@ -4,12 +4,13 @@ import (
 	"github.com/npillmayer/css-box-layout/text"
 )
 
+// Edges gives the four physical side lengths in CSS pixels.
 type Edges struct{ Top, Right, Bottom, Left float32 }
 
 // LayoutNode is structural input. Geometry belongs to result tables, not nodes;
 // callers and adapters must treat a published tree and its styles as immutable.
 type LayoutNode struct {
-	Custom           CustomBlock      // explicit indivisible block interior; no source children
+	Custom           CustomBlock      // fixed or formatted interior of a BoxCustom leaf
 	collapsibleText  bool             // derived from source text and computed white-space during build
 	markerFontSizePx float32          // generated leaf's source font before anonymous normalization
 	Replaced         *ReplacedContent // copied during build; no children or paragraph strut
@@ -20,8 +21,8 @@ type LayoutNode struct {
 	// EstablishesBFC records an independent internal block formatting context.
 	// An in-flow flow-root's own margins still participate in outer flow;
 	// fixed roots do not participate there. The supplied root is separately contained.
-	// Build sets this for tables, cells, non-replaced flow-root containers and fixed roots;
-	// ordinary and anonymous block containers leave it false.
+	// Build sets this for tables, cells, custom blocks, non-replaced
+	// flow-root containers and fixed roots.
 	EstablishesBFC bool
 	// AllowTextOverflow permits horizontal text bounds outside this exact block
 	// container's allocation during finite fitting. It applies to its direct
@@ -36,9 +37,10 @@ type LayoutNode struct {
 	// are metadata only. Neither form introduces source text.
 	Marker   *MarkerOccurrence
 	Children []*LayoutNode
-	Text     text.TextRef // For BoxText only (range in base rope)
+	Text     text.TextRef // Source byte range for BoxText.
 }
 
+// BoxKind describes a node’s role in the normalized layout tree.
 type BoxKind uint8
 
 const (
@@ -73,6 +75,8 @@ func IsBlockLevel(kind BoxKind) bool {
 	return kind == BoxBlock || kind == BoxAnonymousBlock || kind == BoxTable || kind == BoxCustom
 }
 
+// FormattingContextKind identifies the layout rules for a box’s contents.
+// Use [LayoutNode.EstablishesBFC] to check containment of child margins.
 type FormattingContextKind uint8
 
 const (
@@ -83,13 +87,16 @@ const (
 	FCTable
 )
 
+// Rect is a CSS-pixel rectangle with origin (X, Y), width W and height H.
+// The containing value specifies the coordinate system.
 type Rect struct{ X, Y, W, H float32 }
 
+// BoxMetrics holds the vertical margins of a box in CSS pixels.
 type BoxMetrics struct {
 	MarginTop, MarginBottom float32
-	// later: left/right, padding, border
 }
 
+// LengthKind specifies the unit of a [Length] or selects automatic sizing.
 type LengthKind uint8
 
 const (
@@ -99,7 +106,9 @@ const (
 	LenAuto
 )
 
+// Length holds a computed CSS length. Percentages use fractions, so 0.5
+// means 50%. The zero value means zero pixels. Use [LenAuto] for auto.
 type Length struct {
 	Kind  LengthKind
-	Value float32 // px, percent (0..1), em
+	Value float32
 }

@@ -24,9 +24,12 @@ type ProcessingError struct {
 	Cause error
 }
 
+// Error includes the byte range in the decoded input.
 func (e *ProcessingError) Error() string {
 	return fmt.Sprintf("inline bytes [%d,%d): %v", e.Range.Start, e.Range.End, e.Cause)
 }
+
+// Unwrap exposes the processing error for [errors.Is].
 func (e *ProcessingError) Unwrap() error { return e.Cause }
 
 // TabPolicy selects source processing, not a font metric or CSS tab stop.
@@ -35,8 +38,8 @@ type TabPolicy uint8
 const (
 	// RejectPreservedTabs leaves normal collapsing unchanged and rejects a tab in pre.
 	RejectPreservedTabs TabPolicy = iota
-	// ExpandTabsToFourSpaces substitutes four U+0020 characters per tab, before
-	// mode-dependent collapse. This is an explicit client policy, not CSS tab sizing.
+	// ExpandTabsToFourSpaces substitutes four U+0020 characters per preserved
+	// tab at any position. Tabs in normal mode still collapse as whitespace.
 	ExpandTabsToFourSpaces
 )
 
@@ -94,7 +97,7 @@ type WrapBoundary struct {
 // InlinePlan owns independent result slices. Scopes retain the owner defaults
 // and normalized ancestry, including scopes with only omitted or empty content.
 // Spans partition original bytes; an expanded span maps one tab to four spaces,
-// a collapsed span retains ALL contributors, and omitted spans consume source
+// a collapsed span retains all contributors, and omitted spans consume source
 // without output. InputRun on surviving output selects the first contributor.
 // Callers may edit their result; no input slices or mutable services are retained.
 type InlinePlan struct {
@@ -121,6 +124,10 @@ func PrepareInline(in InlineInput) (InlinePlan, error) {
 }
 
 func processingError(r TextRange, cause error) error { return &ProcessingError{r, cause} }
+
+// Each atomic occurrence spans one UTF-8 object replacement character.
+const atomicPlaceholder = "\uFFFC"
+const atomicBytes = uint64(len(atomicPlaceholder))
 
 func validateInline(in InlineInput) error {
 	bad := func(r TextRange) error { return processingError(r, ErrInlineInput) }
@@ -156,16 +163,8 @@ func validateInline(in InlineInput) error {
 		}
 		previous, end = run.Scope, r.End
 		if in.Scopes[run.Scope].WhiteSpace == WhiteSpacePre {
-			for at, c := range in.Source[r.Start:r.End] {
-				span := TextRange{r.Start + uint64(at), r.Start + uint64(at+utf8.RuneLen(c))}
-				switch c {
-				case '\t':
-					if in.Tabs != ExpandTabsToFourSpaces {
-						return processingError(span, ErrPreservedTab)
-					}
-				case '\r', '\f', '\u0085', '\u2028', '\u2029':
-					return processingError(span, ErrPreservedSeparator)
-				}
+			if err := validatePreserved(in, r); err != nil {
+				return err
 			}
 		}
 	}
@@ -173,15 +172,32 @@ func validateInline(in InlineInput) error {
 		return bad(TextRange{end, length})
 	}
 	for i, at := range in.Atomics {
-		if at > length || length-at < 3 || !boundary(at) || in.Source[at:at+3] != "\uFFFC" || i > 0 && at <= in.Atomics[i-1] {
+		if at > length || length-at < atomicBytes || !boundary(at) ||
+			in.Source[at:at+atomicBytes] != atomicPlaceholder || i > 0 && at <= in.Atomics[i-1] {
 			return bad(TextRange{at, at})
 		}
 	}
 	return nil
 }
 
+func validatePreserved(in InlineInput, r TextRange) error {
+	for at, c := range in.Source[r.Start:r.End] {
+		span := TextRange{r.Start + uint64(at), r.Start + uint64(at+utf8.RuneLen(c))}
+		switch c {
+		case '\t':
+			if in.Tabs != ExpandTabsToFourSpaces {
+				return processingError(span, ErrPreservedTab)
+			}
+		case '\r', '\f', '\u0085', '\u2028', '\u2029':
+			return processingError(span, ErrPreservedSeparator)
+		}
+	}
+	return nil
+}
+
 func commonScope(scopes []InlineScope, a, b int) int {
-	// Parents precede children, so climbing the greater index converges at LCA.
+	// Parents precede children. Climbing the larger index first reaches
+	// the nearest common ancestor without computing either depth.
 	for a != b {
 		if a > b {
 			a = scopes[a].Parent
@@ -199,24 +215,11 @@ func processInline(in InlineInput) InlinePlan {
 		start := uint64(out.Len())
 		out.WriteString(value)
 		end := uint64(out.Len())
-		n := len(plan.Spans)
-		if kind == "" && n > 0 && plan.Spans[n-1].Kind == "" && plan.Spans[n-1].SourceEnd == from {
-			plan.Spans[n-1].SourceEnd, plan.Spans[n-1].End = to, end
-		} else {
-			plan.Spans = append(plan.Spans, Span{start, end, from, to, kind})
-		}
-		if start == end {
-			return
-		}
-		scope := in.Runs[runIndex].Scope
-		preserve := in.Scopes[scope].WhiteSpace == WhiteSpacePre
-		n = len(plan.Runs)
-		if n > 0 && plan.Runs[n-1].InputRun == runIndex {
-			plan.Runs[n-1].Range.End = end
-		} else {
-			plan.Runs = append(plan.Runs, ProcessedRun{TextRange{start, end}, runIndex, scope, preserve, !preserve})
-		}
+		plan.recordSpan(Span{start, end, from, to, kind}, runIndex, in.Runs[runIndex].Scope)
 	}
+	// Delay a whole run of collapsible bytes until the next character
+	// determines whether the space touches a forced line edge. The first
+	// contributing input run owns the space even across a style boundary.
 	pendingRun := -1
 	var pendingStart, pendingEnd uint64
 	lineStart := true
@@ -265,13 +268,37 @@ func processInline(in InlineInput) InlinePlan {
 	return plan
 }
 
+// Identity spans can cross a run boundary. Style ownership cannot, so
+// coalesce the source map and the processed runs independently.
+func (p *InlinePlan) recordSpan(span Span, runIndex, scope int) {
+	n := len(p.Spans)
+	if span.Kind == "" && n > 0 && p.Spans[n-1].Kind == "" && p.Spans[n-1].SourceEnd == span.SourceStart {
+		p.Spans[n-1].SourceEnd, p.Spans[n-1].End = span.SourceEnd, span.End
+	} else {
+		p.Spans = append(p.Spans, span)
+	}
+	if span.Start == span.End {
+		return // Omitted source has no output run.
+	}
+	n = len(p.Runs)
+	if n > 0 && p.Runs[n-1].InputRun == runIndex {
+		p.Runs[n-1].Range.End = span.End
+		return
+	}
+	preserve := p.Scopes[scope].WhiteSpace == WhiteSpacePre
+	p.Runs = append(p.Runs, ProcessedRun{
+		Range: TextRange{span.Start, span.End}, InputRun: runIndex, Scope: scope,
+		Preserve: preserve, Wrap: !preserve,
+	})
+}
+
 func (p *InlinePlan) resolveWrapping() {
 	var joins []uint64
 	for _, run := range p.Runs {
 		joins = append(joins, run.Range.Start)
 	}
 	for _, at := range p.Atomics {
-		joins = append(joins, at, at+3)
+		joins = append(joins, at, at+atomicBytes)
 	}
 	slices.Sort(joins)
 	joins = slices.Compact(joins)

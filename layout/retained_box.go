@@ -10,8 +10,11 @@ import (
 // per source/build namespace and preserve it across preparations and trials.
 type BoxSourceScope struct{ token *boxSourceScope }
 
+// NewBoxSourceScope creates a distinct namespace for one build’s local IDs.
 func NewBoxSourceScope() BoxSourceScope { return BoxSourceScope{&boxSourceScope{}} }
-func (s BoxSourceScope) Valid() bool    { return s.token != nil }
+
+// Valid reports whether the scope has been initialized.
+func (s BoxSourceScope) Valid() bool { return s.token != nil }
 
 // Ref qualifies a local identifier. It is not logical consumption authority.
 func (s BoxSourceScope) Ref(id BoxID) BoxSourceRef {
@@ -22,8 +25,13 @@ func (s BoxSourceScope) Ref(id BoxID) BoxSourceRef {
 // Neither the reference nor its scope has a back-reference to source material.
 type BoxSourceRef struct{ ref boxSourceRef }
 
-func (r BoxSourceRef) Valid() bool           { return r.ref.scope != nil }
-func (r BoxSourceRef) ID() BoxID             { return r.ref.local }
+// Valid reports whether r belongs to an initialized source scope.
+func (r BoxSourceRef) Valid() bool { return r.ref.scope != nil }
+
+// ID returns the local identifier. Compare the full reference across builds.
+func (r BoxSourceRef) ID() BoxID { return r.ref.local }
+
+// Scope returns the namespace that qualifies the local identifier.
 func (r BoxSourceRef) Scope() BoxSourceScope { return BoxSourceScope{r.ref.scope} }
 
 // RetainedAllocation is an actual structural/atomic allocation in Box-local
@@ -100,10 +108,16 @@ func (b Box) Attachment() (BoxAttachment, error) {
 // It is presentation identity, never source coverage or resumption authority.
 type BoxOccurrence struct{ value boxOccurrence }
 
+// Valid reports whether o identifies a placement in a tree.
 func (o BoxOccurrence) Valid() bool { return o.value.root != nil }
+
+// Equal reports whether both occurrences have the same valid root and path.
 func (o BoxOccurrence) Equal(p BoxOccurrence) bool {
 	return o.Valid() && p.Valid() && o.value.equal(p.value)
 }
+
+// Path returns a copy of the zero-based child indices from the root to o.
+// The root has an empty path.
 func (o BoxOccurrence) Path() []int { return slices.Clone(o.value.path) }
 
 // BoxVisit describes one occurrence in declaration order. X/Y accumulate the

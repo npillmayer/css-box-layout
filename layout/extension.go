@@ -22,7 +22,11 @@ func NewCapability(name string) (Capability, error) {
 	}
 	return Capability{&capabilityIdentity{name}}, nil
 }
+
+// Valid reports whether c was created by [NewCapability].
 func (c Capability) Valid() bool { return c.id != nil }
+
+// Name returns the diagnostic name, or an empty string for a zero capability.
 func (c Capability) Name() string {
 	if c.id == nil {
 		return ""
@@ -30,6 +34,7 @@ func (c Capability) Name() string {
 	return c.id.name
 }
 
+// Extension errors can be classified with [errors.Is].
 var (
 	ErrInvalidCapability     = errors.New("invalid or unbound extension capability")
 	ErrUnsupportedCapability = errors.New("unsupported extension capability")
@@ -45,20 +50,27 @@ type ExtensionError struct {
 	Err        error
 }
 
+// Error includes the capability name and requested operation.
 func (e *ExtensionError) Error() string {
 	return fmt.Sprintf("extension %q %s: %v", e.Capability.Name(), e.Op, e.Err)
 }
+
+// Unwrap exposes the cause of the failed extension call.
 func (e *ExtensionError) Unwrap() error { return e.Err }
 
 // ContainerRequest supplies definite containing space in CSS pixels. A finished
 // result may retain overflow; composition is not a finite-fit certificate.
 type ContainerRequest struct{ Width float32 }
 
-// ContainerExecutor is the engine-owned hook boundary. The application injects
-// an implementation and binds capabilities per run. Engines do not import a
-// facade, Content model or callback declarations. Flow embedding is separate.
+// ContainerExecutor supplies the operations of a [FormattedBlock]. Dispatch
+// on the capability itself. Two capabilities with the same name can identify
+// different formatters.
 type ContainerExecutor interface {
+	// ComposeContainer must return a finished box whose allocation width
+	// equals the requested content width. Descendants may overflow it.
 	ComposeContainer(context.Context, Capability, ContainerRequest) (Box, error)
+	// MeasureContainer returns intrinsic widths without placing content.
+	// Width is the containing width supplied to the measurement pass.
 	MeasureContainer(context.Context, Capability, ContainerRequest) (IntrinsicWidths, error)
 }
 

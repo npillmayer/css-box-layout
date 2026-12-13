@@ -110,13 +110,21 @@ type IntrinsicAtomic struct {
 	BoxID        BoxID
 	BorderWidths IntrinsicWidths
 }
+
+// IntrinsicAtomicsView looks up the border widths of unconsumed atomics
+// during a single measurement callback.
 type IntrinsicAtomicsView interface {
 	Lookup(BoxID) (IntrinsicAtomic, bool)
 }
+
+// BoxEdges groups a box’s resolved margin, padding and border widths.
 type BoxEdges struct{ Margin, Padding, Border Edges }
 
 // ResolvedEdgesView never exposes provisional content widths.
 type ResolvedEdgesView interface{ Lookup(BoxID) (BoxEdges, bool) }
+
+// InlineMeasureRequest describes one group to measure. Group and its views
+// are borrowed for the callback. A checkpoint selects the unconsumed suffix.
 type InlineMeasureRequest struct {
 	Group   *LayoutNode
 	OwnerID BoxID

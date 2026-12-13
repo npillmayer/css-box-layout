@@ -2,6 +2,11 @@ package layout
 
 import "errors"
 
+// BoxID identifies a box within one construction call (including its fixed
+// roots). Independent builds may reuse IDs; callers must qualify retained box
+// references by tree/build identity. Source correspondence uses NodeID/TextRef.
+type BoxID uint64
+
 var errBoxIDExhausted = errors.New("layout: BoxID space exhausted")
 
 // IDs are unique within a build and deterministic for the same allocation order.

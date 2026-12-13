@@ -67,7 +67,7 @@ func validateRenderTable(r *RenderNode, s ComputedStyle) error {
 }
 
 // Shared by source construction and hand-built normalized input. Font-dependent
-// resolution belongs to BOX-TABLE-02; construction retains unresolved em values.
+// lengths stay unresolved until the sizing pass has the effective font.
 func validateTableStyle(box BoxKind, s ComputedStyle) error {
 	if (box == BoxTable) != (s.Table != nil) {
 		return fmt.Errorf("%w: Table style is required only on the table principal", ErrInvalidTable)

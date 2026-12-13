@@ -1,0 +1,28 @@
+digraph PageLayout {
+  graph [rankdir=TB, bgcolor="white", pad=0.2, nodesep=0.35, ranksep=0.36,
+         fontname="Helvetica", fontsize=13, fontcolor="#163447", labeljust=l];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12,
+        fontcolor="#163447", fillcolor="#f5f8fa", color="#b6c8d1", margin="0.16,0.10"];
+  edge [color="#537282", arrowsize=0.72, fontname="Helvetica", fontsize=10, fontcolor="#34596b"];
+  templates [label="Template collection\npage and frame HTML", fillcolor="#163447", fontcolor=white];
+  source [label="Content document\nstyled HTML", fillcolor="#163447", fontcolor=white];
+  compile [label="template.Load\ncompile receiver geometry"];
+  load [label="content.Load\nroute and normalize source"];
+  prepare [label="content.Prepare\ngroups and live handles"];
+  plan [label="pagelayout.Plan\nowners and span stops"];
+  engine [label="NewPagination\nbind catalog, plan, preparation and fitter", fillcolor="#e2f2ef"];
+  choose [label="Paginate\nselect page sequences for each span", fillcolor="#e2f2ef"];
+  fit [label="layout.StructuralFitter\nprefixes and exact remainders", color="#d5c6a5", fillcolor="#fff3dc"];
+  pages [label="Selected pages\nactual rectangles and frozen fragments"];
+  ship [label="Sequence.Shipout\nconsumer and paint callbacks", fillcolor="#163447", fontcolor=white];
+  { rank=same; source; templates; }
+  { rank=same; fit; choose; }
+  templates -> compile -> engine;
+  source -> load;
+  load -> plan -> engine;
+  load -> prepare -> engine;
+  engine -> choose;
+  choose -> fit [dir=both, label=" trials "];
+  choose -> pages [label=" selection"];
+  pages -> ship;
+}

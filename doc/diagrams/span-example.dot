@@ -1,0 +1,19 @@
+digraph Spans {
+  graph [rankdir=TB, bgcolor="white", pad=0.2, nodesep=0.35, ranksep=0.36,
+         fontname="Helvetica", fontsize=13, fontcolor="#163447", labeljust=l];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12,
+        fontcolor="#163447", fillcolor="#f5f8fa", color="#b6c8d1", margin="0.16,0.10"];
+  edge [color="#537282", arrowsize=0.72, fontname="Helvetica", fontsize=10, fontcolor="#34596b"];
+  subgraph cluster_a {
+    label="Span 1    ·    Chapter one and its targets"; style=rounded; color="#a6cfc9"; margin=16;
+    a [label="Page 1    ·    note-first\n\nNote 1 activates figure\nChapter 1 activates note 1", fillcolor="#e2f2ef", height=1.1];
+    b [label="Page 2    ·    figures-only\n\nFigure completes\nMain waits at its break", fillcolor="#e2f2ef", height=1.1];
+  }
+  subgraph cluster_b {
+    label="Span 2    ·    Chapter two"; style=rounded; color="#d5c6a5"; margin=16;
+    c [label="Page 3    ·    note-first\n\nNote 2 completes\nChapter 2 activates note 2", fillcolor="#fff3dc", height=1.1];
+  }
+  rankdir=LR;
+  a -> b [label=" figure\npending "];
+  b -> c [label=" span 1\ndrained "];
+}

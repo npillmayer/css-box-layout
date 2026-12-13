@@ -10,6 +10,9 @@ import "math"
 // finite checks a published CSS value, including signed values and zero.
 func finite(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
 
+// validDimension accepts zero-sized allocations and rejects nonfinite sizes.
+func validDimension(v float32) bool { return finite(v) && v >= 0 }
+
 // finiteCSS checks whether nearest float32 publication remains finite. Underflow
 // to zero is allowed; this is not an exact-representability or bound check.
 // In particular, a float64 just beyond MaxFloat32 can still round to MaxFloat32.

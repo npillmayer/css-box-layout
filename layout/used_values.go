@@ -2,8 +2,11 @@ package layout
 
 import "github.com/npillmayer/css-box-layout/text"
 
+// UsedValuesTable maps a tree’s box IDs to their resolved layout constraints.
 type UsedValuesTable map[BoxID]UsedValues
 
+// UsedValues holds CSS-pixel widths and edges for one box. Check WidthPending
+// and EdgesPending before using the corresponding values for placement.
 type UsedValues struct {
 	Margin  Edges
 	Padding Edges
@@ -21,8 +24,12 @@ type UsedValues struct {
 	tableAllocation tableInlineAllocation // Definite table-role widths; not reconstructed from ContentWidth.
 }
 
+// ResolvePolicy is reserved for resolution options. Use its zero value.
 type ResolvePolicy struct{}
 
+// ResolveContext supplies the containing block in CSS pixels and the
+// fallback font size for em lengths. ContainingBlock.W is the percentage
+// basis for the root in normal flow.
 type ResolveContext struct {
 	widthUnresolved bool
 	ContainingBlock Rect
@@ -30,10 +37,14 @@ type ResolveContext struct {
 	Policy          ResolvePolicy
 }
 
+// EdgeLengths supplies the computed lengths for the four physical sides.
 type EdgeLengths struct {
 	Top, Right, Bottom, Left Length
 }
 
+// ComputedStyle supplies typed values for box construction. Start with
+// [DefaultComputedStyle] for automatic width. A zero FontSizePx inherits
+// the source parent’s size or uses the resolution fallback.
 type ComputedStyle struct {
 	Table *TableStyle // Required only on a table principal; copied, not inherited.
 	// List is required for list items and nil otherwise. It is resolved by the

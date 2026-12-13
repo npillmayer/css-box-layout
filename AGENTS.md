@@ -14,13 +14,11 @@ Do not run git commands; the user handles commits and pushes.
 ## Project Structure & Module Organization
 - `doc/` holds design and algorithm notes.
   - `doc/CSS-Algo-Overview.md`: single authoritative core algorithm contract.
-  - `doc/Algo-Spine.md`: rationale + sequencing logic (why the pass order is fixed).
-  - `doc/Functional.md`: functional-style constraints and memoization readiness.
-- `doc/Exec-Roadmap.md`: execution roadmap with frozen decisions/checklists (no separate decision log).
-- `doc/Current-Checklist.md`: working checklist for IR freeze and invariants (planning artifact).
-- `doc/Pass-Signatures.md`: pass boundaries, signatures, and provisional package structure.
-- `doc/Pass-Algorithms.md`: per-pass pseudocode sketches and test outlines.
-- `doc/Tree-Type.md`: CSSDOM tree types and traversal interface.
+  - `doc/README.md`: topic index, package boundaries and executable examples.
+  - `doc/Tree-Type.md`, `doc/Inline-Layout.md` and `doc/Fitting.md`: normalization, paragraph services and structural fitting.
+  - `doc/Lists.md`, `doc/Tables.md` and `doc/Positioning.md`: specialized layout rules.
+  - `doc/API.md`: extension API decisions and package dependencies.
+  - `doc/Page-Layout.md`: integration with pagelayout.
 - Core layout code lives under `layout/`; source-reference types live under `text/`.
 - `BuildLayoutTree`/`BuildLayoutTrees` return `*layout.BuildError` with RootID,
   optional offending NodeID (HasNode), and an unwrapped cause. Preserve these
@@ -82,7 +80,7 @@ Do not run git commands; the user handles commits and pushes.
 - Prefer functional-style design (pure transforms, explicit inputs/outputs), but defer `fp-go` adoption for now.
 - It is acceptable to sketch logic in comments or Markdown and to design unit test cases up-front without implementing them.
 - We are not optimizing for speed of delivery; correctness and clarity of the algorithm come first.
-- Do not create or maintain a separate decision log; frozen decisions live in `doc/Exec-Roadmap.md`.
+- Keep design decisions in the relevant topic under `doc/`. Do not create or maintain a separate decision log.
 
 - BOX-SHIP-01 provides opt-in `BuildLayoutTreesWithProvenance`, using the same
   normalizer with private emitted-flow tracing. Keep records detached and copied;

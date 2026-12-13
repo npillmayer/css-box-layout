@@ -7,17 +7,16 @@ import (
 	"slices"
 )
 
-// Enumerate visits fitting alternatives depth first. Within each group it
-// explores complete choices before partial choices, then descending End (stable
-// for ties); extensions precede their shorter block prefix. IncludeEmpty adds
-// the unchanged cursor last. A request
-// already at its stop/end yields that fact even without IncludeEmpty. Complete
-// requests publish only whole-scope completions, retaining finite overflow.
+// Enumerate visits fitting alternatives depth first, trying extensions before
+// their shorter block prefix. Within each paragraph it tries complete choices
+// first, then descending End, preserving provider order for ties. IncludeEmpty
+// offers the unchanged cursor last. A cursor already at the stop or end is
+// reported even without IncludeEmpty. Complete requests retain finite overflow.
 //
-// Exhausted certifies that all alternatives were visited. Stopped denotes a
-// caller or paragraph-service interruption. Errors, cancellation and MaxSteps
-// return Failed; previously yielded snapshots remain valid, but are not an
-// exhaustive answer. Paragraph services must cooperate with context/yield.
+// Return false from yield to stop. Only [FitExhausted] certifies that all
+// alternatives were visited. A visitor or service can return [FitStopped].
+// Errors, cancellation and work limits return [FitFailed]. Previously yielded
+// snapshots remain valid in every case.
 func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield func(FitAlternative) bool) (FitEnumeration, error) {
 	if f == nil || f.program == nil || ctx == nil || yield == nil {
 		return FitFailed, fitError(0, ErrInvalidFit, "fitter, context and visitor required")
@@ -26,7 +25,7 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 	if req.Complete && (req.Height != 0 || req.Stop.program != nil || req.IncludeEmpty || req.DeferVerticalBounds) {
 		return FitFailed, fitError(p.root, ErrInvalidFit, "completion requires no finite height, stop or fitting options")
 	}
-	if !finite(req.Width) || !finite(req.Height) || req.Width < 0 || req.Height < 0 {
+	if !validDimension(req.Width) || !validDimension(req.Height) {
 		return FitFailed, fitError(p.root, ErrInvalidFit, "finite nonnegative receiving dimensions required")
 	}
 	c := p.start()
@@ -69,7 +68,6 @@ func (f *StructuralFitter) Enumerate(ctx context.Context, req FitRequest, yield 
 }
 
 type fitState struct {
-	customs          map[BoxID]Box
 	customSelections map[BoxID]CustomSelection
 	cursor           fitCursor
 	paragraphs       []ParagraphFragment
@@ -84,7 +82,6 @@ func (s fitState) fork() fitState {
 	s.paragraphs = slices.Clone(s.paragraphs)
 	s.containers = slices.Clone(s.containers)
 	s.tables = slices.Clone(s.tables)
-	s.customs = maps.Clone(s.customs)
 	s.customSelections = maps.Clone(s.customSelections)
 	return s
 }
@@ -131,6 +128,11 @@ func (r *fitRun) check(box BoxID, step bool) bool {
 }
 
 func (r *fitRun) publish(s fitState) {
+	r.publishAt(s, r.fitter.program.root)
+}
+
+// Attribute a failed replay to the operation that requested the fit check.
+func (r *fitRun) publishAt(s fitState, box BoxID) {
 	if !r.check(r.fitter.program.root, false) {
 		return
 	}
@@ -139,7 +141,7 @@ func (r *fitRun) publish(s fitState) {
 	}
 	result, fits, err := r.fragmentGeometry(s)
 	if err != nil {
-		r.fail(r.fitter.program.root, err)
+		r.fail(box, err)
 		return
 	}
 	if !fits && !r.req.Complete {

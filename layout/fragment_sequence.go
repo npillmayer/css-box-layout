@@ -1,7 +1,6 @@
 package layout
 
 import (
-	"context"
 	"fmt"
 	"slices"
 )
@@ -11,22 +10,31 @@ import (
 type SequenceIdentity struct{ token *sequenceIdentity }
 type sequenceIdentity struct{ marker byte }
 
+// Valid reports whether the identity comes from a constructed sequence.
 func (s SequenceIdentity) Valid() bool { return s.token != nil }
 
-// FragmentSequenceSpec declares fixed logical units and a prefix presented on
-// every fragment. Cuts are increasing unit-end boundaries, including len(Units).
-// They describe semantic grouping, not a resumption offset. Empty Cuts admits
-// every unit boundary. Spacing is fixed geometry, never discardable glue.
-// A nonzero capability requires a call-local FragmenterExecutor during fitting.
-// Native repetition permission remains the content adapter's responsibility.
+// FragmentSequenceSpec describes a fixed-width column of finished boxes.
+// Every fragment starts with Prefix and contains at least one unit. The
+// caller must have permission to repeat the prefix's content.
+//
+// Width, InsetX, SpacingY and track widths are finite, nonnegative CSS pixels.
+// Each child must fit between the two horizontal insets. SpacingY applies
+// above the prefix, between boxes and below the last unit.
 type FragmentSequenceSpec struct {
-	Tracks                  []float32 // optional fixed cross-axis allocations, copied for inspection
-	Capability              Capability
-	Prefix                  Box
-	Units                   []Box
+	// Tracks records optional column widths for inspection.
+	Tracks []float32
+	// Capability selects a [FragmenterExecutor] during structural fitting.
+	// Leave it zero to use the built-in enumeration.
+	Capability Capability
+	Prefix     Box
+	Units      []Box
+	// Cuts contains strictly increasing counts of units, ending at len(Units).
+	// For three rows, {2, 3} keeps the first two together. An empty slice
+	// permits every unit boundary. The prefix never counts as a unit.
 	Cuts                    []int
 	Width, InsetX, SpacingY float32
 }
+
 type fragmentSequence struct {
 	tracks                []float32
 	id                    SequenceIdentity
@@ -38,31 +46,43 @@ type fragmentSequence struct {
 	first                 bool
 }
 
-// FragmentSequence is copied inspection of one available/placed fixed sequence.
-// Prefix is shared across fragments. First distinguishes its original occurrence
-// from repeated presentation. Unit geometry is never remeasured or resized.
+// FragmentSequence is a read-only view of the units in one [Box]. A placed
+// fragment and its remainder share the original identity and prefix. Each
+// view reports only the units and groups present in that box.
 type FragmentSequence struct{ data *fragmentSequence }
 
+// Valid reports whether this view describes a sequence.
 func (s FragmentSequence) Valid() bool { return s.data != nil }
+
+// Identity returns the identifier shared by all fragments of this sequence.
 func (s FragmentSequence) Identity() SequenceIdentity {
 	if !s.Valid() {
 		return SequenceIdentity{}
 	}
 	return s.data.id
 }
+
+// First reports whether the prefix appears here for the first time.
 func (s FragmentSequence) First() bool { return s.Valid() && s.data.first }
+
+// Prefix returns the repeated box, or an invalid box for a zero view.
 func (s FragmentSequence) Prefix() Box {
 	if !s.Valid() {
 		return Box{}
 	}
 	return s.data.prefix
 }
+
+// Units returns a copy of the ordered unit handles, excluding the prefix.
 func (s FragmentSequence) Units() []Box {
 	if !s.Valid() {
 		return nil
 	}
 	return slices.Clone(s.data.units)
 }
+
+// Sequence returns the fixed sequence represented by b, if any.
+// A placed prefix can still describe a sequence after its cuts are removed.
 func (b Box) Sequence() FragmentSequence {
 	if !b.Valid() {
 		return FragmentSequence{}
@@ -92,41 +112,61 @@ func (s FragmentSequence) GroupSizes() []int {
 	return out
 }
 
-// NewFragmentSequence snapshots declared units and constructs the initial fixed
-// Box. The initial prefix consumes its content normally; continuation prefixes
-// have new presentation paths. No client continuation or arbitrary pair is accepted.
+// NewFragmentSequence copies the specification and packs its prefix and units.
+// Invalid geometry or missing boxes return [ErrInvalidBox]. Invalid group
+// boundaries return [ErrFitProtocol]. Use [EnumerateSplits] to fit the result.
 func NewFragmentSequence(spec FragmentSequenceSpec) (Box, error) {
-	if !spec.Prefix.Valid() || len(spec.Units) == 0 || !finite(spec.Width) || spec.Width < 0 || !finite(spec.InsetX) || spec.InsetX < 0 || !finite(spec.SpacingY) || spec.SpacingY < 0 {
+	if !spec.Prefix.Valid() || len(spec.Units) == 0 ||
+		!validDimension(spec.Width) || !validDimension(spec.InsetX) || !validDimension(spec.SpacingY) {
 		return Box{}, ErrInvalidBox
 	}
-	for _, v := range spec.Tracks {
-		if !finite(v) || v < 0 {
+	for _, width := range spec.Tracks {
+		if !validDimension(width) {
 			return Box{}, ErrInvalidBox
 		}
 	}
-	cuts := slices.Clone(spec.Cuts)
-	if len(cuts) == 0 {
-		for i := range spec.Units {
-			cuts = append(cuts, i+1)
-		}
+	cuts, err := sequenceCuts(spec.Cuts, len(spec.Units))
+	if err != nil {
+		return Box{}, err
 	}
-	previous := 0
-	for _, cut := range cuts {
-		if cut <= previous || cut > len(spec.Units) {
-			return Box{}, ErrFitProtocol
-		}
-		previous = cut
+	s := &fragmentSequence{
+		id: SequenceIdentity{&sequenceIdentity{}}, first: true,
+		capability: spec.Capability, prefix: spec.Prefix,
+		tracks: slices.Clone(spec.Tracks), units: slices.Clone(spec.Units), cuts: cuts,
+		width: spec.Width, inset: spec.InsetX, spacing: spec.SpacingY,
 	}
-	if previous != len(spec.Units) {
-		return Box{}, ErrFitProtocol
-	}
-	s := &fragmentSequence{tracks: slices.Clone(spec.Tracks), id: SequenceIdentity{&sequenceIdentity{}}, capability: spec.Capability, prefix: spec.Prefix, units: slices.Clone(spec.Units), cuts: cuts, width: spec.Width, inset: spec.InsetX, spacing: spec.SpacingY, first: true}
 	return packFragmentSequence(s, true)
 }
+
+func sequenceCuts(cuts []int, units int) ([]int, error) {
+	if len(cuts) == 0 {
+		cuts = make([]int, units)
+		for i := range cuts {
+			cuts[i] = i + 1
+		}
+		return cuts, nil
+	}
+	previous := 0
+	for _, end := range cuts {
+		if end <= previous || end > units {
+			return nil, ErrFitProtocol
+		}
+		previous = end
+	}
+	if previous != units {
+		return nil, ErrFitProtocol
+	}
+	return slices.Clone(cuts), nil
+}
+
 func packFragmentSequence(s *fragmentSequence, breakable bool) (Box, error) {
 	children := make([]Placement, 0, 1+len(s.units))
 	y := s.spacing
-	for _, b := range append([]Box{s.prefix}, s.units...) {
+	for index := 0; index <= len(s.units); index++ {
+		b := s.prefix
+		if index > 0 {
+			b = s.units[index-1]
+		}
 		i, ok := b.Info()
 		if !ok {
 			return Box{}, ErrInvalidBox
@@ -147,9 +187,11 @@ func packFragmentSequence(s *fragmentSequence, breakable bool) (Box, error) {
 	}
 	return b, nil
 }
+
 func splitSequence(b Box, end int) (SplitAlternative, error) {
 	s := b.data.sequence
-	if !slices.Contains(s.cuts, end) {
+	index, found := slices.BinarySearch(s.cuts, end)
+	if !found {
 		return SplitAlternative{}, ErrFitProtocol
 	}
 	if end == len(s.units) {
@@ -157,7 +199,7 @@ func splitSequence(b Box, end int) (SplitAlternative, error) {
 	}
 	prefix := *s
 	prefix.units = slices.Clone(s.units[:end])
-	prefix.cuts = slices.Clone(s.cuts[:slices.Index(s.cuts, end)+1])
+	prefix.cuts = slices.Clone(s.cuts[:index+1])
 	placed, err := packFragmentSequence(&prefix, false)
 	if err != nil {
 		return SplitAlternative{}, err
@@ -165,108 +207,14 @@ func splitSequence(b Box, end int) (SplitAlternative, error) {
 	rest := *s
 	rest.units = slices.Clone(s.units[end:])
 	rest.first = false
-	rest.cuts = nil
-	for _, cut := range s.cuts {
-		if cut > end {
-			rest.cuts = append(rest.cuts, cut-end)
-		}
+	// Cuts count units from the start of the box supplied to the next call.
+	rest.cuts = slices.Clone(s.cuts[index+1:])
+	for i := range rest.cuts {
+		rest.cuts[i] -= end
 	}
 	remaining, err := packFragmentSequence(&rest, true)
 	if err != nil {
 		return SplitAlternative{}, err
 	}
 	return SplitAlternative{input: b, box: placed, rest: remaining, progress: uint64(end)}, nil
-}
-
-// FragmenterExecutor is a borrowed per-call service. It enumerates checked
-// alternatives for the exact request Box, using SplitCuts/SplitAt or
-// EnumerateSplits. It cannot invent pairs or silently omit admitted fitting cuts.
-// No callback is retained in Boxes, selections or continuations.
-type FragmenterExecutor interface {
-	EnumerateFragments(context.Context, Capability, SplitRequest, func(SplitAlternative) bool) (FitEnumeration, error)
-}
-
-// executeSplits verifies a client's output and exhaustion claim. Built-in
-// vertical declarations need no external executor. Previously yielded results
-// remain immutable on failure; selecting consumers must await exhaustion.
-func executeSplits(ctx context.Context, req SplitRequest, executor FragmenterExecutor, yield func(SplitAlternative) bool) (FitEnumeration, error) {
-	s := req.Box.Sequence()
-	if !s.Valid() || !s.data.capability.Valid() {
-		return EnumerateSplits(ctx, req, yield)
-	}
-	cap := s.data.capability
-	if nilInterfaceValue(executor) {
-		return FitFailed, &ExtensionError{cap, "fragment", ErrUnsupportedCapability}
-	}
-	seen := map[uint64]bool{}
-	stopped := false
-	var protocol error
-	status, err := executor.EnumerateFragments(ctx, cap, req, func(a SplitAlternative) bool {
-		if stopped || !a.Matches(req.Box) || seen[a.Progress()] || a.Progress() == 0 {
-			protocol = ErrFitProtocol
-			stopped = true
-			return false
-		}
-		if err := ChargeWork(ctx); err != nil {
-			protocol = err
-			stopped = true
-			return false
-		}
-		if req.Complete && !a.Complete() {
-			protocol = ErrFitProtocol
-			stopped = true
-			return false
-		}
-		fits := req.Complete
-		if !fits {
-			fits, protocol = BoxFits(a.Box(), req.Width, req.Height)
-		}
-		if protocol != nil || !fits {
-			if protocol == nil {
-				protocol = ErrFitProtocol
-			}
-			stopped = true
-			return false
-		}
-		seen[a.Progress()] = true
-		if !yield(a) {
-			stopped = true
-			return false
-		}
-		return true
-	})
-	if protocol != nil {
-		return FitFailed, protocol
-	}
-	if err != nil {
-		return FitFailed, err
-	}
-	if err := ctx.Err(); err != nil {
-		return FitFailed, err
-	}
-	if stopped {
-		if status != FitStopped {
-			return FitFailed, ErrFitProtocol
-		}
-		return FitStopped, nil
-	}
-	if status == FitStopped {
-		return FitStopped, nil
-	}
-	if status != FitExhausted {
-		return FitFailed, ErrFitProtocol
-	}
-	// The declaration defines the legal set. Recheck completeness through the
-	// same checked builder; distinct opaque results may have equal dimensions.
-	status, err = EnumerateSplits(ctx, req, func(a SplitAlternative) bool {
-		if !seen[a.Progress()] {
-			protocol = ErrFitProtocol
-			return false
-		}
-		return true
-	})
-	if protocol != nil {
-		return FitFailed, protocol
-	}
-	return status, err
 }

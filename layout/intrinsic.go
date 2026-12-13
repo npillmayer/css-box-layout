@@ -118,9 +118,11 @@ func percentEdges(s ComputedStyle) bool {
 	}
 	return false
 }
+
 func validIntrinsic(w IntrinsicWidths) bool {
 	return finite(w.MinContent) && finite(w.MaxContent) && w.MinContent >= 0 && w.MaxContent >= w.MinContent
 }
+
 func addIntrinsic(w IntrinsicWidths, extra float64) (IntrinsicWidths, error) {
 	w.MinContent = widthUp(max(0, float64(w.MinContent)+extra))
 	w.MaxContent = widthUp(max(0, float64(w.MaxContent)+extra))
@@ -213,101 +215,19 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 	}
 	ctx := ResolveContext{FontSizePx: font, widthUnresolved: true}
 	var w IntrinsicWidths
-	if n.Box == BoxCustom {
-		var err error
-		if n.Custom.Fixed().Valid() {
-			w, err = FixedBoxIntrinsic(n.Custom.Fixed())
-		} else if nilInterfaceValue(p.customs) {
-			err = ErrUnsupportedCapability
-		} else {
-			call := p.call
-			if call == nil {
-				call = context.Background()
-			}
-			w, err = p.customs.MeasureContainer(call, n.Custom.Capability(), ContainerRequest{Width: p.customWidth})
-		}
-		if err != nil {
-			return IntrinsicWidths{}, err
-		}
-		if !validIntrinsic(w) {
-			return IntrinsicWidths{}, ErrInvalidBox
-		}
-	} else if n.Box == BoxTable {
-		var err error
+	var err error
+	switch {
+	case n.Box == BoxCustom:
+		w, err = p.customContent(n.Custom)
+	case n.Box == BoxTable:
 		w, err = p.tableContent(n, font)
-		if err != nil {
-			return IntrinsicWidths{}, err
-		}
-	} else if isInlineOnlyBlockContainer(n) {
-		if nilInterfaceValue(p.measure) {
-			return w, fmt.Errorf("box %d: intrinsic measurer required for auto width", n.BoxID)
-		}
-		group := n.Children[0]
-		atoms := intrinsicAtoms{}
-		edges := intrinsicEdges{n.BoxID: own}
-		var walk func(*LayoutNode, ResolveContext) error
-		walk = func(c *LayoutNode, context ResolveContext) error {
-			if err := p.canceled(); err != nil {
-				return err
-			}
-			if c == nil {
-				return nil
-			}
-			if c.Box == BoxMarker {
-				return nil
-			} // generated metrics have no box edges
-			if c.Box == BoxInlineBlock {
-				b, e, err := p.border(c, context)
-				if err != nil {
-					return err
-				}
-				atoms[c.BoxID] = IntrinsicAtomic{c.BoxID, b}
-				edges[c.BoxID] = e
-				return nil
-			}
-			if c.Box != BoxInline && c.Box != BoxAnonymousInline && c.Box != BoxText {
-				return fmt.Errorf("group %d contains block-flow box %d", group.BoxID, c.BoxID)
-			}
-			e, next, err := measureEdges(c, context)
-			if err != nil {
-				return err
-			}
-			edges[c.BoxID] = e
-			for _, child := range c.Children {
-				if err := walk(child, next); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-		if err := walk(group, ctx); err != nil {
-			return w, err
-		}
-		var err error
-		markers, err := p.markers.inline(group)
-		if err != nil {
-			return w, err
-		}
-		w, err = p.measure.MeasureInline(InlineMeasureRequest{Group: group, OwnerID: n.BoxID, Edges: edges, Atomics: atoms, Markers: markers})
-		if err != nil {
-			return w, fmt.Errorf("measure inline group %d (owner %d): %w", group.BoxID, n.BoxID, err)
-		}
-	} else {
-		for _, child := range n.Children {
-			if child == nil {
-				continue
-			}
-			b, e, err := p.border(child, ctx)
-			if err != nil {
-				return w, err
-			}
-			b, err = addIntrinsic(b, horizontal(e.Margin))
-			if err != nil {
-				return w, err
-			}
-			w.MinContent = max(w.MinContent, b.MinContent)
-			w.MaxContent = max(w.MaxContent, b.MaxContent)
-		}
+	case isInlineOnlyBlockContainer(n):
+		w, err = p.inlineContent(n, ctx, own)
+	default:
+		w, err = p.blockContent(n, ctx)
+	}
+	if err != nil {
+		return IntrinsicWidths{}, err
 	}
 	if err := p.canceled(); err != nil {
 		return IntrinsicWidths{}, err
@@ -316,6 +236,106 @@ func (p *intrinsicPass) content(n *LayoutNode, font float32, own BoxEdges) (Intr
 		return w, fmt.Errorf("box %d: invalid intrinsic bounds %+v", n.BoxID, w)
 	}
 	p.bounds[n.BoxID] = w
+	return w, nil
+}
+
+func (p *intrinsicPass) customContent(block CustomBlock) (IntrinsicWidths, error) {
+	if box := block.Fixed(); box.Valid() {
+		return FixedBoxIntrinsic(box)
+	}
+	if nilInterfaceValue(p.customs) {
+		return IntrinsicWidths{}, ErrUnsupportedCapability
+	}
+	call := p.call
+	if call == nil {
+		call = context.Background()
+	}
+	w, err := p.customs.MeasureContainer(call, block.Capability(), ContainerRequest{Width: p.customWidth})
+	if err != nil {
+		return IntrinsicWidths{}, err
+	}
+	if !validIntrinsic(w) {
+		return IntrinsicWidths{}, ErrInvalidBox
+	}
+	return w, nil
+}
+
+func (p *intrinsicPass) inlineContent(n *LayoutNode, ctx ResolveContext, own BoxEdges) (IntrinsicWidths, error) {
+	if nilInterfaceValue(p.measure) {
+		return IntrinsicWidths{}, fmt.Errorf("box %d: intrinsic measurer required for auto width", n.BoxID)
+	}
+	group := n.Children[0]
+	atoms := intrinsicAtoms{}
+	edges := intrinsicEdges{n.BoxID: own}
+	if err := p.collectInlineWidths(group, group.BoxID, ctx, atoms, edges); err != nil {
+		return IntrinsicWidths{}, err
+	}
+	markers, err := p.markers.inline(group)
+	if err != nil {
+		return IntrinsicWidths{}, err
+	}
+	w, err := p.measure.MeasureInline(InlineMeasureRequest{
+		Group: group, OwnerID: n.BoxID, Edges: edges, Atomics: atoms, Markers: markers,
+	})
+	if err != nil {
+		return IntrinsicWidths{}, fmt.Errorf("measure inline group %d (owner %d): %w", group.BoxID, n.BoxID, err)
+	}
+	return w, nil
+}
+
+// Stop at each atomic boundary. Its own intrinsic pass measures the interior,
+// so the enclosing paragraph sees only the border widths and separate edges.
+func (p *intrinsicPass) collectInlineWidths(c *LayoutNode, group BoxID, ctx ResolveContext, atoms intrinsicAtoms, edges intrinsicEdges) error {
+	if err := p.canceled(); err != nil {
+		return err
+	}
+	if c == nil || c.Box == BoxMarker {
+		return nil // Generated marker metrics have no box edges.
+	}
+	if c.Box == BoxInlineBlock {
+		b, e, err := p.border(c, ctx)
+		if err != nil {
+			return err
+		}
+		atoms[c.BoxID] = IntrinsicAtomic{c.BoxID, b}
+		edges[c.BoxID] = e
+		return nil
+	}
+	if c.Box != BoxInline && c.Box != BoxAnonymousInline && c.Box != BoxText {
+		return fmt.Errorf("group %d contains block-flow box %d", group, c.BoxID)
+	}
+	e, next, err := measureEdges(c, ctx)
+	if err != nil {
+		return err
+	}
+	edges[c.BoxID] = e
+	for _, child := range c.Children {
+		if err := p.collectInlineWidths(child, group, next, atoms, edges); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Each child contributes its outer width. Vertically stacked children
+// compete for the same horizontal space, so take the maximum on each bound.
+func (p *intrinsicPass) blockContent(n *LayoutNode, ctx ResolveContext) (IntrinsicWidths, error) {
+	var w IntrinsicWidths
+	for _, child := range n.Children {
+		if child == nil {
+			continue
+		}
+		b, e, err := p.border(child, ctx)
+		if err != nil {
+			return w, err
+		}
+		b, err = addIntrinsic(b, horizontal(e.Margin))
+		if err != nil {
+			return w, err
+		}
+		w.MinContent = max(w.MinContent, b.MinContent)
+		w.MaxContent = max(w.MaxContent, b.MaxContent)
+	}
 	return w, nil
 }
 

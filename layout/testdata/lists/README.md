@@ -1,25 +1,11 @@
-# BOX-LIST-00 acceptance fixtures
+# Unordered list fixtures
 
-Status: BOX-LIST-00 design data accepted 2026-12-07. BOX-LIST-01 executes the
-`none-block-control` case through `TestMarkerlessListContractFixture`.
-BOX-LIST-02 executes all eight `outside` cases through
-`TestOutsideMarkerContractFixtures`; wider integration and failure regressions
-live in marker_test.go/marker_lifecycle_test.go. BOX-LIST-03 executes the four
-inside cases and block-first normalization case through
-`TestInsideMarkerContractFixtures`/`TestInsideMarkerBeforeBlockFixture`, with
-validation and lifecycle tests alongside. BOX-LIST-04 executes all `fit_traces`
-and `receiver_bounds` cases in `fit_marker_test.go`, using the cloneable fake
-provider in `fit_marker_service_test.go`. Scope/protocol scenarios have runtime
-regressions for decoration removal, source identity, consumption and failures.
-BOX-LIST-05 adds cross-entry validation, fixed-forest identity/provenance and
-concurrent-invocation regressions in `list_audit_test.go`, plus executable
-external-package examples in `list_example_test.go`. The bounded core sequence
-is complete; these results do not prove downstream rendering or browser parity.
-Expected results must remain independent of the code under test.
+Use the [list and marker contract](../../../doc/Lists.md) to interpret the
+expected values. Run the core examples and marker regressions from the module root.
 
-The authoritative rules are in [the core contract](../../../doc/CSS-Algo-Overview.md#unordered-list-contract),
-with [typed API status](../../../doc/Pass-Signatures.md#list-contract-signatures)
-and [delivery gates](../../../doc/Current-Checklist.md#unordered-list-checklist).
+```sh
+go test ./layout -run 'List|Marker' -count=1
+```
 
 `box-list-00.json` uses CSS pixels and exact small integers. IDs are local to a
 case, not global. Metric arrays are `[width,height,baseline,gap]`; rectangles are
@@ -29,9 +15,8 @@ literal oracles. The markerless case separately names content intrinsic bounds
 and border intrinsic bounds, the latter including the supplied 24px left padding.
 Paths name normalized roles, with `item` meaning another list
 item and `block` an ordinary non-BFC block. `paragraph` includes anonymous groups.
-`outside` group offsets are final content-origin offsets, after margin collapse;
-they do not independently test margin collapsing. Later integration tests must
-construct source styles that yield those offsets as well.
+`outside` group offsets are final content-origin offsets after margin collapse.
+Use source styles that yield those offsets when checking a complete layout.
 
 Fake-service rules:
 

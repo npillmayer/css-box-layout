@@ -1,50 +1,41 @@
-digraph LayoutProcess {
-  graph [rankdir=TB, bgcolor="#f6f4ef", pad=0.35, nodesep=0.35, ranksep=0.48, splines=polyline, fontname="Helvetica", fontsize=20, fontcolor="#18313c", labelloc=t, label="LAYOUT PROCESS\nProposed task 2A / fixed-width atomic items"];
-  node [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#c2c9c9", fontname="Helvetica", fontsize=11, fontcolor="#18313c", margin="0.18,0.12"];
-  edge [color="#637780", arrowsize=0.7, fontname="Helvetica", fontsize=10, fontcolor="#425b65"];
-  input [label="Styled render tree"];
-  build [label="BuildLayoutTree\nNormalize structure / assign BoxIDs"];
-  resolve [label="ResolveUsedValues\nKnown widths and edges"];
-  input -> build -> resolve;
-  subgraph cluster_core {
-    label="01  CORE / recursive container layout"; fontsize=14; color="#b9cccc"; style="rounded,filled"; fillcolor="#eaf0ee"; margin=18; labeljust=l;
-    enter [label="Lay out container\nRoot on first entry", fillcolor="#183f4b", fontcolor=white, color="#183f4b"];
-    kind [shape=diamond, style=filled, label="Contents?", fillcolor="#ffffff"];
-    blocks [shape=diamond, style=filled, label="Next block\nchild?"];
-    child [shape=box, peripheries=2, label="RECURSE: child container"];
-    stack [label="Place child in vertical stack"];
-    discover [label="Find atomic boundaries\nTraverse ordinary inline spans"];
-    atom [shape=diamond, style=filled, label="Next atomic\nitem?"];
-    recurse [shape=box, peripheries=2, label="RECURSE: atomic container\nFinish inner groups and block stacks"];
-    measured [label="Record measured border box\nRealized view keyed by BoxID"];
-    ready [label="All atomic items ready\nDelegate group + width + realized view", fillcolor="#183f4b", fontcolor=white, color="#183f4b"];
-    enter -> kind;
-    kind -> blocks [label="blocks"]; blocks -> child [label="yes"]; child -> stack; stack -> blocks;
-    kind -> discover [label="inline group"]; discover -> atom;
-    atom -> recurse [label="yes"]; recurse -> measured; measured -> atom;
-    atom -> ready [label="no"];
+digraph Layout {
+  graph [rankdir=TB, bgcolor="white", pad=0.2, nodesep=0.35, ranksep=0.36,
+         fontname="Helvetica", fontsize=13, fontcolor="#163447", labeljust=l];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12,
+        fontcolor="#163447", fillcolor="#f5f8fa", color="#b6c8d1", margin="0.16,0.10"];
+  edge [color="#537282", arrowsize=0.72, fontname="Helvetica", fontsize=10, fontcolor="#34596b"];
+
+  input [label="RenderNode\ncomputed styles and text references"];
+  build [label="BuildLayoutTrees\nnormalize, split and assign IDs", fillcolor="#163447", fontcolor=white];
+  fixed [label="FixedLayout\nviewport and fixed roots"];
+  flow [label="Normalized flow root", fillcolor="#e2f2ef"];
+  input -> build;
+  build -> fixed [label=" fixed forest"];
+  build -> flow;
+
+  subgraph cluster_whole {
+    label="Whole tree"; style=rounded; color="#a6cfc9"; margin=14;
+    used [label="ResolveUsedValues\nedges, widths and pending flags"];
+    size [label="Finalize pending widths\nmeasure groups and nested objects"];
+    lines [label="FlowLayout\ncomplete interiors, then outer groups"];
+    stack [label="Stack blocks\ncollapse margins and place markers"];
+    used -> size -> lines -> stack;
   }
-  subgraph cluster_external {
-    label="02  EXTERNAL / adapter + paragraph engine P"; fontsize=14; color="#dbc5a8"; style="rounded,filled"; fillcolor="#f2e8d9"; margin=18; labeljust=l;
-    translate [label="Adapter: extract text and styles\nAtomic branch -> anchored whatsit"];
-    paragraph [label="P: lay out text and whatsits"];
-    retain [label="Adapter: retain paragraph result\nMap final positions back to BoxIDs"];
-    result [label="InlineResult\nOverall extent + atomic placements"];
-    translate -> paragraph -> retain -> result;
+
+  subgraph cluster_finite {
+    label="Finite receiver"; labeljust=r; style=rounded; color="#a6cfc9"; margin=14;
+    program [label="NewStructuralFitter\nsnapshot structure and legal cuts"];
+    request [label="Enumerate\nresolve at the receiving width"];
+    choices [label="Try paragraph prefixes\nand complete indivisible interiors"];
+    replay [label="Replay each selected prefix\ncheck edges and physical bounds"];
+    program -> request -> choices -> replay;
   }
-  subgraph cluster_finish {
-    label="03  CORE / validate and finish"; fontsize=14; color="#b9cccc"; style="rounded,filled"; fillcolor="#eaf0ee"; margin=18; labeljust=l;
-    validate [shape=diamond, style=filled, label="Valid result?"];
-    apply [label="Apply atomic placements\nSet RelativeTo / preserve local descendants"];
-    finish [label="Finish container geometry\nReturn to caller", fillcolor="#183f4b", fontcolor=white, color="#183f4b"];
-    validate -> apply [label="yes"]; apply -> finish;
-  }
-  fail [label="Abort pending invocation\nKeep previous snapshot", fillcolor="#f6dfda", color="#b66955"];
-  publish [label="After root success only\nIntegration publishes geometry + retained results", fillcolor="#dce9df", color="#7b9b88"];
-  measured -> translate [style=invis];
-  resolve -> enter; ready -> translate; result -> validate;
-  blocks -> finish [label="no", minlen=2]; validate -> fail [label="no"];
-  finish -> publish [style=dashed, label="root return"];
-  legend [shape=plain, style="", fontsize=10, label="Double borders = recursive call, then resume caller.\nAny error aborts the invocation; only one failure edge is shown.\nWritten design is authoritative. Auto sizing is outside this view."];
-  publish -> legend [style=invis];
+
+  flow -> used;
+  flow -> program;
+  output [label="Complete geometry\nfinite overflow is possible", fillcolor="#e2f2ef"];
+  fragments [label="Fitting alternatives\neach with an exact continuation", fillcolor="#e2f2ef"];
+  stack -> output;
+  replay -> fragments;
+  fragments:e -> request:e [constraint=false, style=dashed, label=" resume one\n choice"];
 }

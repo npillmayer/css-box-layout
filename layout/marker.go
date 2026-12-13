@@ -14,6 +14,7 @@ type MarkerOccurrence struct {
 	Position ListMarkerPosition
 }
 
+// MarkerMeasureRequest pairs a generated occurrence with its source font size.
 type MarkerMeasureRequest struct {
 	Marker     MarkerOccurrence
 	FontSizePx float32 // effective source font; finite and positive
@@ -54,6 +55,8 @@ type MarkerGeometry struct {
 	Item, RelativeTo BoxID
 	Rect             Rect
 }
+
+// MarkerGeometryTable indexes placed markers by [MarkerOccurrence.ID].
 type MarkerGeometryTable map[BoxID]MarkerGeometry
 
 var (
