@@ -311,6 +311,15 @@ A [custom interior](../layout/custom.go) enters CSS through an explicit
 It has no ordinary CSS children, replacement, list marker or text-overflow
 permission. Inline, positioned and table embedding are outside this profile.
 
+The [HTML loader](../../pagelayout/doc/CONTENT-LOADING.md#fixed-box-bindings)
+uses `layout.FixedBlock` for a finished, indivisible box supplied by
+`content.LoadOptions.ResolveBox`. The chosen source element supplies the
+outer style. CSS sees only `RenderNode.Custom` and the ordinary typed style.
+Attribute interpretation, source validation and page selection stay outside
+the CSS engine.
+
+For caller-managed regions, `tyse-api/compose` offers two declarations.
+
 | Declaration | Sizing rule |
 | --- | --- |
 | `NewBoxContent` wraps `layout.FixedBlock` | Retain the finished allocation across receiver changes. |

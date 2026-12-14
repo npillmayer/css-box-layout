@@ -51,6 +51,13 @@ on the document or body root, under inline, atomic or table ancestry, or
 inside another route. A valid explicit `flow-into: main` is redundant.
 Suppressed content has source records but no flow material.
 
+Before normalization the loader can [bind a fixed interior](../../pagelayout/doc/CONTENT-LOADING.md#fixed-box-bindings)
+to an empty static block in the main tree. It sets `RenderNode.Custom` on
+the original element. The resulting `BoxCustom` leaf keeps its place among
+siblings. CSS fits the wrapper with its edges and the indivisible interior.
+The [selected fragment](../../pagelayout/content/selected.go) retains the
+matching entry from `CustomSelections()`.
+
 The adapter calls [`BuildLayoutTreesWithProvenance`](Tree-Type.md) for each
 projection, then [`InlineGroups`](Inline-Layout.md). Each group belongs to an
 exact source snapshot and tree. Removing a routed branch can bring adjacent
@@ -128,8 +135,10 @@ The synchronous consumer receives each selected page in order. It may inspect
 1. Draw the page and each frame, including unused frames, in catalog order.
    Use actual selected rectangles. Within a frame draw block decorations
    across all selected roots in structural preorder, background before borders.
-2. Traverse content. Outside markers precede their item contents. Inside
-   markers precede the selected paragraph. At each inline object, enter its
+2. Traverse content. At a custom wrapper, visit the retained box at the
+   wrapper's content origin. Its decoration was drawn in step 1. Outside
+   markers precede their item contents. Inside markers precede the selected
+   paragraph. At each inline object, enter its
    frozen interior, draw its decorations and contents, then resume the outer
    paragraph. The neutral entry callback expires on return. Each immediate
    occurrence must be entered exactly once. Typed playback performs this join.

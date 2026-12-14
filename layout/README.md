@@ -200,12 +200,19 @@ info, _ := panel.Info()
 fmt.Println(info.Width, info.Height) // 44 10
 ```
 
-Call `layout.FixedBlock(panel)` and check its error. Set `RenderNode.Custom`
+When building a render tree directly, call `layout.FixedBlock(panel)` and
+check its error. Set `RenderNode.Custom`
 to the returned block on a static element without children. For a
 responsive block, use `FormattedBlock` with a `Capability` and supply a
 `ContainerExecutor` in the layout or fit options.
 Return a box whose width equals the requested content width. Inspect
 `result.Custom` or `best.CustomSelections()` at the wrapper's content origin.
+
+When loading HTML through `pagelayout`, return `panel` from
+[`content.LoadOptions.ResolveBox`](../../pagelayout/content/README.md#insert-a-fixed-box-between-paragraphs).
+The loader sets `RenderNode.Custom` on the chosen main-flow element.
+This binding accepts only fixed, indivisible interiors. The
+[page walker](../../pagelayout/paint/README.md#order-and-placement) handles placement.
 
 ## Split finished boxes and repeat headers
 
