@@ -11,11 +11,11 @@ rewrites expected data. Run from the css-box-layout module:
 
 ```sh
 python3 layout/testdata/extension/verify.py
-python3 layout/testdata/extension/verify.py --content-fixtures ../pagelayout/extension/testdata/box-ext-00.json
+python3 layout/testdata/extension/verify.py --content-fixtures ../tyse-api/compose/testdata/box-ext-00.json
 ```
 
 The second command also checks the owning adapter's linked expectations. Sibling
-data is optional; core has no runtime or default-check dependency on pagelayout.
+data is optional. The core checks run independently of `tyse-api`.
 
 ## Conventions and independent oracles
 
@@ -57,4 +57,4 @@ Compare [construction](../../composition_test.go), [packing](../../packing_test.
 and [retention](../../composition_retained_test.go) for signed overflow,
 nested groups and copied inspection. The [split cases](../../fragmentation_test.go)
 exercise eligible prefixes and exact remainders. For source-backed output see
-the [rendering example](../../../../pagelayout/extension/testdata/proof/README.md).
+the [rendering example](../../../../tyse-api/compose/testdata/proof/README.md).

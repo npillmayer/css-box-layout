@@ -14,7 +14,7 @@ custom formatter, read [**Extension API design**](API.md).
 | Which text bytes survive, and who lays out a line? | `css-box-layout/text`, `pagelayout/content`, `pagelayout/preparation/typography` | [Paragraphs and inline objects](Inline-Layout.md) |
 | Where does a bullet, cell or fixed box go? | `css-box-layout/layout` | [Lists](Lists.md) · [Tables](Tables.md) · [Positioning](Positioning.md) |
 | What fits, and how can the next frame resume? | `css-box-layout/layout`, `pagelayout/content` | [Structural fitting](Fitting.md) |
-| What can a client generate, assemble or split? | `pagelayout/extension` and its engine interfaces | [API design and dependencies](API.md) · [Go examples](../../pagelayout/extension/README.md) |
+| What can a client generate, assemble or split? | `tyse-api/compose` and its engine interfaces | [API design and dependencies](API.md) · [Go examples](../../tyse-api/compose/README.md) |
 | What receivers exist on a page? | `pagelayout/template`, `pagelayout/template/dsl` | [Templates and frame equations](Frames.md) |
 | Which content waits, which template wins and when is a span complete? | `css-box-layout/registers` for queues, `pagelayout` for policy | [Pagination](Pagination.md) |
 | What reaches my renderer? | `pagelayout/paint`, `pagelayout/paint/typography` | [Delivery and coordinates](Page-Layout.md#5-deliver-and-paint) |

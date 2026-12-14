@@ -157,5 +157,5 @@ unchanged and no automatic retry occurs.
 | Inspect or preview a template | [`pgtmpl`](../../pagelayout/pgtmpl/README.md) |
 | Measure or lay out a source subtree continuously | [`content.MeasureIntrinsic` or `content.Layout`](../../pagelayout/content/README.md) |
 | Inspect fitting prefixes for one receiver | [`content.NewFitter` and `Fit`](Fitting.md) |
-| Prepare a supplied caption or assemble finished boxes | [Extension API](API.md) and [usage examples](../../pagelayout/extension/README.md) |
-| Fill an explicit queue of custom blocks independently of document ownership | [`NewBlockFlow` and `FillBlockFlow`](API.md#custom-blocks-and-persistent-flows) |
+| Prepare a supplied caption or assemble finished boxes | [Extension API](API.md) and [usage examples](../../tyse-api/compose/README.md) |
+| Fill an explicit queue of custom blocks independently of document ownership | [`tyse-api/flow`](../../tyse-api/flow/README.md) |

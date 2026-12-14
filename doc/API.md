@@ -25,7 +25,8 @@ The last column groups other dependencies. Standard-library packages are omitted
 | --- | --- | --- |
 | `css-box-layout/text`, `css-box-layout/registers` | None | None |
 | [`css-box-layout/layout`](../layout/) | `css-box-layout/text` | `x/net/html` |
-| [`pagelayout/extension`](../../pagelayout/extension/) | `css-box-layout/layout`, `pagelayout/content` | None |
+| [`tyse-api/compose`](../../tyse-api/compose/) | `css-box-layout/layout`, `pagelayout/content` | None |
+| [`tyse-api/flow`](../../tyse-api/flow/) | `css-box-layout/{layout,registers}`, `pagelayout/content` | None |
 | [`pagelayout/content`](../../pagelayout/content/) | `css-box-layout/{layout,registers,text}`, `pagelayout/internal/generatedstyle` | `w3c-dom` styles, dimensions and styled trees, `x/net/html` and `atom` |
 | `pagelayout/internal/generatedstyle` | None | `w3c-dom` and `x/text/language` |
 | [`pagelayout/preparation/typography`](../../pagelayout/preparation/typography/) | `css-box-layout/{layout,text}`, `pagelayout/content`, `pagelayout/internal/generatedstyle` | `cords/styled`, `khipu`, `typography`, `uax/bidi`, `w3c-dom`, `x/text/unicode/bidi` |
@@ -34,13 +35,13 @@ The last column groups other dependencies. Standard-library packages are omitted
 | `pagelayout/paint` | `css-box-layout/layout`, `pagelayout`, `pagelayout/{content,template}` | None |
 | `pagelayout/paint/typography` | `css-box-layout/layout`, `pagelayout`, `pagelayout/{content,paint,preparation/typography}` | `khipu/contracts`, `typography/render`, `x/text/unicode/bidi` |
 
-The facade imports only the core and the content adapter. Neither engine
-imports the facade. A host selects the typography and paint adapters. In
+The two `tyse-api` packages import only core packages and the content adapter.
+Neither engine imports them. A host selects the typography and paint adapters. In
 particular, finished geometry in `layout` can retain opaque output without
 knowing a font, page template, scripting language or document register.
 
 **Runtime calls go through interfaces owned by the caller.** A bound
-[`*extension.Execution`](../../pagelayout/extension/execution.go) implements
+[`*compose.Execution`](../../tyse-api/compose/execution.go) implements
 the following contracts. This direction keeps executors out of immutable values.
 
 | Interface | Operation and result |
@@ -55,10 +56,10 @@ the following contracts. This direction keeps executors out of immutable values.
 | --- | --- |
 | `layout.LayoutNode` | Structural input. A numeric `BoxID` is local to the build. |
 | `content.Box` | Source handle qualified by an immutable snapshot, tree and occurrence. |
-| [`extension.Content`](../../pagelayout/extension/content.go) | A prepared block, isolated paragraph, admitted custom entry or its exact remaining scope. Copies preserve qualifications. |
-| `extension.Item` | An immediate remaining child of a particular Content, at its original ordinal. |
-| `extension.Selection` | A trial from a particular input. Its Box can be retained separately from its Rest. |
-| `extension.Box` | Alias of [`layout.Box`](../layout/composition.go). Native results and manual assemblies share one immutable representation. |
+| [`compose.Content`](../../tyse-api/compose/content.go) | A prepared block, isolated paragraph, admitted custom entry or its exact remaining scope. Copies preserve qualifications. |
+| `compose.Item` | An immediate remaining child of a particular Content, at its original ordinal. |
+| `compose.Selection` | A trial from a particular input. Its Box can be retained separately from its Rest. |
+| `compose.Box` | Alias of [`layout.Box`](../layout/composition.go). Native results and manual assemblies share one immutable representation. |
 | `content.SelectedBox` | An occurrence in a selected native fragment, with access to its structural and paragraph facts. |
 
 `NewContent` requires a covered normal-flow block. Construction and inspection
@@ -72,7 +73,7 @@ For a parent containing A, B and C, a cut inside B leaves B at ordinal 1
 with `Continued` set and C at ordinal 2 with it clear. A cut between two
 grandchildren of B still continues B. Merely opening the parent does not start C.
 
-- [`Content.Items`](../../pagelayout/extension/items.go) uses the normalized
+- [`Content.Items`](../../tyse-api/compose/items.go) uses the normalized
   structure. A `BlockItem` may be anonymous. A `ParagraphItem` is a leaf
   including its styled runs and inline objects. Inspection returns copies.
   `ItemInfo.Box` still describes the original source on a suffix.
@@ -101,7 +102,7 @@ output never needs reshaping for assembly or painting.
 
 ### Concrete text and styled runs
 
-- [`PrepareText`](../../pagelayout/extension/text.go) accepts literal UTF-8,
+- [`PrepareText`](../../tyse-api/compose/text.go) accepts literal UTF-8,
   one resolved `textstyle.Style` and a `GeneratedOrigin` with a nonblank
   name and optional template association. Each construction gives the text
   fresh generated identity. Markup, U+FFFC and `Page {pageNumber}` are literal.
@@ -164,14 +165,14 @@ the line width directly. In 200 px of space, a 100% content width plus 10 px
 of padding on each side yields a 220 px border box. Complete layout can
 represent that geometry. Finite fitting must check it.
 
-- [`Intrinsic`](../../pagelayout/extension/intrinsic.go) returns finite
+- [`Intrinsic`](../../tyse-api/compose/intrinsic.go) returns finite
   `0 ≤ MinContent ≤ MaxContent`. Root border and padding count, root margins
   stay outside, and child and atomic margins count once. Paragraphs contribute
   natural inline widths. Measurement skips consumed children and objects,
   accounts for pending carry and the minimum imposed by a pending marker and
   gap, and gives zero on a valid exhausted scope. A percentage requiring an
   indefinite auto base can fail. Measurement leaves unbound input unbound.
-- [`Layout`](../../pagelayout/extension/layout.go) completes the available
+- [`Layout`](../../tyse-api/compose/layout.go) completes the available
   scope without a height cut. It preserves finite overflow.
 - `Fill` takes a finite receiver and an explicit policy. `MostProgress` needs
   exhaustive enumeration. It chooses the furthest logical endpoint and keeps
@@ -188,7 +189,7 @@ represent that geometry. Finite fitting must check it.
 | Invalid request, unavailable service, cancellation, limit or backend failure | No | Invalid | Invalid |
 
 The last row returns an error and an invalid Selection. An interrupted search
-cannot promote an interim candidate. `*extension.Error` retains the operation,
+cannot promote an interim candidate. `*compose.Error` retains the operation,
 available source root and cause.
 
 ## Finished boxes
@@ -255,7 +256,7 @@ a second consumption of the same range.
 
 ## Scoped execution
 
-[`NewLayoutService`](../../pagelayout/extension/service.go) borrows a matching
+[`NewLayoutService`](../../tyse-api/compose/service.go) borrows a matching
 prepared snapshot, session and compatible `content.GroupFitter`. It owns
 lazy, scope-specific fitters. Compatible services can use a whole unbound
 native input. A selected native remainder belongs to the originating service
@@ -271,7 +272,7 @@ availability. Fonts and images borrowed by output must outlive painting.
 
 ### Declarations and callbacks
 
-[`NewProducer` and `NewContainer`](../../pagelayout/extension/hooks.go) capture
+[`NewProducer` and `NewContainer`](../../tyse-api/compose/hooks.go) capture
 ordered, valid, unexhausted inputs. An empty paragraph counts. A declaration
 can have no inputs. Each `layout.Capability` has fresh identity, preserved by
 copy. Its nonblank UTF-8 name is diagnostic. `NewExecution` binds capabilities
@@ -292,7 +293,7 @@ geometry. Copying an attachment, omitting a child or inserting unrelated output
 fails. `*content.CompositionCoverageError` locates missing inputs or unissued
 output. Ordinary overlap checks still apply.
 
-[Callback services](../../pagelayout/extension/hook_run.go) expire on return.
+[Callback services](../../tyse-api/compose/hook_run.go) expire on return.
 Only authorized inputs and derived scopes are usable. Reentry into a reserved
 service, cycles and foreign values fail. Nested work shares cancellation and
 `MaxWork`. Zero removes the local cap. `WithWorkLimit` and `ChargeWork` respect
@@ -325,7 +326,7 @@ and `CustomSelections` expose frozen interiors and checked split associations.
 paragraphs can enter as formatter inputs or as explicitly finished boxes.
 `content.MeasureBlock`, `FitBlocks` and `EnumerateBlocks` operate at this boundary.
 
-[`pagelayout.NewBlockFlow`](../../pagelayout/block_flow.go) holds a persistent
+[`flow.NewBlockFlow`](../../tyse-api/flow/block_flow.go) holds a persistent
 FIFO of uniquely identified entries. `EnumerateBlockFlow` exposes alternatives.
 `FillBlockFlow` selects a prefix. `Count()` counts completed entries, whereas
 `Progress()` includes a partial entry or a zero-height completion.
@@ -449,7 +450,7 @@ a richer state than a single ordered suffix.
   complete coverage and physical fit. Which edits are admissible? Declining
   to propose, invalid input, interrupted search and proven infeasibility need
   distinct outcomes. Scoring and successor construction belong to the host.
-- Where should the facade and a page-arrangement protocol live? A scripting
+- Where should a page-arrangement protocol live? A scripting
   host such as Starlark would have to preserve opaque identity, scope, limits
   and errors. Print rewriting can act on finished operations independently
   of live layout. A shared language surface need not couple rendering to core.
