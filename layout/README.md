@@ -211,7 +211,10 @@ Return a box whose width equals the requested content width. Inspect
 When loading HTML through `pagelayout`, return `panel` from
 [`content.LoadOptions.ResolveBox`](../../pagelayout/content/README.md#insert-a-fixed-box-between-paragraphs).
 The loader sets `RenderNode.Custom` on the chosen main-flow element.
-This binding accepts only fixed, indivisible interiors. The
+For a responsive interior, use
+[`ResolveContainer`](../../pagelayout/content/README.md#declare-a-responsive-host)
+and pass the executor through `PaginationConfig.Containers`. Both document
+bindings require indivisible interiors. The
 [page walker](../../pagelayout/paint/README.md#order-and-placement) handles placement.
 
 ## Split finished boxes and repeat headers

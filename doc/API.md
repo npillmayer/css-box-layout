@@ -313,7 +313,10 @@ permission. Inline, positioned and table embedding are outside this profile.
 
 The [HTML loader](../../pagelayout/doc/CONTENT-LOADING.md#fixed-box-bindings)
 uses `layout.FixedBlock` for a finished, indivisible box supplied by
-`content.LoadOptions.ResolveBox`. The chosen source element supplies the
+`content.LoadOptions.ResolveBox`. For a [responsive host](../../pagelayout/doc/CONTENT-LOADING.md#responsive-box-bindings),
+`ResolveContainer` supplies a declaration built with `layout.FormattedBlock`.
+The document fitter borrows the executor and rejects declared cuts before
+split enumeration. The chosen source element supplies the
 outer style. CSS sees only `RenderNode.Custom` and the ordinary typed style.
 Attribute interpretation, source validation and page selection stay outside
 the CSS engine.
