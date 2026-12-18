@@ -1,6 +1,9 @@
 package layout
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 type fitOpKind uint8
 
@@ -28,7 +31,8 @@ type fitCut struct {
 }
 
 // fitProgram stores every source boundary in all. Only boundaries in cuts
-// correspond to positions in the executable list of operations.
+// correspond to positions in the executable list of operations. canEnd
+// checks whether a keep permits stopping at such a position.
 type fitProgram struct {
 	root BoxID
 	// Nonzero for a detached paragraph. Its undecorated owner is private scratch
@@ -39,12 +43,42 @@ type fitProgram struct {
 	ops         []fitOp
 	cuts        map[fitEdge]fitCut
 	all         map[fitEdge]StructuralBoundary
+	keepFirst   map[BoxID]BoxID // Kept paragraph owner → first owner of its range.
 	tree        *LayoutNode
 	nodes       map[BoxID]*LayoutNode
 	atomics     map[BoxID][]BoxID
 	markers     map[BoxID]fitMarker
 	markerFonts map[BoxID]float32 // source item, including items outside a paragraph envelope
 	markerOrder []BoxID
+}
+
+// Owner entry and paragraph operations share the same owner ID. Keep the
+// structural indices intact for child projection, including forbidden stops.
+func (p *fitProgram) indexParagraphKeeps(host *LayoutNode) {
+	if len(host.paragraphKeeps) == 0 {
+		return
+	}
+	if p.keepFirst == nil {
+		p.keepFirst = make(map[BoxID]BoxID)
+	}
+	for _, k := range host.paragraphKeeps {
+		owners := host.Children[k.Start:k.End]
+		for _, owner := range owners {
+			p.keepFirst[owner.BoxID] = owners[0].BoxID
+		}
+	}
+}
+
+// Before the first owner or its group, opening edges are still pending.
+// A partial first paragraph has the same operation index as its opening,
+// but an advancing point. After-cuts already include all closing exits.
+func (p *fitProgram) canEnd(index int, point ParagraphPosition) bool {
+	if p.keepFirst == nil || index == len(p.ops) {
+		return true
+	}
+	owner := p.ops[index].owner
+	first := p.keepFirst[owner]
+	return first == 0 || first == owner && point == (ParagraphPosition{})
 }
 
 func (p *fitProgram) start() fitCursor {
@@ -112,7 +146,7 @@ type fitAncestry struct {
 func (b *fitSnapshotBuilder) walk(src *LayoutNode, scope fitAncestry) (*LayoutNode, error) {
 	n, err := b.copyNode(src, &scope)
 	if err != nil || n.Box == BoxMarker {
-		return n, err // Generated leaves have no source boundaries.
+		return n, err // Marker leaves alone are omitted from structural order.
 	}
 	if err := validateFitChildren(src); err != nil {
 		return nil, err
@@ -150,6 +184,7 @@ func (b *fitSnapshotBuilder) walk(src *LayoutNode, scope fitAncestry) (*LayoutNo
 		}
 		n.Children = append(n.Children, child)
 	}
+	p.indexParagraphKeeps(n)
 	if cut && kind == fitEnter {
 		p.ops = append(p.ops, fitOp{fitExit, n.BoxID, scope.owner})
 	}
@@ -194,6 +229,7 @@ func (b *fitSnapshotBuilder) copyNode(src *LayoutNode, scope *fitAncestry) (*Lay
 		return nil, err
 	}
 	n := *src
+	n.paragraphKeeps = slices.Clone(src.paragraphKeeps)
 	if err := validateListNode(src); err != nil {
 		return nil, &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
 	}
@@ -242,6 +278,19 @@ func (b *fitSnapshotBuilder) copyNode(src *LayoutNode, scope *fitAncestry) (*Lay
 }
 
 func validateFitChildren(n *LayoutNode) error {
+	if len(n.paragraphKeeps) != 0 {
+		if err := ValidateParagraphKeeps(n.paragraphKeeps, len(n.Children)); err != nil {
+			return &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
+		}
+		// A changed tree must not silently apply ordinal keeps to arbitrary
+		// subtrees whose interior operations have different owners.
+		for _, owner := range n.Children {
+			if n.Box != BoxBlock || owner == nil || owner.Box != BoxAnonymousBlock || len(owner.Children) != 1 ||
+				owner.Children[0] == nil || owner.Children[0].Box != BoxAnonymousInline {
+				return fitError(n.BoxID, ErrInvalidFit, "paragraph keeps require direct paragraph owners")
+			}
+		}
+	}
 	switch {
 	case n.Box == BoxCustom || isTableBox(n.Box):
 		// Custom leaves and table participants have their own shape checks.

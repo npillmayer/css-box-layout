@@ -60,6 +60,9 @@ func (c FitContinuation) BlockChild(child BoxID) (FitContinuation, error) {
 	var collect func(*LayoutNode)
 	collect = func(n *LayoutNode) {
 		q.nodes[n.BoxID] = n // source snapshots and their styles are immutable
+		// Retain keeps declared within this subtree. A paragraph owner
+		// detached from its host has no obligation to its former siblings.
+		q.indexParagraphKeeps(n)
 		if atoms, ok := p.atomics[n.BoxID]; ok {
 			q.atomics[n.BoxID] = atoms
 		}

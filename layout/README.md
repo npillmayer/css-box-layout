@@ -33,6 +33,22 @@ Supply the exact referenced UTF-8 bytes in `HTML.Data` or provide
 `BuildOptions.ReadText`. Set `Style.WhiteSpace` to the computed mode.
 A nil style inherits the parent's whitespace and font size.
 
+### Supply generated paragraphs
+
+An empty static block can receive [generated paragraph data](generated.go)
+in `RenderNode.Generated`. Supply a `BuildOptions.ReadText` reader for all
+text in that build. The host retains its edges and produces ordinary block
+children. Use `BuildLayoutTreesWithProvenance` and
+`provenance.GeneratedParagraphs()` to join each host and paragraph ordinal
+to the new box IDs. See the [tree contract](../doc/Tree-Type.md#generated-paragraphs)
+and [comparison with authored blocks](generated_test.go).
+
+To keep a heading with the entire first body paragraph, set
+`Keeps: []layout.ParagraphKeep{{Start: 0, End: 2}}`. Both paragraphs
+wrap at the current width. The structural fitter can stop before the pair
+or after it. Use separate adjacent ranges to permit a break between them.
+See [paragraph keeps](../doc/Fitting.md#paragraph-keeps).
+
 ### Construction diagnostics and independent trees
 
 Use `errors.As(err, &buildErr)` with `var buildErr *layout.BuildError`.

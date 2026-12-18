@@ -40,6 +40,11 @@ Neither engine imports them. A host selects the typography and paint adapters. I
 particular, finished geometry in `layout` can retain opaque output without
 knowing a font, page template, scripting language or document register.
 
+The [production import diagram](../../pagelayout/doc/API.md#current-package-dependencies)
+shows both ways of filling an empty block. The content adapter can attach
+paragraph data for native layout or a custom interior for separate formatting.
+Only the responsive interior needs a formatter callback at trial time.
+
 **Runtime calls go through interfaces owned by the caller.** A bound
 [`*compose.Execution`](../../tyse-api/compose/execution.go) implements
 the following contracts. This direction keeps executors out of immutable values.
@@ -304,6 +309,24 @@ callback ignores it. Failure rolls back preparations created by that invocation
 and preserves earlier values and cleanup errors. `*layout.ExtensionError`
 associates a cause with the operation and capability.
 
+## Generated paragraphs in document flow
+
+Use [`RenderNode.Generated`](Tree-Type.md#generated-paragraphs) when the
+extension knows the paragraph text and break constraints before layout.
+The adapter supplies a `TextRef` and resolved font size, whitespace,
+overflow permission and spacing for each paragraph. It retains the strings
+and full typography separately. A `GeneratedContent` value can also specify
+ordered [paragraph keeps](Fitting.md#paragraph-keeps). The host remains a
+`BoxBlock`, with ordinary children available to `InlineGroups`.
+
+The [HTML adapter](../../pagelayout/doc/CONTENT-LOADING.md#structured-paragraph-bindings)
+uses `ResolveStructure` for this path. It allocates text references and
+joins the builder's `GeneratedParagraphs()` records to the supplied styles.
+The [Go example](../../tyse-api/compose/structure_example_test.go) uses the
+same document session for HTML and generated groups. A continuation can
+resume inside an unkept paragraph at a different width. There is no
+container capability, finished interior or custom fragment enumeration.
+
 ## Custom blocks and persistent flows
 
 A [custom interior](../layout/custom.go) enters CSS through an explicit
@@ -317,7 +340,7 @@ uses `layout.FixedBlock` for a finished, indivisible box supplied by
 `ResolveContainer` supplies a declaration built with `layout.FormattedBlock`.
 The document fitter borrows the executor and rejects declared cuts before
 split enumeration. The chosen source element supplies the
-outer style. CSS sees only `RenderNode.Custom` and the ordinary typed style.
+outer style. For both interiors CSS sees `RenderNode.Custom` and the ordinary typed style.
 Attribute interpretation, source validation and page selection stay outside
 the CSS engine.
 

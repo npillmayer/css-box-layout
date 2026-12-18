@@ -17,6 +17,12 @@ func copyRenderProjection(n *RenderNode) *RenderNode {
 	}
 	c := *n
 	c.Styles = maps.Clone(n.Styles)
+	if n.Generated != nil {
+		c.Generated = &GeneratedContent{
+			Paragraphs: slices.Clone(n.Generated.Paragraphs),
+			Keeps:      slices.Clone(n.Generated.Keeps),
+		}
+	}
 	if n.HTML != nil {
 		h := *n.HTML
 		h.Attr = slices.Clone(h.Attr)

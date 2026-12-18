@@ -9,7 +9,8 @@ import (
 
 // Enumerate visits fitting alternatives depth first, trying extensions before
 // their shorter block prefix. Within each paragraph it tries complete choices
-// first, then descending End, preserving provider order for ties. IncludeEmpty
+// first, then descending End, preserving provider order for ties. A
+// [ParagraphKeep] permits only whole ranges in a prefix. IncludeEmpty
 // offers the unchanged cursor last. A cursor already at the stop or end is
 // reported even without IncludeEmpty. Complete requests retain finite overflow.
 //
@@ -133,10 +134,11 @@ func (r *fitRun) publish(s fitState) {
 
 // Attribute a failed replay to the operation that requested the fit check.
 func (r *fitRun) publishAt(s fitState, box BoxID) {
-	if !r.check(r.fitter.program.root, false) {
+	p := r.fitter.program
+	if !r.check(p.root, false) {
 		return
 	}
-	if r.req.Complete && s.cursor.index != len(r.fitter.program.ops) {
+	if !p.canEnd(s.cursor.index, s.cursor.point) || r.req.Complete && s.cursor.index != len(p.ops) {
 		return
 	}
 	result, fits, err := r.fragmentGeometry(s)
@@ -149,13 +151,13 @@ func (r *fitRun) publishAt(s fitState, box BoxID) {
 	}
 	// All slices and backend payloads in s are private snapshots. Neither later
 	// exploration nor accessors hand out a writable reference to them.
-	result.next = FitContinuation{r.fitter.program, s.cursor}
+	result.next = FitContinuation{p, s.cursor}
 	result.progress, result.stop = s.progress, s.cursor.index == r.stop
 	a := FitAlternative{result}
 	if !r.yield(a) {
 		r.status = FitStopped
 	} else {
-		r.check(r.fitter.program.root, false)
+		r.check(p.root, false)
 	}
 }
 
@@ -306,6 +308,9 @@ func (r *fitRun) paragraphs(s fitState, op fitOp) []fitChoice {
 // Collect all choices before traversal so provider order cannot truncate shorter
 // alternatives. Atomics are realized once for this call and shared immutably.
 func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic, locked []*fitAtomic) []fitChoice {
+	// Kept paragraphs still use the finite receiver. Charge and validate
+	// every offer, including discarded partial choices.
+	requireWhole := req.Complete || r.fitter.program.keepFirst[req.Owner] != 0
 	var choices []fitChoice
 	refused := false
 	borrowed := req
@@ -341,9 +346,12 @@ func (r *fitRun) enumerateParagraph(req ParagraphFitRequest, items []*fitAtomic,
 				r.fail(req.Group, err)
 				return false
 			}
+			if requireWhole && !a.Complete {
+				return true
+			}
 			// Completion retains overflow, including in atomic interiors.
 			// Finite requests still check physical bounds on the outer fragment.
-			if req.Complete && !a.Complete || !req.Complete && (a.Extent.W > req.Width || a.Extent.H > req.Height || !req.AllowTextOverflow && !textFitsWidth(bounds, req.Width)) {
+			if !req.Complete && (a.Extent.W > req.Width || a.Extent.H > req.Height || !req.AllowTextOverflow && !textFitsWidth(bounds, req.Width)) {
 				return true
 			}
 			choices = append(choices, choice)

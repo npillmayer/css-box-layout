@@ -55,11 +55,31 @@ type SourceBoundaries struct {
 	Occurrences   []BoxID
 }
 
+// GeneratedParagraphBoxes identifies the three descendants issued for one
+// generated paragraph. Ordinal is zero-based within Host. Only Host has a
+// render source, identified independently of its normalized HostBox.
+type GeneratedParagraphBoxes struct {
+	Host               NodeID
+	HostBox            BoxID
+	Ordinal            int
+	Owner, Group, Leaf BoxID
+}
+
 // NormalizationProvenance owns detached build-local values, never node pointers.
 // Consumers must qualify identities with their own build/tree lifetime.
 type NormalizationProvenance struct {
 	sources    []SourceBoundaries
 	boundaries []StructuralBoundary
+	generated  []GeneratedParagraphBoxes
+}
+
+// GeneratedParagraphs returns a caller-owned copy in host and paragraph order.
+// These boxes have structural boundaries but no render-source occurrences.
+func (p *NormalizationProvenance) GeneratedParagraphs() []GeneratedParagraphBoxes {
+	if p == nil {
+		return nil
+	}
+	return slices.Clone(p.generated)
 }
 
 // Sources returns source records in input preorder. The caller owns both
@@ -88,6 +108,7 @@ type normalizationTrace struct {
 	sources    []*RenderNode
 	suppressed map[NodeID]bool
 	emitted    map[NodeID][]BoxID
+	generated  []GeneratedParagraphBoxes
 }
 
 // BuildLayoutTreesWithProvenance performs the same normalization as
@@ -141,7 +162,7 @@ func (t *normalizationTrace) record(id NodeID, nodes ...*LayoutNode) {
 }
 
 func (t *normalizationTrace) finish(trees *LayoutTrees) *NormalizationProvenance {
-	p := &NormalizationProvenance{}
+	p := &NormalizationProvenance{generated: t.generated}
 	edges := map[BoxID][2]StructuralBoundary{}
 	occurrences := map[NodeID][]BoxID{}
 	for _, root := range append([]*LayoutNode{trees.Flow}, trees.Fixed...) {
@@ -160,7 +181,7 @@ func (t *normalizationTrace) finish(trees *LayoutTrees) *NormalizationProvenance
 			order++
 			before := StructuralBoundary{Root: root.BoxID, Box: n.BoxID, Group: group, Edge: BoundaryBefore, Order: order}
 			p.boundaries = append(p.boundaries, before)
-			if n.Box != BoxAnonymousInline && n.Box != BoxAnonymousBlock {
+			if n.Box != BoxAnonymousInline && n.Box != BoxAnonymousBlock && !n.GeneratedText {
 				occurrences[n.NodeID] = append(occurrences[n.NodeID], n.BoxID)
 			}
 			childGroup := group

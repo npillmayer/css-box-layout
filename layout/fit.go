@@ -197,13 +197,13 @@ type FitBoundary struct {
 func (b FitBoundary) Info() StructuralBoundary { return b.cut.boundary }
 
 // Boundary looks up an optional [FitRequest.Stop] in this fitter. A known
-// boundary inside indivisible content returns [ErrUnsupportedFit]. An unknown
-// box or edge returns [ErrInvalidFit].
+// boundary inside indivisible content or a [ParagraphKeep] returns
+// [ErrUnsupportedFit]. An unknown box or edge returns [ErrInvalidFit].
 func (f *StructuralFitter) Boundary(box BoxID, edge BoundaryEdge) (FitBoundary, error) {
 	if f == nil || f.program == nil {
 		return FitBoundary{}, fitError(box, ErrInvalidFit, "invalid fitter")
 	}
-	if cut, ok := f.program.cuts[fitEdge{box, edge}]; ok {
+	if cut, ok := f.program.cuts[fitEdge{box, edge}]; ok && f.program.canEnd(cut.index, ParagraphPosition{}) {
 		return FitBoundary{f.program, cut}, nil
 	}
 	if _, ok := f.program.all[fitEdge{box, edge}]; ok {

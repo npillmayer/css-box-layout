@@ -2,10 +2,6 @@ package layout
 
 import "fmt"
 
-// This context follows source ancestry, before split/hoist or fixed diversion
-// can erase an unsupported placement. Each recursive builder restores it.
-type tableBuildContext struct{ forbidden, inline, cell bool }
-
 func (b *treeBuilder) buildTableNode(r *RenderNode, box BoxKind, id BoxID, style *ComputedStyle) (*LayoutNode, error) {
 	if box == BoxTableCell {
 		n, err := buildBlockContainerWithStyle(b, r, box, id, style)
@@ -23,7 +19,7 @@ func (b *treeBuilder) buildTableNode(r *RenderNode, box BoxKind, id BoxID, style
 		if child == nil {
 			continue
 		}
-		if err := validateRenderDisplay(child); err != nil {
+		if err := validateRenderNode(child); err != nil {
 			return nil, err
 		}
 		if child.Display.Kind == DisplayNone {

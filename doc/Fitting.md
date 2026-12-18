@@ -23,6 +23,50 @@ boundary from [normalization](Tree-Type.md) describes a position. Ask
 `ErrInvalidFit` and a known edge inside indivisible material gives
 `ErrUnsupportedFit`. A stop after a last child also closes ending ancestors.
 
+### Paragraph keeps
+
+For [generated paragraphs](Tree-Type.md#generated-paragraphs), a
+`ParagraphKeep` covers the half-open interval `[Start, End)` of direct
+paragraph ordinals. The builder requires nonempty, ordered, disjoint ranges
+within the host. For example, `{Start: 0, End: 2}` keeps a heading with
+the entire first body paragraph. Both wrap at the receiving width. A
+singleton range keeps one paragraph whole. Adjacent ranges retain their
+common break. [`ValidateParagraphKeeps`](../layout/generated.go) checks
+the ranges against the paragraph count. Construction and fitter snapshots
+each copy the ranges they retain.
+
+For four direct owners H, P1, P2 and P3, both policies below allow
+a break before H and after P1. Neither allows a stop between H and P1
+or partway through either paragraph.
+
+| Keep ranges | After P2 | Inside P2 or P3 |
+| --- | --- | --- |
+| `[0,2)`, `[2,3)`, `[3,4)` | Allowed | Forbidden |
+| `[0,2)` | Allowed | Allowed at a fitted line break |
+
+The [fit snapshot](../layout/fit_snapshot.go) associates each kept owner
+with the first owner of its range. A stop before the first owner or its
+group leaves the opening edges pending. The end of the last group closes
+its owner and any ending ancestors. Interior boundaries remain known for
+inspection and return `ErrUnsupportedFit` as stops. Projecting the host
+preserves its keeps. A detached paragraph has its own program and its
+checkpoint cannot resume the enclosing fit.
+
+During [enumeration](../layout/fit_enumerate.go) every paragraph offer
+still undergoes protocol and work checks. Only complete choices extend a
+keep. The fitter checks the next operation and paragraph position before
+publishing any prefix. If the range cannot fit, a prefix ending before it
+remains eligible. A later receiver can try the pending range at a different
+width. If no material before the range can fit either, exhaustive
+enumeration yields no progressing prefix. A keep is never relaxed.
+See the [executable cases](../layout/fit_keep_test.go).
+
+For a break within P3, the continuation retains both the paragraph
+checkpoint and the open host. The next receiver resolves its own width.
+Only the first fragment uses the host's opening edges and P3's top
+margin appears once, where P3 starts. Compare the [selected frames](../../tyse-api/compose/testdata/proof/structured-document.svg)
+with [declared cuts in finished geometry](API.md#declared-fragmentation).
+
 ## One enumeration
 
 [`Enumerate`](../layout/fit_enumerate.go) takes a context, `FitRequest` and

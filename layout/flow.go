@@ -43,14 +43,28 @@ func buildBlockContainer(gen *treeBuilder, r *RenderNode, box BoxKind, boxID Box
 }
 
 func buildBlockContainerWithStyle(gen *treeBuilder, r *RenderNode, box BoxKind, boxID BoxID, style *ComputedStyle) (*LayoutNode, error) {
-	previous := gen.tableContext
-	gen.tableContext.inline = false
-	gen.tableContext.forbidden = previous.forbidden || box == BoxInlineBlock || style.Position != PositionStatic
-	gen.tableContext.cell = previous.cell || box == BoxTableCell
-	defer func() { gen.tableContext = previous }()
+	previous := gen.ancestry
+	gen.ancestry.inline = false
+	gen.ancestry.atomicOrPositioned = previous.atomicOrPositioned || box == BoxInlineBlock || style.Position != PositionStatic
+	gen.ancestry.cell = previous.cell || box == BoxTableCell
+	defer func() { gen.ancestry = previous }()
 	var marker *MarkerOccurrence
 	if style.List != nil && style.List.Type != ListMarkerNone {
 		marker = &MarkerOccurrence{ID: gen.newChild(boxID), Item: boxID, Source: r.ID, Type: style.List.Type, Position: style.List.Position}
+	}
+	gen.ancestry.hoistedOrMarked = previous.hoistedOrMarked || previous.inline || marker != nil
+	block := &LayoutNode{
+		Style:          style,
+		Marker:         marker,
+		BoxID:          boxID,
+		NodeID:         r.ID,
+		Box:            box,
+		FC:             FCBlock,
+		EstablishesBFC: r.Display.Inner == InnerFlowRoot || style.Position == PositionFixed,
+	}
+	if r.Generated != nil {
+		// Generated owners already have explicit styles and paragraph boundaries.
+		return gen.buildGeneratedParagraphs(block, r.Generated)
 	}
 	flow := make([]FlowItem, 0, len(r.Children()))
 	if marker != nil && marker.Position == ListPositionInside {
@@ -68,16 +82,8 @@ func buildBlockContainerWithStyle(gen *treeBuilder, r *RenderNode, box BoxKind, 
 		return nil, buildError(r.ID, err)
 	}
 	setAnonymousStyles(children, style.FontSizePx, style.WhiteSpace)
-	return &LayoutNode{
-		Style:          style,
-		Marker:         marker,
-		BoxID:          boxID,
-		NodeID:         r.ID,
-		Box:            box,
-		FC:             FCBlock,
-		EstablishesBFC: r.Display.Inner == InnerFlowRoot || style.Position == PositionFixed,
-		Children:       children,
-	}, nil
+	block.Children = children
+	return block, nil
 }
 
 func buildInlineFlow(gen *treeBuilder, r *RenderNode, parentBoxID BoxID) ([]FlowItem, error) {
@@ -91,7 +97,7 @@ func buildInlineFlowWithFont(gen *treeBuilder, r *RenderNode, parentBoxID BoxID,
 		return nil, nil
 	}
 
-	if err := validateRenderDisplay(r); err != nil {
+	if err := validateRenderNode(r); err != nil {
 		return nil, err
 	}
 	if r.Display.Kind == DisplayNone {
@@ -137,11 +143,11 @@ func (gen *treeBuilder) textFlow(r *RenderNode, parentBoxID BoxID, style *Comput
 // splitting can remove an enclosing node from the normalized tree.
 func (gen *treeBuilder) elementFlow(r *RenderNode, parentBoxID BoxID, style *ComputedStyle) ([]FlowItem, error) {
 	display := r.Display
-	if gen.tableContext.cell && (display.Kind != DisplayBox || display.Outer != OuterInline || style.Position != PositionStatic || (display.Inner != InnerFlow && r.Replaced == nil)) {
+	if gen.ancestry.cell && (display.Kind != DisplayBox || display.Outer != OuterInline || style.Position != PositionStatic || (display.Inner != InnerFlow && r.Replaced == nil)) {
 		return nil, buildError(r.ID, fmt.Errorf("%w: cells accept inline content and sized replaced leaves only", ErrUnsupportedTable))
 	}
 	if r.Custom.Valid() {
-		if gen.tableContext.forbidden || gen.tableContext.inline || gen.tableContext.cell {
+		if gen.ancestry.outsideStaticBlockFlow() {
 			return nil, buildError(r.ID, ErrUnsupportedCapability)
 		}
 		node, err := buildCustomNode(r, gen.newChild(parentBoxID), style)
@@ -154,7 +160,7 @@ func (gen *treeBuilder) elementFlow(r *RenderNode, parentBoxID BoxID, style *Com
 		return nil, buildError(r.ID, fmt.Errorf("%w: internal role outside its table parent", ErrInvalidTable))
 	}
 	if display.Inner == InnerTable {
-		if gen.tableContext.forbidden || gen.tableContext.inline || gen.tableContext.cell {
+		if gen.ancestry.outsideStaticBlockFlow() {
 			return nil, buildError(r.ID, fmt.Errorf("%w: table inside inline, positioned or atomic content", ErrUnsupportedTable))
 		}
 		node, err := gen.buildTableNode(r, BoxTable, gen.newChild(parentBoxID), style)
@@ -209,9 +215,9 @@ func (gen *treeBuilder) normalFlow(r *RenderNode, parentBoxID BoxID, style *Comp
 }
 
 func (gen *treeBuilder) inlineElement(r *RenderNode, parentBoxID BoxID, style *ComputedStyle) ([]FlowItem, error) {
-	previous := gen.tableContext
-	gen.tableContext.inline = true
-	defer func() { gen.tableContext = previous }()
+	previous := gen.ancestry
+	gen.ancestry.inline = true
+	defer func() { gen.ancestry = previous }()
 	flow := make([]FlowItem, 0, len(r.Children()))
 	for _, child := range r.Children() {
 		items, err := buildInlineFlowWithFont(gen, child, parentBoxID, style.FontSizePx, style.WhiteSpace)
@@ -252,16 +258,25 @@ func buildText(r *RenderNode, opts BuildOptions, whitespace text.WhiteSpace) (*L
 	if ref.Range.End == ref.Range.Start {
 		return nil, nil
 	}
-	content := r.HTMLNode().Data
+	leaf, err := readTextLeaf(ref, r.HTMLNode().Data, opts, whitespace)
+	if err != nil {
+		return nil, buildError(r.ID, err)
+	}
+	return leaf, nil
+}
+
+// Both sources supply a checked, nonempty range. Only authored text can
+// fall back to HTML data when a reader is absent.
+func readTextLeaf(ref text.TextRef, content string, opts BuildOptions, whitespace text.WhiteSpace) (*LayoutNode, error) {
 	if opts.ReadText != nil {
 		var err error
 		content, err = opts.ReadText(ref)
 		if err != nil {
-			return nil, buildError(r.ID, fmt.Errorf("read text: %w", err))
+			return nil, fmt.Errorf("read text: %w", err)
 		}
 	}
 	if uint64(len(content)) != ref.Range.End-ref.Range.Start || !utf8.ValidString(content) {
-		return nil, buildError(r.ID, fmt.Errorf("text reader must supply the referenced UTF-8 range"))
+		return nil, fmt.Errorf("text reader must supply the referenced UTF-8 range")
 	}
 	return &LayoutNode{Box: BoxText, Text: ref, collapsibleText: whitespace.CollapsesEntirely(content)}, nil
 }

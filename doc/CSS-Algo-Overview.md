@@ -37,6 +37,10 @@ would lose breaks, pending edges and exact resume state.
    `BoxAnonymousInline` group, even when empty. Mixed runs acquire anonymous
    block owners. Tables have their own hierarchy. Replaced and custom leaves
    have no paragraph.
+   [Generated paragraphs](Tree-Type.md#generated-paragraphs) are ordinary
+   descendants of a `BoxBlock`. Each has an anonymous block owner, one
+   inline group and one text leaf. They participate in the same intrinsic
+   measurement, width resolution and vertical flow as authored paragraphs.
 2. Each inline formatting context starts at an anonymous inline group. A cell
    has exactly one such group. An ordinary inline span creates no new context.
 3. Blocks interrupting inline content are hoisted and the inline wrappers
@@ -44,6 +48,14 @@ would lose breaks, pending edges and exact resume state.
    outer group. Its interior forms an independent block context.
 4. Text and generated marker leaves have no children. Only text carries a
    source byte range.
+
+The [builder's provenance](../layout/provenance.go) records each generated
+paragraph by host, ordinal and the three box IDs. These boxes contribute
+structural positions without creating source nodes. A [paragraph keep](Fitting.md#paragraph-keeps)
+constrains where a finite prefix can end. It adds no geometry and changes
+neither line wrapping nor whole-tree layout. At a new width, fit the
+unconsumed material from the retained continuation. A selected prefix
+keeps its existing geometry.
 
 ## Horizontal sizing
 

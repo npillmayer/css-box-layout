@@ -18,12 +18,15 @@ type ReplacedContent struct{ Height float32 }
 // HTML must identify an element or text node; other DOM nodes are filtered by
 // the adapter. Display must be explicit for elements and zero for text nodes.
 type RenderNode struct {
-	Custom   CustomBlock // typed admission; no source children
-	Replaced *ReplacedContent
-	ID       NodeID
-	HTML     *html.Node
-	Display  Display
-	Styles   map[string]string // adapter metadata; display and box-value strings are rejected
+	Custom CustomBlock // typed admission; no source children
+	// Generated supplies paragraph children for an empty static block.
+	// The adapter owns the text and must supply BuildOptions.ReadText.
+	Generated *GeneratedContent
+	Replaced  *ReplacedContent
+	ID        NodeID
+	HTML      *html.Node
+	Display   Display
+	Styles    map[string]string // adapter metadata; display and box-value strings are rejected
 	// Style is a complete typed box style. Nil selects defaults and inherits
 	// the source parent's white-space and font size.
 	// List items require explicit Style.List; other nodes must leave it nil.
@@ -50,4 +53,16 @@ func (r *RenderNode) HTMLNode() *html.Node {
 		return nil
 	}
 	return r.HTML
+}
+
+// Check the projection before suppression, fixed diversion or specialized
+// builders can bypass ordinary block construction.
+func validateRenderNode(r *RenderNode) error {
+	if err := validateRenderDisplay(r); err != nil {
+		return err
+	}
+	if r.Generated != nil {
+		return validateGeneratedHost(r)
+	}
+	return nil
 }

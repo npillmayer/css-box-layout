@@ -9,6 +9,15 @@
 // read-only. A [BoxID] is unique within one build. For source positions
 // across splits and anonymous wrappers, use [BuildLayoutTreesWithProvenance].
 //
+// [RenderNode.Generated] supplies paragraph children on an empty static
+// block. Provide [BuildOptions.ReadText] for their text references. Use
+// [NormalizationProvenance.GeneratedParagraphs] to associate each paragraph
+// with its owner, group and leaf. [ParagraphKeep] keeps consecutive
+// paragraphs together while allowing each to wrap at the receiving width.
+// Use [ValidateParagraphKeeps] to check ranges before building the tree.
+// A structural position inside a keep remains available for inspection.
+// [StructuralFitter.Boundary] accepts only permitted stops.
+//
 // [InlineGroups] visits the paragraphs to prepare, including empty groups
 // and groups inside atomic boxes. [MeasureIntrinsic] computes width bounds
 // without laying out lines. To lay out the whole tree, pass the table from

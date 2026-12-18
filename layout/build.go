@@ -11,6 +11,7 @@ import (
 type BuildOptions struct {
 	// ReadText returns exactly the UTF-8 bytes referenced by ref. When nil,
 	// HTML.Data must contain exactly that referenced range (not the whole source).
+	// Generated paragraphs have no HTML text node and always require ReadText.
 	// Errors, invalid UTF-8 and incorrect lengths fail the build without a tree.
 	ReadText func(ref text.TextRef) (string, error)
 }
@@ -27,10 +28,23 @@ type LayoutTrees struct {
 
 type treeBuilder struct {
 	*boxIDGen
-	options      BuildOptions
-	fixed        []*LayoutNode
-	trace        *normalizationTrace
-	tableContext tableBuildContext
+	options  BuildOptions
+	fixed    []*LayoutNode
+	trace    *normalizationTrace
+	ancestry buildAncestry
+}
+
+// Follow source ancestry before normalization can hoist blocks or divert fixed
+// roots. Each recursive builder restores the context on return.
+type buildAncestry struct {
+	atomicOrPositioned bool
+	inline, cell       bool
+	// Remains true through intervening blocks, even when inline resets.
+	hoistedOrMarked bool
+}
+
+func (a buildAncestry) outsideStaticBlockFlow() bool {
+	return a.atomicOrPositioned || a.inline || a.cell
 }
 
 // BuildLayoutTrees normalizes a render subtree and diverts fixed boxes before
@@ -52,7 +66,7 @@ func buildLayoutTrees(renderRoot *RenderNode, opts BuildOptions, trace *normaliz
 	if renderRoot.HTMLNode() == nil || renderRoot.HTMLNode().Type != html.ElementNode {
 		return nil, buildError(renderRoot.ID, fmt.Errorf("%w: expected an HTML element", ErrInvalidRoot))
 	}
-	if err := validateRenderDisplay(renderRoot); err != nil {
+	if err := validateRenderNode(renderRoot); err != nil {
 		return nil, err
 	}
 	if renderRoot.Display.Kind == DisplayNone {

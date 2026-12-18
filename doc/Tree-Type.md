@@ -16,14 +16,15 @@ computes styles in the original ancestry, expands shorthands and converts units.
 | `Styles` | Adapter metadata. Raw display, box dimensions, font size, list and table layout strings are rejected where typed fields are required. Keep typography and paint indexed externally. |
 | `Text` | A [`text.TextRef`](../text/) addressing a half-open UTF-8 byte interval in caller-owned storage. Source ID zero is valid. |
 | `Replaced`, `Custom` | Explicit leaves for [sized inline objects](Inline-Layout.md) and [custom block interiors](API.md). |
+| `Generated` | [Typed paragraph children](#generated-paragraphs) of an otherwise empty static block. |
 
 Lengths use `LenPx`, `LenEm`, `LenPercent` or `LenAuto`. A percentage is a
 fraction, so 1.5 means 150%. Width, padding and borders are nonnegative.
 Margins may be signed. Only width and margins can be auto in ordinary flow.
 All numeric inputs must be finite. `FontSizePx == 0` means inherit or use the
 resolution fallback. It cannot express a literal zero-sized font. Source font
-inheritance is captured before structural changes. Anonymous wrappers inherit
-font and whitespace and receive auto width and zero edges.
+inheritance is captured before structural changes. Anonymous wrappers for
+authored inline runs inherit font and whitespace and receive auto width and zero edges.
 
 Nonempty text requires a reference. Empty ranges disappear and reversed ranges
 fail. `BuildOptions.ReadText` supplies exactly the referenced UTF-8 bytes during
@@ -31,6 +32,48 @@ construction. Without it, `HTML.Data` must contain precisely that range.
 The adapter owns storage, range bounds and byte-boundary checks. The builder
 checks the bytes it reads, including length and UTF-8 validity. It never derives
 a text source ID from a node ID.
+
+## Generated paragraphs
+
+[`GeneratedContent`](../layout/generated.go) supplies one or more paragraphs
+on a static, non-list block flow or flow-root element. Leave `ChildrenNodes`,
+`Text`, `Replaced` and `Custom` empty. The host can be the root. Inline,
+atomic, fixed, table and visibly marked list ancestry are unsupported.
+The host retains its source ID, computed style and formatting context.
+
+Each `GeneratedParagraph` supplies one nonempty `TextRef` and requires
+`BuildOptions.ReadText`. The usual length and UTF-8 checks apply. Supply a
+positive font size and a nonnegative `SpaceBefore`, both finite CSS pixels.
+Normal whitespace must leave some material after collapse. Preserved
+whitespace under `pre` counts as material. Explicitly set `AllowTextOverflow`
+to false for normal and true for pre.
+
+The builder issues `BoxAnonymousBlock → BoxAnonymousInline → BoxText` in
+paragraph order with the same allocator as authored siblings. All three
+boxes receive the paragraph's font size and whitespace. Only the block
+owner receives its top margin and overflow permission. The host keeps a
+copy of any [paragraph keep ranges](Fitting.md#paragraph-keeps).
+
+`NormalizationProvenance.GeneratedParagraphs()` returns detached records in
+host and paragraph order. Each record identifies the host's source and box,
+the zero-based paragraph ordinal and the owner, group and leaf IDs.
+All three descendants have structural boundaries. None creates a source
+occurrence. `LayoutNode.GeneratedText` distinguishes a generated text leaf
+from an authored leaf whose source ID is zero. Its `TextRef` still addresses
+the adapter's decoded bytes.
+
+For example, a heading and two paragraphs under one host create three
+records with ordinals 0, 1 and 2. Join each record to its declaration by
+`Host` and `Ordinal`, and to the actual tree by `HostBox`, `Owner`,
+`Group` and `Leaf`. The IDs belong to this build. Equal strings, a shared
+`TextSourceID` or consecutive box numbers cannot establish membership.
+The [mixed-source tests](../layout/generated_test.go) include a source
+with node ID zero.
+
+If a host, paragraph or keep fails the generated content checks, construction
+returns a `BuildError` locating the host and wrapping `ErrInvalidGeneratedContent`.
+Reader failures also preserve the original cause. No paragraph, tree or
+provenance from a failed build is published.
 
 ## Display and root selection
 

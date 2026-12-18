@@ -11,6 +11,7 @@ type Edges struct{ Top, Right, Bottom, Left float32 }
 // callers and adapters must treat a published tree and its styles as immutable.
 type LayoutNode struct {
 	Custom           CustomBlock      // fixed or formatted interior of a BoxCustom leaf
+	paragraphKeeps   []ParagraphKeep  // owned ranges over this host's direct paragraph owners
 	collapsibleText  bool             // derived from source text and computed white-space during build
 	markerFontSizePx float32          // generated leaf's source font before anonymous normalization
 	Replaced         *ReplacedContent // copied during build; no children or paragraph strut
@@ -38,6 +39,9 @@ type LayoutNode struct {
 	Marker   *MarkerOccurrence
 	Children []*LayoutNode
 	Text     text.TextRef // Source byte range for BoxText.
+	// GeneratedText identifies a BoxText supplied without a render node.
+	// Its Text reference is valid but NodeID has no source meaning.
+	GeneratedText bool
 }
 
 // BoxKind describes a node’s role in the normalized layout tree.
