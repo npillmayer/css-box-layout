@@ -10,12 +10,12 @@ type Edges struct{ Top, Right, Bottom, Left float32 }
 // LayoutNode is structural input. Geometry belongs to result tables, not nodes;
 // callers and adapters must treat a published tree and its styles as immutable.
 type LayoutNode struct {
-	Custom           CustomBlock      // fixed or formatted interior of a BoxCustom leaf
-	paragraphKeeps   []ParagraphKeep  // owned ranges over this host's direct paragraph owners
-	authoredKeeps    bool             // keep ordinals refer to source blocks
-	collapsibleText  bool             // derived from source text and computed white-space during build
-	markerFontSizePx float32          // generated leaf's source font before anonymous normalization
-	Replaced         *ReplacedContent // copied during build; no children or paragraph strut
+	Custom           CustomBlock         // fixed or formatted interior of a BoxCustom leaf
+	paragraphKeeps   []ParagraphKeep     // owned ranges over this host's direct paragraph owners
+	keepShape        paragraphOwnerShape // direct owner order required by paragraphKeeps
+	collapsibleText  bool                // derived from source text and computed white-space during build
+	markerFontSizePx float32             // generated leaf's source font before anonymous normalization
+	Replaced         *ReplacedContent    // copied during build; no children or paragraph strut
 	BoxID            BoxID
 	NodeID           NodeID
 	Box              BoxKind

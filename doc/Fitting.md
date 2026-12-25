@@ -46,9 +46,24 @@ each copy the ranges they retain.
   The caller checks source membership and order. The returned host owns
   its child slice and shares the original owners and styles. Install it
   in a private tree for fitting. The original host remains unconstrained.
+- For [one generated heading](../layout/README.md#keep-a-generated-heading-with-the-first-authored-paragraph)
+  before authored paragraphs, use [`WithParagraphPrefix`](../layout/fit_keep.go).
+  It copies the host and places the generated owner at ordinal 0.
+  The first keep must start at 0 and include at least ordinal 1, even
+  when that authored paragraph is empty. The heading's anonymous block,
+  anonymous inline group and single generated text leaf have zero
+  `NodeID` and distinct nonzero `BoxID` values. Construction checks for
+  collisions throughout the host. Fitting checks the whole tree.
+  The caller verifies the text source and its association with the host.
 
-The snapshot rechecks the ranges and the declared owner shape. Both
-paths use the same break rules. A malformed declaration reports
+The snapshot rechecks the ranges and the declared owner shape. All
+three paths use the same break rules. The snapshot takes its ordinals
+from the final child list. A paragraph service can prepare H last and
+still receive it first when fitting this section. The fitter uses the
+group and owner IDs to request each paragraph. It never needs a marker
+name or a preparation session.
+
+A malformed declaration reports
 `ErrInvalidFit` at the host. A second declaration cannot replace
 existing ranges. The ordinals belong to this host alone. Two sections
 with identical text may carry different keeps.
@@ -71,11 +86,14 @@ preserves its keeps. Projecting one owner out of the host drops its
 obligations to siblings. The new checkpoint can resume only the
 projected program.
 
-For an authored section with P1, P2 and P3 and range `[0,2)`, a caller
-with a mandatory stop before P2 can detect the conflict by asking for
-`Boundary` before enumeration. Stops before the section and before P3
-remain legal. The [paginator](../../pagelayout/doc/API.md#authored-paragraphs-in-document-flow)
-checks its planned stops this way. It owns template selection and scoring.
+For an authored section with P1, P2 and P3, `[0,2)` rules out a mandatory
+stop before P2. Inserting H and applying `[0,2)` to the combined list
+moves that restriction to the boundary before P1. A direct stop before
+H leaves the top edge pending. A stop before P2 now follows a complete
+opening. The [paginator](../../pagelayout/doc/API.md#authored-paragraphs-in-document-flow)
+resolves authored forced breaks in its source plan and checks the
+effective stops with `Boundary` before enumeration. It owns template
+selection and scoring.
 
 During [enumeration](../layout/fit_enumerate.go) every paragraph offer
 still undergoes protocol and work checks. Only complete choices extend a
@@ -84,8 +102,15 @@ publishing any prefix. If the range cannot fit, a prefix ending before it
 remains eligible. A later receiver can try the pending range at a different
 width. If no material before the range can fit either, exhaustive
 enumeration yields no progressing prefix. A keep is never relaxed.
-See the shared cases for [generated owners](../layout/fit_keep_test.go)
-and [authored owners](../layout/fit_keep_authored_test.go).
+See the shared cases for [generated owners](../layout/fit_keep_test.go),
+[authored owners](../layout/fit_keep_authored_test.go) and
+[a generated opening](../layout/fit_keep_prefix_test.go).
+
+In the [measured warning](../../tyse-api/doc/B1.4-PLAN.md#three-frames-with-real-fonts)
+the opening fits on page 2 and P2 splits. From the same continuation,
+238 px of inner width yields three more lines of P2 and 378 px yields
+two. Both fragments retain the side edges. Only the fragment that
+finishes P3 closes the section.
 
 For a break within P3, the continuation retains both the paragraph
 checkpoint and the open host. The next receiver resolves its own width.

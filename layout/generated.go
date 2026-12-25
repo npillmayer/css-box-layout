@@ -62,7 +62,10 @@ func (b *treeBuilder) buildGeneratedParagraphs(host *LayoutNode, input *Generate
 	if err := ValidateParagraphKeeps(input.Keeps, len(input.Paragraphs)); err != nil {
 		return nil, buildError(host.NodeID, err)
 	}
-	host.paragraphKeeps = slices.Clone(input.Keeps)
+	if len(input.Keeps) != 0 {
+		host.keepShape = generatedOwners
+		host.paragraphKeeps = slices.Clone(input.Keeps)
+	}
 	for i, p := range input.Paragraphs {
 		leaf, err := p.textLeaf(b.options)
 		if err != nil {

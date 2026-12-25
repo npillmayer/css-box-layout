@@ -91,7 +91,8 @@ func (p *fitProgram) start() fitCursor {
 // Own the structure as well as the styles: continuations must survive edits to
 // the caller's input. Atomic/table interiors get provenance, but no resumable cuts.
 func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, error) {
-	if _, err := validateTableTree(root); err != nil {
+	hasTable, err := validateTableTree(root)
+	if err != nil {
 		return nil, tableFitError(root, err)
 	}
 	if err := validateCustomTree(root, false); err != nil {
@@ -100,8 +101,12 @@ func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, er
 	if root == nil || !IsBlockLevel(root.Box) || !finite(fallbackFont) || fallbackFont < 0 {
 		return nil, fitError(0, ErrInvalidFit, "block root, paragraph service and valid font size required")
 	}
-	if err := validateTableResolution(root, ResolveContext{FontSizePx: fallbackFont}); err != nil {
-		return nil, tableFitError(root, err)
+	// Only table-bearing trees have already passed the table walk's
+	// topology checks. Other inputs may still contain cycles.
+	if hasTable {
+		if err := validateTableResolution(root, ResolveContext{FontSizePx: fallbackFont}); err != nil {
+			return nil, tableFitError(root, err)
+		}
 	}
 	return snapshotFitProgramWithDetached(root, fallbackFont, nil)
 }
@@ -156,8 +161,8 @@ type fitAncestry struct {
 }
 
 func (b *fitSnapshotBuilder) walk(src *LayoutNode, scope fitAncestry) (*LayoutNode, error) {
-	if src != nil && len(src.paragraphKeeps) != 0 {
-		if err := validateParagraphKeepHost(src, src.paragraphKeeps, src.authoredKeeps); err != nil {
+	if src != nil && src.keepShape != unconstrainedOwners {
+		if err := validateParagraphKeepHost(src); err != nil {
 			return nil, err
 		}
 	}

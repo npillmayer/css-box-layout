@@ -219,6 +219,44 @@ progress. Retry in a larger receiver with the same cursor.
 See [paragraph keeps](../doc/Fitting.md#paragraph-keeps) and the
 [copy and fitting tests](fit_keep_authored_test.go).
 
+### Keep a generated heading with the first authored paragraph
+
+Given the same section and a generated paragraph owner `heading`, use
+the combined order H, P1, P2, P3 when declaring ranges.
+
+```go
+kept, err := layout.WithParagraphPrefix(section, heading, []layout.ParagraphKeep{
+	{Start: 0, End: 2},
+})
+if err != nil {
+	panic(err)
+}
+fitter, err := layout.NewStructuralFitter(kept, paragraphs)
+if err != nil {
+	panic(err)
+}
+```
+
+The first keep must cover H and at least P1. Here the first possible
+break is after P1. P2 can split across receivers. Fitting the original
+`section` still starts with P1. In a larger tree, install `kept` on
+a private ancestor path as for [authored keeps](#keep-authored-paragraphs-together).
+
+Supply a static anonymous block containing one anonymous inline group
+with a single nonempty generated text leaf. All three boxes use the same
+positive font size and otherwise default style. Give each a zero `NodeID`
+and a distinct nonzero `BoxID` unused anywhere in the fitting tree,
+including descendants and other headings. The paragraph service must
+recognize both the generated group and the authored groups.
+
+If you use [`pagelayout/content`](../../pagelayout/content/README.md#bind-a-prepared-heading),
+declare the title before document preparation. That package assigns
+the IDs, checks the section's source and installs the private copy.
+The [three-frame example](../../tyse-api/compose/admonition_example_test.go)
+shows the result. In either API, resume a split P2 with the exact
+continuation and the next receiver's width. The opening stays on the
+first fragment. See the [prefix tests](fit_keep_prefix_test.go).
+
 <a id="scoped-horizontal-text-overflow-pre-3"></a>
 ### Scoped horizontal text overflow
 
