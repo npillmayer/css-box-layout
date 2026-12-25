@@ -8,6 +8,8 @@ import (
 	"testing"
 )
 
+type keepTreeBuilder func(*testing.T, ...ParagraphKeep) (*LayoutNode, []InlineGroup, fitTestService)
+
 // A and B surround a warning with 17px edges and 4px paragraph gaps.
 // At width 36 the inner width is two bytes per line. The four paragraphs
 // occupy one, two, two and two lines respectively, at one pixel per line.
@@ -58,6 +60,10 @@ func checkFitTexts(t *testing.T, f *StructuralFitter, req FitRequest, want ...st
 }
 
 func TestParagraphKeepEveryPrefix(t *testing.T) {
+	checkKeepEveryPrefix(t, keepFixture)
+}
+
+func checkKeepEveryPrefix(t *testing.T, build keepTreeBuilder) {
 	pair := ParagraphKeep{0, 2}
 	for _, tc := range []struct {
 		name   string
@@ -75,7 +81,7 @@ func TestParagraphKeepEveryPrefix(t *testing.T) {
 		{"no keeps", nil, 24, []string{"AHH12", "AHH", "A"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root, _, service := keepFixture(t, tc.keeps...)
+			root, _, service := build(t, tc.keeps...)
 			f := keepFitter(t, root, service)
 			// A continuation owns its ranges even if the caller edits the tree.
 			clear(root.Children[1].paragraphKeeps)
@@ -105,7 +111,11 @@ func TestParagraphKeepEveryPrefix(t *testing.T) {
 }
 
 func TestParagraphKeepDeferAndClose(t *testing.T) {
-	root, _, service := keepFixture(t, ParagraphKeep{0, 2}, ParagraphKeep{2, 4})
+	checkKeepDeferAndClose(t, keepFixture)
+}
+
+func checkKeepDeferAndClose(t *testing.T, build keepTreeBuilder) {
+	root, _, service := build(t, ParagraphKeep{0, 2}, ParagraphKeep{2, 4})
 	host := root.Children[1]
 	f := keepFitter(t, root, service)
 	before := checkFitTexts(t, f, FitRequest{Width: 36, Height: 24}, "A")[0]
@@ -148,7 +158,11 @@ func TestParagraphKeepDeferAndClose(t *testing.T) {
 }
 
 func TestParagraphKeepClosingAncestors(t *testing.T) {
-	root, groups, service := keepFixture(t, ParagraphKeep{0, 4})
+	checkKeepClosingAncestors(t, keepFixture)
+}
+
+func checkKeepClosingAncestors(t *testing.T, build keepTreeBuilder) {
+	root, groups, service := build(t, ParagraphKeep{0, 4})
 	root.Children = root.Children[1:2] // The warning ends both its host and the outer block.
 	style := DefaultComputedStyle()
 	style.Border.Bottom = lenPx(3)
@@ -169,7 +183,11 @@ func TestParagraphKeepClosingAncestors(t *testing.T) {
 }
 
 func TestParagraphKeepBoundaries(t *testing.T) {
-	root, g, service := keepFixture(t, ParagraphKeep{0, 2}, ParagraphKeep{2, 4})
+	checkKeepBoundaries(t, keepFixture)
+}
+
+func checkKeepBoundaries(t *testing.T, build keepTreeBuilder) {
+	root, g, service := build(t, ParagraphKeep{0, 2}, ParagraphKeep{2, 4})
 	f := keepFitter(t, root, service)
 	host := root.Children[1]
 	for _, pair := range []struct{ first, last InlineGroup }{{g[1], g[2]}, {g[3], g[4]}} {
@@ -219,7 +237,11 @@ func TestParagraphKeepBoundaries(t *testing.T) {
 }
 
 func TestParagraphKeepChildScopes(t *testing.T) {
-	root, groups, service := keepFixture(t, ParagraphKeep{0, 2})
+	checkKeepChildScopes(t, keepFixture)
+}
+
+func checkKeepChildScopes(t *testing.T, build keepTreeBuilder) {
+	root, groups, service := build(t, ParagraphKeep{0, 2})
 	f := keepFitter(t, root, service)
 	before := checkFitTexts(t, f, FitRequest{Width: 36, Height: 24}, "A")[0]
 	host, err := before.Continuation().BlockChild(root.Children[1].BoxID)
@@ -268,7 +290,11 @@ func TestParagraphKeepChildScopes(t *testing.T) {
 }
 
 func TestParagraphKeepTriesEveryCompleteChoice(t *testing.T) {
-	root, groups, base := keepFixture(t, ParagraphKeep{0, 2})
+	checkKeepCompleteChoices(t, keepFixture)
+}
+
+func checkKeepCompleteChoices(t *testing.T, build keepTreeBuilder) {
+	root, groups, base := build(t, ParagraphKeep{0, 2})
 	service := fitTestService(func(ctx context.Context, req ParagraphFitRequest, yield func(ParagraphAlternative) bool) (FitEnumeration, error) {
 		if req.Group != groups[1].Group.BoxID {
 			return base(ctx, req, yield)
@@ -313,7 +339,11 @@ func TestParagraphKeepInvalidSnapshot(t *testing.T) {
 }
 
 func TestParagraphKeepInterrupted(t *testing.T) {
-	root, groups, base := keepFixture(t, ParagraphKeep{0, 2})
+	checkKeepInterrupted(t, keepFixture)
+}
+
+func checkKeepInterrupted(t *testing.T, build keepTreeBuilder) {
+	root, groups, base := build(t, ParagraphKeep{0, 2})
 	host := root.Children[1]
 	req := FitRequest{Width: 36, Height: 24, IncludeEmpty: true}
 	for _, mode := range []string{"stop", "cancel", "limit"} {

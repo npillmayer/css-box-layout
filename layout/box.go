@@ -12,6 +12,7 @@ type Edges struct{ Top, Right, Bottom, Left float32 }
 type LayoutNode struct {
 	Custom           CustomBlock      // fixed or formatted interior of a BoxCustom leaf
 	paragraphKeeps   []ParagraphKeep  // owned ranges over this host's direct paragraph owners
+	authoredKeeps    bool             // keep ordinals refer to source blocks
 	collapsibleText  bool             // derived from source text and computed white-space during build
 	markerFontSizePx float32          // generated leaf's source font before anonymous normalization
 	Replaced         *ReplacedContent // copied during build; no children or paragraph strut

@@ -153,27 +153,15 @@ func NewStructuralFitter(root *LayoutNode, paragraphs ParagraphFitter) (*Structu
 // supplied measurement, custom block and fragmentation services. Provide a
 // positive fallback font size for em lengths or markers without a source size.
 func NewStructuralFitterWithOptions(root *LayoutNode, paragraphs ParagraphFitter, options StructuralFitOptions) (*StructuralFitter, error) {
-	if _, err := validateTableTree(root); err != nil {
-		return nil, tableFitError(root, err)
-	}
-	if err := validateCustomTree(root, false); err != nil {
-		return nil, err
-	}
-	if root == nil || !IsBlockLevel(root.Box) || !finite(options.FontSizePx) || options.FontSizePx < 0 {
-		return nil, fitError(0, ErrInvalidFit, "block root, paragraph service and valid font size required")
+	p, err := snapshotFitProgram(root, options.FontSizePx)
+	if err != nil {
+		return nil, locateKeepFailure(root, err)
 	}
 	if nilInterfaceValue(options.Intrinsic) {
 		options.Intrinsic = nil
 	}
 	if nilInterfaceValue(options.Markers) {
 		options.Markers = nil
-	}
-	if err := validateTableResolution(root, ResolveContext{FontSizePx: options.FontSizePx}); err != nil {
-		return nil, tableFitError(root, err)
-	}
-	p, err := snapshotFitProgram(root, options.FontSizePx)
-	if err != nil {
-		return nil, err
 	}
 	if nilInterfaceValue(paragraphs) {
 		for _, op := range p.ops {

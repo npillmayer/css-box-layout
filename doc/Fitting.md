@@ -25,15 +25,33 @@ boundary from [normalization](Tree-Type.md) describes a position. Ask
 
 ### Paragraph keeps
 
-For [generated paragraphs](Tree-Type.md#generated-paragraphs), a
-`ParagraphKeep` covers the half-open interval `[Start, End)` of direct
-paragraph ordinals. The builder requires nonempty, ordered, disjoint ranges
-within the host. For example, `{Start: 0, End: 2}` keeps a heading with
-the entire first body paragraph. Both wrap at the receiving width. A
-singleton range keeps one paragraph whole. Adjacent ranges retain their
-common break. [`ValidateParagraphKeeps`](../layout/generated.go) checks
+Each `ParagraphKeep` covers a half-open interval `[Start, End)` of direct
+paragraph ordinals within one host. Ranges must be nonempty, ordered and
+disjoint. For example, `{Start: 0, End: 2}` keeps the first two paragraphs
+together. Both wrap at the receiving width. A singleton range keeps one
+paragraph whole. Adjacent ranges retain their common break. To keep
+several groups together, supply the enclosing range alone. Overlapping
+or nested ranges are invalid input. [`ValidateParagraphKeeps`](../layout/generated.go) checks
 the ranges against the paragraph count. Construction and fitter snapshots
 each copy the ranges they retain.
+
+- For [generated paragraphs](Tree-Type.md#generated-paragraphs), supply
+  `GeneratedContent.Keeps` when building the tree. Each owner is an
+  anonymous block.
+- For [authored paragraphs](../layout/README.md#keep-authored-paragraphs-together),
+  use [`WithParagraphKeeps`](../layout/fit_keep.go) on a normalized
+  host. The host and all direct owners must be static
+  `BoxBlock` nodes with nonzero source IDs and no replacements or visible
+  markers. Each owner has one anonymous inline group, which may be empty.
+  The caller checks source membership and order. The returned host owns
+  its child slice and shares the original owners and styles. Install it
+  in a private tree for fitting. The original host remains unconstrained.
+
+The snapshot rechecks the ranges and the declared owner shape. Both
+paths use the same break rules. A malformed declaration reports
+`ErrInvalidFit` at the host. A second declaration cannot replace
+existing ranges. The ordinals belong to this host alone. Two sections
+with identical text may carry different keeps.
 
 For four direct owners H, P1, P2 and P3, both policies below allow
 a break before H and after P1. Neither allows a stop between H and P1
@@ -49,8 +67,15 @@ with the first owner of its range. A stop before the first owner or its
 group leaves the opening edges pending. The end of the last group closes
 its owner and any ending ancestors. Interior boundaries remain known for
 inspection and return `ErrUnsupportedFit` as stops. Projecting the host
-preserves its keeps. A detached paragraph has its own program and its
-checkpoint cannot resume the enclosing fit.
+preserves its keeps. Projecting one owner out of the host drops its
+obligations to siblings. The new checkpoint can resume only the
+projected program.
+
+For an authored section with P1, P2 and P3 and range `[0,2)`, a caller
+with a mandatory stop before P2 can detect the conflict by asking for
+`Boundary` before enumeration. Stops before the section and before P3
+remain legal. The [paginator](../../pagelayout/doc/API.md#authored-paragraphs-in-document-flow)
+checks its planned stops this way. It owns template selection and scoring.
 
 During [enumeration](../layout/fit_enumerate.go) every paragraph offer
 still undergoes protocol and work checks. Only complete choices extend a
@@ -59,7 +84,8 @@ publishing any prefix. If the range cannot fit, a prefix ending before it
 remains eligible. A later receiver can try the pending range at a different
 width. If no material before the range can fit either, exhaustive
 enumeration yields no progressing prefix. A keep is never relaxed.
-See the [executable cases](../layout/fit_keep_test.go).
+See the shared cases for [generated owners](../layout/fit_keep_test.go)
+and [authored owners](../layout/fit_keep_authored_test.go).
 
 For a break within P3, the continuation retains both the paragraph
 checkpoint and the open host. The next receiver resolves its own width.

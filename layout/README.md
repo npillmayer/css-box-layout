@@ -183,6 +183,42 @@ Set `Complete: true` with zero height to lay out all remaining material,
 including overflow. Use `DeferVerticalBounds` only for intermediate
 composition and check the final positions and extent before accepting it.
 
+### Keep authored paragraphs together
+
+Suppose `section` is a normalized block with three direct paragraph
+owners. To require every line of the first two paragraphs to fit in
+one receiver, use a private copy as the fitting root.
+
+```go
+kept, err := layout.WithParagraphKeeps(section, []layout.ParagraphKeep{
+	{Start: 0, End: 2},
+})
+if err != nil {
+	panic(err)
+}
+fitter, err := layout.NewStructuralFitter(kept, paragraphs)
+if err != nil {
+	panic(err)
+}
+```
+
+For a section inside a larger tree, install `kept` in a private copy
+of its ancestor path before constructing the fitter. Copy the child
+slices along that path. The section and its owners must be static
+`BoxBlock` nodes with nonzero source IDs and no replacements or visible
+markers. Each owner has one anonymous inline group. Empty groups count.
+For [generated paragraphs](#supply-generated-paragraphs), declare ranges
+in `GeneratedContent.Keeps` during construction.
+
+The range `[0,2)` still lets each paragraph wrap. The fitter can stop
+before the pair, after it or inside the third paragraph. A requested stop
+before the second owner returns `ErrUnsupportedFit`. For two independent
+whole paragraphs use `[0,1)` and `[1,2)`, which allow their shared break.
+If the pair alone is too tall, enumeration from its start offers no
+progress. Retry in a larger receiver with the same cursor.
+See [paragraph keeps](../doc/Fitting.md#paragraph-keeps) and the
+[copy and fitting tests](fit_keep_authored_test.go).
+
 <a id="scoped-horizontal-text-overflow-pre-3"></a>
 ### Scoped horizontal text overflow
 

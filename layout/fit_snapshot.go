@@ -91,6 +91,18 @@ func (p *fitProgram) start() fitCursor {
 // Own the structure as well as the styles: continuations must survive edits to
 // the caller's input. Atomic/table interiors get provenance, but no resumable cuts.
 func snapshotFitProgram(root *LayoutNode, fallbackFont float32) (*fitProgram, error) {
+	if _, err := validateTableTree(root); err != nil {
+		return nil, tableFitError(root, err)
+	}
+	if err := validateCustomTree(root, false); err != nil {
+		return nil, err
+	}
+	if root == nil || !IsBlockLevel(root.Box) || !finite(fallbackFont) || fallbackFont < 0 {
+		return nil, fitError(0, ErrInvalidFit, "block root, paragraph service and valid font size required")
+	}
+	if err := validateTableResolution(root, ResolveContext{FontSizePx: fallbackFont}); err != nil {
+		return nil, tableFitError(root, err)
+	}
 	return snapshotFitProgramWithDetached(root, fallbackFont, nil)
 }
 
@@ -144,6 +156,11 @@ type fitAncestry struct {
 }
 
 func (b *fitSnapshotBuilder) walk(src *LayoutNode, scope fitAncestry) (*LayoutNode, error) {
+	if src != nil && len(src.paragraphKeeps) != 0 {
+		if err := validateParagraphKeepHost(src, src.paragraphKeeps, src.authoredKeeps); err != nil {
+			return nil, err
+		}
+	}
 	n, err := b.copyNode(src, &scope)
 	if err != nil || n.Box == BoxMarker {
 		return n, err // Marker leaves alone are omitted from structural order.
@@ -278,19 +295,6 @@ func (b *fitSnapshotBuilder) copyNode(src *LayoutNode, scope *fitAncestry) (*Lay
 }
 
 func validateFitChildren(n *LayoutNode) error {
-	if len(n.paragraphKeeps) != 0 {
-		if err := ValidateParagraphKeeps(n.paragraphKeeps, len(n.Children)); err != nil {
-			return &FitError{n.BoxID, fmt.Errorf("%w: %w", ErrInvalidFit, err)}
-		}
-		// A changed tree must not silently apply ordinal keeps to arbitrary
-		// subtrees whose interior operations have different owners.
-		for _, owner := range n.Children {
-			if n.Box != BoxBlock || owner == nil || owner.Box != BoxAnonymousBlock || len(owner.Children) != 1 ||
-				owner.Children[0] == nil || owner.Children[0].Box != BoxAnonymousInline {
-				return fitError(n.BoxID, ErrInvalidFit, "paragraph keeps require direct paragraph owners")
-			}
-		}
-	}
 	switch {
 	case n.Box == BoxCustom || isTableBox(n.Box):
 		// Custom leaves and table participants have their own shape checks.

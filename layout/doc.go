@@ -15,6 +15,8 @@
 // with its owner, group and leaf. [ParagraphKeep] keeps consecutive
 // paragraphs together while allowing each to wrap at the receiving width.
 // Use [ValidateParagraphKeeps] to check ranges before building the tree.
+// For authored paragraph blocks, [WithParagraphKeeps] attaches ranges
+// to a private copy of the normalized host.
 // A structural position inside a keep remains available for inspection.
 // [StructuralFitter.Boundary] accepts only permitted stops.
 //
