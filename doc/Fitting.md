@@ -106,7 +106,7 @@ See the shared cases for [generated owners](../layout/fit_keep_test.go),
 [authored owners](../layout/fit_keep_authored_test.go) and
 [a generated opening](../layout/fit_keep_prefix_test.go).
 
-In the [measured warning](../../tyse-api/doc/B1.4-PLAN.md#three-frames-with-real-fonts)
+In the [measured warning](../../tyse-api/doc/FRAGMENTATION.md#a-generated-heading)
 the opening fits on page 2 and P2 splits. From the same continuation,
 238 px of inner width yields three more lines of P2 and 378 px yields
 two. Both fragments retain the side edges. Only the fragment that
